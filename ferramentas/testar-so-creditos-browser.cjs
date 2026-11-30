@@ -245,6 +245,31 @@ let count=0;async function check(n,fn){await fn();count++;console.log('✅ '+n);
    assert.equal(await g.evaluate(()=>alunoPublicado(DB.alunos.find(a=>a.id==='dup')).mensalidade),630,'o aluno vê o valor do mês com a aula a mais');
    await g.evaluate(()=>{DB.agenda.fixos=[];});
   });
+  await check('aula a mais conta o mês inteiro: o crédito guardado que pagou as aulas já feitas no mês também cobre (renovar depois de algumas aulas não cobra a mais)',async()=>{
+   await dados();await g.evaluate(()=>{abrirPassagem();scTipo('mis','1');});await passar();await g.clock.setFixedTime(DEPOIS);
+   const r=await g.evaluate(()=>{
+    rmAgCache={};for(const k in _ultAcao)delete _ultAcao[k];
+    const fx=(id,alunoId)=>({id,dia:2,hora:'18:00',alunoId,tipo:'aula',titulo:DB.alunos.find(a=>a.id===alunoId).nome,desde:'2026-09-01'});
+    DB.agenda.fixos=[fx('f1','nad'),fx('f2','vel')];                     // 5 terças em dezembro, pacote de 4
+    const nad=DB.alunos.find(a=>a.id==='nad'),vel=DB.alunos.find(a=>a.id==='vel');
+    // nad: 2 guardados; as aulas de 01/12 e 08/12 já saíram; a de 15/12 saiu e foi devolvida
+    mover(nad,'creditos',2,'Correção de teste');
+    mover(nad,'creditos',-1,'Aula','2026-12-01|18:00|nad');mover(nad,'creditos',-1,'Aula','2026-12-08|18:00|nad');
+    mover(nad,'creditos',-1,'Aula','2026-12-15|18:00|nad');mover(nad,'creditos',1,'Devolução','2026-12-15|18:00|nad');
+    // vel: 1 guardado e 2 aulas já feitas: ficou devendo 1; aula de novembro marcada em dezembro não entra
+    mover(vel,'creditos',2,'Correção de teste');mover(vel,'creditos',-1,'Aula','2026-11-24|18:00|vel');
+    mover(vel,'creditos',-1,'Aula','2026-12-01|18:00|vel');mover(vel,'creditos',-1,'Aula','2026-12-08|18:00|vel');
+    const x=id=>{const l=rmLinha(DB.alunos.find(a=>a.id===id));return [l.c,l.extra.qtd,l.extraSug.guardados,l.valorMes,l.cFinal];};
+    return {nad:x('nad'),vel:x('vel')};
+   });
+   assert.deepEqual(r.nad,[0,0,2,640,4],'2 guardados + 4 do pacote cobrem as 5 terças: nada a mais');
+   assert.deepEqual(r.vel,[-1,0,1,640,3],'1 guardado + 4 cobrem 5; a dívida sai do pacote e sobram 3 para as 3 terças que faltam');
+   // e no renovar de um aluno só, a mesma conta: nenhuma pergunta de aula a mais
+   dlg.vistas=[];dlg.resp=[true,true];await g.evaluate(()=>renovarMes('nad'));
+   assert.ok(!dlg.vistas.some(v=>/a mais/.test(v)),dlg.vistas.join(' | '));
+   assert.deepEqual(await g.evaluate(()=>{const a=DB.alunos.find(x=>x.id==='nad');return [a.creditos,(a.valoresMensais||{})['2026-12']??null];}),[4,null]);
+   await g.evaluate(()=>{DB.agenda.fixos=[];});
+  });
   assert.deepEqual(erros,[]);
   console.log('✅ '+count+' verificações · só créditos: passagem, renovação, virada e desfazer');
  }finally{await browser.close();server.close();}

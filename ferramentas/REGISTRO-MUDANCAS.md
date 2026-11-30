@@ -8,6 +8,19 @@ Sem nomes reais de alunos ou de familiares aqui (o repositório é público).
 
 ---
 
+## 2026-11-30 · Claude Code: conferência das mudanças — aula a mais conta o mês inteiro (versão 2026-11-30-1)
+
+- Pedido do João (30/11): conferir as mudanças publicadas e os valores dos últimos 2 meses.
+- Achado na conferência do código (#288): a "aula a mais" da renovação olhava o crédito guardado só no momento de
+  renovar. Renovando depois de algumas aulas do mês, o guardado que pagou essas aulas sumia da conta e o app sugeria
+  cobrar uma aula a mais que o aluno não devia (ex.: 2 guardados + pacote 4, 5 terças, 2 já feitas → sugeria 1 a mais).
+  Corrigido: `usadoNoMesAntesDaRenovacao` soma de volta o que as aulas DESTE mês já gastaram (refs `data|hora|aluno`
+  do mês; devolução desconta; aula de outro mês marcada agora não entra). Só muda a sugestão; nada é gravado sozinho.
+- Teste: novo caso em `testar-so-creditos-browser.cjs` (18 verificações); sem a correção ele falha.
+- Conferência dos valores de outubro e novembro: aguardando a cópia atual do João (só leitura, fora do repositório).
+
+---
+
 ## 2026-11-28 · Claude Code: aluno inativo não agenda nem usa crédito (versão 2026-11-28-2)
 
 - Pedido do João (28/11): "ele só vai poder usar os créditos se ele pagar a mensalidade e ele estiver ativo".

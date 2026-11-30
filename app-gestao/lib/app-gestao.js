@@ -19,7 +19,7 @@ const BOOKKEY='jvtenis-agendamentos';
    É o carimbo da PUBLICAÇÃO, não deste arquivo: os dois apps comparam com o
    mesmo valor na nuvem, então têm de andar iguais mesmo que só um mude.
    Ao publicar, suba os dois — ferramentas/checar-versao.py exige. */
-const VERSAO='2026-11-28-2';
+const VERSAO='2026-11-30-1';
 
 const AVATAR_GESTAO_KEY='jvt-avatar-gestao-v1';
 function carregarAvatarGestao(){
@@ -7948,9 +7948,23 @@ function datasDoMesTexto(lista){
    entra na renovação como aula a mais, pelo valor de 1 aula do pacote
    (mensalidade ÷ aulas do pacote; no particular + grupo, o valor da aula de
    cada tipo). A mensalidade do cadastro não muda: só o valor deste mês. */
+/* Crédito que as aulas DESTE mês já gastaram antes da renovação (✓ e falta
+   descontados; devolução entra de volta). A conta da aula a mais é do mês
+   inteiro: o guardado que pagou a aula do dia 2 também cobre o mês. Sem isto,
+   renovar depois de algumas aulas fazia o guardado sumir da conta e o app
+   sugeria cobrar uma aula a mais que o aluno não devia (conferência de 30/11). */
+function usadoNoMesAntesDaRenovacao(a,campo){
+  const mk=mesReal();
+  const v=-movsDe(a.id,campo).filter(m=>{const r=String(m.ref||'');return /^\d{4}-\d{2}-\d{2}\|/.test(r)&&r.slice(0,7)===mk;})
+    .reduce((t,m)=>t+(Number(m.delta)||0),0);
+  return Math.max(0,credExato(v));
+}
 function aulasAMaisDoMes(a,ag,c,g){
   const z={qtd:0,valor:0,porCampo:{creditos:0,credGrupo:0},aulasMes:ag?ag.total:0,incluidas:0,guardados:0,unit:0};
   if(!creditosUnicos()||!a||!ag||!(ag.total>0)||temFamilia(a))return z;
+  /* saldo do começo do mês = saldo de agora + o que as aulas deste mês já gastaram */
+  c=credExato((Number(c)||0)+usadoNoMesAntesDaRenovacao(a,'creditos'));
+  g=credExato((Number(g)||0)+usadoNoMesAntesDaRenovacao(a,'credGrupo'));
   const p=Number(a.plano)||0,pg=Number(a.planoGrupo)||0,mens=Number(a.mensalidade)||0;
   if(ehMisto(a)){
     const xp=Math.max(0,credExato(ag.part-p-Math.max(0,c))),xg=Math.max(0,credExato(ag.grupo-pg-Math.max(0,g)));
