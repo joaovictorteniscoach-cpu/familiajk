@@ -11,6 +11,8 @@ Sem nomes reais de alunos ou de familiares aqui (o repositório é público).
 ## 2026-11-30 · Claude Code: conferência das mudanças — aula a mais e alarme falso da passagem (versão 2026-11-30-1)
 
 - Pedido do João (30/11): conferir as mudanças publicadas e os valores dos últimos 2 meses.
+- **Publicado: 2026-11-30-1** (#290, merge `739927b`, com OK do João). Monitor confirmou a versão na Gestão Pages,
+  Aluno Pages e Aluno Netlify, antes da renovação de dezembro.
 - Achado na conferência do código (#288): a "aula a mais" da renovação olhava o crédito guardado só no momento de
   renovar. Renovando depois de algumas aulas do mês, o guardado que pagou essas aulas sumia da conta e o app sugeria
   cobrar uma aula a mais que o aluno não devia (ex.: 2 guardados + pacote 4, 5 terças, 2 já feitas → sugeria 1 a mais).
