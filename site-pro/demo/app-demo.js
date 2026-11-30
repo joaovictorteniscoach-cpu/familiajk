@@ -1140,6 +1140,11 @@ function devolucoesTortas(a,pres){
   const porRef={};
   movsDe(a.id).forEach(m=>{
     if(!m.ref)return;
+    /* A passagem para só créditos grava todos os seus lançamentos com a mesma
+       chave (reposição −N e crédito +N, mais as correções): não é aula marcada
+       e desmarcada. Sem isto, cada aluno que passou aparecia como "devolução
+       que não fecha" (conferência de 30/11). */
+    if(String(m.ref).indexOf('passagem-')===0)return;
     const d=Number(m.delta)||0; if(!d)return;
     const r=(porRef[m.ref]=porRef[m.ref]||{soma:{},debitou:{}});
     const cp=(m.campo==='credGrupo'&&unificado(a))?'creditos':m.campo;

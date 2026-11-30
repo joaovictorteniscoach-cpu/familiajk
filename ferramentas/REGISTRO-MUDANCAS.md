@@ -8,7 +8,7 @@ Sem nomes reais de alunos ou de familiares aqui (o repositório é público).
 
 ---
 
-## 2026-11-30 · Claude Code: conferência das mudanças — aula a mais conta o mês inteiro (versão 2026-11-30-1)
+## 2026-11-30 · Claude Code: conferência das mudanças — aula a mais e alarme falso da passagem (versão 2026-11-30-1)
 
 - Pedido do João (30/11): conferir as mudanças publicadas e os valores dos últimos 2 meses.
 - Achado na conferência do código (#288): a "aula a mais" da renovação olhava o crédito guardado só no momento de
@@ -16,8 +16,14 @@ Sem nomes reais de alunos ou de familiares aqui (o repositório é público).
   cobrar uma aula a mais que o aluno não devia (ex.: 2 guardados + pacote 4, 5 terças, 2 já feitas → sugeria 1 a mais).
   Corrigido: `usadoNoMesAntesDaRenovacao` soma de volta o que as aulas DESTE mês já gastaram (refs `data|hora|aluno`
   do mês; devolução desconta; aula de outro mês marcada agora não entra). Só muda a sugestão; nada é gravado sozinho.
-- Teste: novo caso em `testar-so-creditos-browser.cjs` (18 verificações); sem a correção ele falha.
-- Conferência dos valores de outubro e novembro: aguardando a cópia atual do João (só leitura, fora do repositório).
+- Achado com a cópia de 30/11 (o João fez a passagem nesse dia, 36 alunos, 12 correções com motivo): o "Conferir
+  números" acusava "devolução que não fecha" em quase todo aluno que passou, porque a passagem grava tudo com a mesma
+  chave (`passagem-…`: reposição −N e crédito +N). Só mostrava (nenhum botão desfaz), mas eram 16 alarmes falsos em
+  vermelho, também no relatório em PDF. Corrigido em `devolucoesTortas` (ignora a chave da passagem; devolução torta de
+  verdade continua aparecendo).
+- Testes: dois casos novos em `testar-so-creditos-browser.cjs` (19 verificações); cada um falha sem a sua correção.
+- Conferência dos valores de outubro e novembro com a cópia de 30/11: só leitura, fora do repositório; o resultado foi
+  passado ao João na conversa (nada foi alterado nos dados).
 
 ---
 

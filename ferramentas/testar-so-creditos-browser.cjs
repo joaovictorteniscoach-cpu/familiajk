@@ -270,6 +270,21 @@ let count=0;async function check(n,fn){await fn();count++;console.log('✅ '+n);
    assert.deepEqual(await g.evaluate(()=>{const a=DB.alunos.find(x=>x.id==='nad');return [a.creditos,(a.valoresMensais||{})['2026-12']??null];}),[4,null]);
    await g.evaluate(()=>{DB.agenda.fixos=[];});
   });
+  await check('Conferir números não acusa a passagem como "devolução que não fecha" (reposição −N, crédito +N, correções)',async()=>{
+   await dados();await g.evaluate(()=>{abrirPassagem();scTipo('mis','1');});await passar();
+   const r=await g.evaluate(()=>{
+    const comPassagem=DB.alunos.filter(a=>DB.movs.some(m=>m.alunoId===a.id&&String(m.ref||'').indexOf('passagem-')===0)).map(a=>a.id);
+    const tortos=DB.alunos.map(a=>[a.id,devolucoesTortas(a).length]).filter(x=>x[1]);
+    const achados=[];DB.alunos.forEach(a=>achadosDoAluno(a).forEach(x=>{if(x.tipo==='estorno')achados.push(a.id);}));
+    // controle: uma aula de verdade marcada como grupo e devolvida como crédito continua acusada
+    const par=DB.alunos.find(a=>a.id==='par');
+    mover(par,'credGrupo',-1,'Aula','2026-12-01|18:00|par');mover(par,'creditos',1,'Presença desmarcada','2026-12-01|18:00|par');
+    return {comPassagem,tortos,achados,controle:devolucoesTortas(par).length};
+   });
+   assert.ok(r.comPassagem.length>=3,'a passagem mexeu em vários alunos');
+   assert.deepEqual(r.tortos,[]);assert.deepEqual(r.achados,[]);
+   assert.equal(r.controle,2,'devolução torta de verdade continua aparecendo');
+  });
   assert.deepEqual(erros,[]);
   console.log('✅ '+count+' verificações · só créditos: passagem, renovação, virada e desfazer');
  }finally{await browser.close();server.close();}
