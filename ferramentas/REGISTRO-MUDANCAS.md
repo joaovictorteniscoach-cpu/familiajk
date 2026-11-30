@@ -8,9 +8,30 @@ Sem nomes reais de alunos ou de familiares aqui (o repositório é público).
 
 ---
 
+## 2026-11-30 · Claude Code: conferência das mudanças — aula a mais e alarme falso da passagem (versão 2026-11-30-1)
+
+- Pedido do João (30/11): conferir as mudanças publicadas e os valores dos últimos 2 meses.
+- Achado na conferência do código (#288): a "aula a mais" da renovação olhava o crédito guardado só no momento de
+  renovar. Renovando depois de algumas aulas do mês, o guardado que pagou essas aulas sumia da conta e o app sugeria
+  cobrar uma aula a mais que o aluno não devia (ex.: 2 guardados + pacote 4, 5 terças, 2 já feitas → sugeria 1 a mais).
+  Corrigido: `usadoNoMesAntesDaRenovacao` soma de volta o que as aulas DESTE mês já gastaram (refs `data|hora|aluno`
+  do mês; devolução desconta; aula de outro mês marcada agora não entra). Só muda a sugestão; nada é gravado sozinho.
+- Achado com a cópia de 30/11 (o João fez a passagem nesse dia, 36 alunos, 12 correções com motivo): o "Conferir
+  números" acusava "devolução que não fecha" em quase todo aluno que passou, porque a passagem grava tudo com a mesma
+  chave (`passagem-…`: reposição −N e crédito +N). Só mostrava (nenhum botão desfaz), mas eram 16 alarmes falsos em
+  vermelho, também no relatório em PDF. Corrigido em `devolucoesTortas` (ignora a chave da passagem; devolução torta de
+  verdade continua aparecendo).
+- Testes: dois casos novos em `testar-so-creditos-browser.cjs` (19 verificações); cada um falha sem a sua correção.
+- Conferência dos valores de outubro e novembro com a cópia de 30/11: só leitura, fora do repositório; o resultado foi
+  passado ao João na conversa (nada foi alterado nos dados).
+
+---
+
 ## 2026-11-28 · Claude Code: aluno inativo não agenda nem usa crédito (versão 2026-11-28-2)
 
 - Pedido do João (28/11): "ele só vai poder usar os créditos se ele pagar a mensalidade e ele estiver ativo".
+- **Publicado: 2026-11-28-2** (#289, merge `9c643ac`, com OK do João após a prévia). Monitor confirmou a versão na
+  Gestão Pages, Aluno Pages e Aluno Netlify. Locação e torneio também travados para o inativo (mostrado na prévia).
   Escolhas dele: pagamento = **manter a folga até o vencimento** (nada mudou nessa regra); inativo = **travar**.
 - Gestão: `alunoPublicado` manda `inativo:1` só para quem o João marcou como inativo (`arquivado===true`). Quem só
   joga torneio ou só aluga a quadra, sem plano, continua 0 (o `ehAtivoAluno` contaria como inativo).
