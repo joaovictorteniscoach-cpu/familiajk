@@ -8,6 +8,19 @@ Sem nomes reais de alunos ou de familiares aqui (o repositório é público).
 
 ---
 
+## 2026-12-03 · Codex: Fechamento com conferência individual (versão 2026-12-03-2)
+
+- Proposta de Fechamento aprovada pelo João em 03/12. Branch `codex/fechamento-conferencia-20261203`,
+  baseado no Financeiro do #291 (`c00488a`) para preservar suas abas e a navegação.
+- Implementado: combinado por mês, pago por competência, a receber confirmado e despesas pelo caixa.
+  Valores sem confirmação ou recebimentos legados sem valor ficam sinalizados, não estimados.
+  Inativos e pausas ficam fora da cobrança na conferência; dependentes não são somados em dobro.
+- Conferência individual com filtros, busca e prévia de pacote habitual, mínimo de 3 aulas ou pausa,
+  com valor informado e confirmação manual. Anotações ficam apenas no aparelho; não alteram lançamentos,
+  cadastro, créditos, validade, horários, WhatsApp ou fluxo de renovação. Comprovante e fila mantidos.
+- Testado com dados fictícios: `checar-tudo.sh`, fumaça no Chromium e conferência em 320/390 px.
+- Publicação: aguarda validação no GitHub e integração do #291. Não é uma versão já disponível.
+
 ## 2026-12-03 · Claude Code: Financeiro numa aba só na Gestão (versão 2026-12-03-1)
 
 - Pedido do João (03/12), depois da prévia "Menos erros, menos botões": mudar só a Gestão; o nome da aba é

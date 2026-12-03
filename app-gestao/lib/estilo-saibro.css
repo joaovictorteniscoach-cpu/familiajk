@@ -3779,6 +3779,20 @@ html body:not(#jv)[data-pagina]:not([data-pagina="dash"]) .top .top-actions .eye
 #ov-aluno .cad-mais>summary small{flex-basis:100%;order:3;margin-top:-6px;padding-bottom:8px}
 #ov-aluno .cad-novo-pacote{width:100%;margin-top:4px;min-height:44px}
 
+/* Fechamento mensal: mesmas peças do Financeiro, com conferência individual. */
+#pg-fech .fmc-filtros button{flex:1 0 auto}
+#pg-fech #fmc-totais{grid-template-columns:repeat(2,minmax(0,1fr))}
+#pg-fech .fmc-linha{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;width:100%;text-align:left;min-height:44px;margin-bottom:6px;color:var(--text)}
+#pg-fech .fmc-linha span{min-width:0;overflow-wrap:anywhere}
+#pg-fech .fmc-linha span+span{text-align:right}
+#pg-fech .fmc-linha small{display:block;color:var(--muted);margin-top:3px}
+#pg-fech .fmc-pag{align-items:center;justify-content:space-between}
+#pg-fech .fmc-edicao{margin-bottom:12px}
+#pg-fech .fmc-edicao .row2{grid-template-columns:repeat(2,minmax(0,1fr))}
+#pg-fech .fmc-edicao input:not([type=checkbox]),#pg-fech .fmc-edicao select{width:100%;min-width:0}
+#pg-fech .fmc-confirma{display:flex;align-items:center;gap:8px;min-height:44px}
+#pg-fech .fmc-confirma input{width:18px;height:18px;flex:0 0 18px}
+
 /* ===== Toques do tema Saibro ===== */
 .nav,.nav:after{background:#0B1B14!important;border-top:1px solid rgba(194,88,46,.35)!important}
 .nav button.on,.nav button.aberto,.jv-nav-3d button.on,.jv-nav-3d button.aberto{background:rgba(194,88,46,.16)!important;color:#EE9A6E!important;-webkit-text-fill-color:#EE9A6E!important}

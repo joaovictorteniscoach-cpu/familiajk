@@ -108,6 +108,7 @@ jobs:
           node ferramentas/testar-so-creditos-browser.cjs
           node ferramentas/testar-inativo-aluno-browser.cjs
           node ferramentas/testar-financeiro-abas-browser.cjs
+          node ferramentas/testar-conferencia-fechamento-browser.cjs
           node ferramentas/testar-barra-fixa-aluno-browser.cjs
           node ferramentas/testar-detalhe-inicio-browser.cjs
           node ferramentas/testar-lanc-locacao-horas-browser.cjs
