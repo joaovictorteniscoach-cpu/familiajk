@@ -8,6 +8,23 @@ Sem nomes reais de alunos ou de familiares aqui (o repositório é público).
 
 ---
 
+## 2026-12-04 · Claude Code: conferência e merge do #293; registro alinhado
+
+- Pedido do João: analisar o que foi feito pelo chat (Codex, #292 e #293), fazer o merge e deixar tudo alinhado.
+- Conferido no #293 antes do merge: o que já estava publicado continua igual (Financeiro e suas abas, aluno inativo,
+  só créditos, aula a mais, Conferir números com a passagem). A nova `dentroDoPrazo` usa `diasAteVencer` recalculada
+  pelo vencimento do próprio mês (`dataVencimentoAluno`, sem o "+30" antigo): folga até o vencimento e trava depois,
+  como o João decidiu em 28/11. Proteção de dados: só age no "Carregar a versão da nuvem" do conflito; exige cópia
+  local confirmada e reconfere a nuvem antes de trocar. CI verde (WebKit e emulador); aqui, `checar-tudo` e 10
+  testes (só créditos, inativo, Financeiro, barra fixa, atalhos, renovação, clareza, pagamentos, cópia da nuvem,
+  fumaça). Texto do aluno: "Em dia" passa a "Pagamento confirmado" (teste do inativo ajustado pelo Codex).
+- Merge do #293 (`558b9a3`). A primeira publicação no Pages falhou no próprio GitHub ("Fetching artifact metadata
+  failed", sem erro no app); refeita uma vez.
+- Registro alinhado: publicações de 12-03-1 e 12-03-2 confirmadas abaixo (o #292 dizia "não é versão disponível",
+  mas foi publicado). O branch do Codex tem o mesmo conteúdo do main (merge com squash).
+
+---
+
 ## 2026-12-03 · Codex: conferência de envios e clareza no App Aluno
 
 - Base: `512012a`. Branch: `codex/revisao-envio-aluno-20261203`. Mudança aprovada em 03/12, após revisão dos apps.
@@ -32,8 +49,12 @@ Sem nomes reais de alunos ou de familiares aqui (o repositório é público).
   cadastro, créditos, validade, horários, WhatsApp ou fluxo de renovação. Comprovante e fila mantidos.
 - Testado com dados fictícios: `checar-tudo.sh`, fumaça no Chromium e conferência em 320/390 px.
 - Publicação: aguarda validação no GitHub e integração do #291. Não é uma versão já disponível.
+- **Publicado: 2026-12-03-2** (#292, merge `512012a`); monitor do GitHub confirmou (anotado pelo Claude Code em 04/12).
 
 ## 2026-12-03 · Claude Code: Financeiro numa aba só na Gestão (versão 2026-12-03-1)
+
+- **Publicado: 2026-12-03-1** (#291, merge `0c927a3`, com OK do João após a prévia). Monitor confirmou a versão na
+  Gestão Pages, Aluno Pages e Aluno Netlify.
 
 - Pedido do João (03/12), depois da prévia "Menos erros, menos botões": mudar só a Gestão; o nome da aba é
   **Financeiro** (não "Dinheiro"); tudo reunido lá; não mudar números nem ícones já decididos; no app do aluno, Torneio
