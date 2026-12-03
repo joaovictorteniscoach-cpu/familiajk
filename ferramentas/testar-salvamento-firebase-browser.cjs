@@ -92,7 +92,7 @@ let count=0;async function check(name,fn){await fn();count++;console.log('✅ SD
     guardarVersoes=window.sdkGuardarVersoesOriginal;
     const antes=JSON.stringify(DB);
     await carregarNuvemConferida();
-    return {antes,copia:await idbGet(snapKey(1)),valor:DB.alunos[0].mensalidade};
+    return {antes,copia:await idbGet(snapKey(0)),valor:DB.alunos[0].mensalidade};
    });
    assert.deepEqual(await admin('jvtenis/v2'),no);
    assert.equal(resultado.valor,800);
