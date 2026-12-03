@@ -8,6 +8,18 @@ Sem nomes reais de alunos ou de familiares aqui (o repositório é público).
 
 ---
 
+## 2026-12-03 · Codex: conferência de envios e clareza no App Aluno
+
+- Base: `512012a`. Branch: `codex/revisao-envio-aluno-20261203`. Mudança aprovada em 03/12, após revisão dos apps.
+- Gestão: prévia separada da abertura do WhatsApp; registrar envio só após confirmação manual. Conferência e comprovante
+  distinguem competência, recebimentos, valor oficial e anotação local. Valores não confirmados ou divergentes ficam fora
+  do envio. Aulas passadas sem presença não viram realizadas. Nenhuma renovação, cobrança ou alteração de saldo automática.
+- Nuvem: comparação distingue registros do aparelho e do servidor; revalida se a versão mudou e exige cópia local
+  confirmada. Nenhuma mesclagem automática. Se houver conflito real, a revisão dos registros continua sendo manual.
+- App Aluno: saldo/validade separados do pagamento, vencimento coerente com a agenda, custo previsto na confirmação
+  e distinção entre pedido, cancelamento e pagamento confirmado. Sem adiantamento sem competência identificada.
+- Validação e publicação: separar os testes com dados fictícios da conferência em produção. Nenhum dado real no repo.
+
 ## 2026-12-03 · Codex: Fechamento com conferência individual (versão 2026-12-03-2)
 
 - Proposta de Fechamento aprovada pelo João em 03/12. Branch `codex/fechamento-conferencia-20261203`,

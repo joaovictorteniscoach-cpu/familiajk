@@ -24,7 +24,7 @@ const ctx = vm.createContext({Date: Clock, EU:{diaVenc:31,status:'pendente'}, PU
   foiCancelado:(d,h)=>ctx.MEU.cancelados.some(c=>c.data===d&&c.hora===h),
   diaVencEU:()=>ctx.EU.diaVenc
 });
-vm.runInContext(['proximaAulaPremium','formatoDataPremium','vencimentoPremium'].map(fn).join('\n'),ctx);
+vm.runInContext(['proximaAulaPremium','formatoDataPremium','dataVencimentoAluno','vencimentoPremium'].map(fn).join('\n'),ctx);
 function agenda(extra={}) { ctx.MEU.cancelados=[];ctx.PUB={grade:{fixos:[{id:'f1',cod:'9999',dia:5,hora:'16:00'}],eventos:[],excecoes:[],...extra}}; }
 function worker(app, atRoot=false) {
   const code=fs.readFileSync(path.join(root,`app-${app}/sw-${app}.js`),'utf8');

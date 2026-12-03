@@ -87,10 +87,17 @@ let count=0;async function check(name,fn){await fn();count++;console.log('✅ SD
    assert.equal(await b.evaluate(()=>JSON.parse(lsGet(KEY)).alunos[0].mensalidade),700);
   });
   await check('carregar versão conferida guarda a cópia anterior e não escreve na nuvem',async()=>{
-   const no=await admin('jvtenis/v2');await b.evaluate(()=>carregarNuvemConferida());
+   const no=await admin('jvtenis/v2');
+   const resultado=await b.evaluate(async()=>{
+    guardarVersoes=window.sdkGuardarVersoesOriginal;
+    const antes=JSON.stringify(DB);
+    await carregarNuvemConferida();
+    return {antes,copia:await idbGet(snapKey(0)),valor:DB.alunos[0].mensalidade};
+   });
    assert.deepEqual(await admin('jvtenis/v2'),no);
-   assert.equal(await b.evaluate(()=>DB.alunos[0].mensalidade),800);
-   assert.equal(await b.evaluate(()=>window.sdkBackup.alunos[0].mensalidade),700);
+   assert.equal(resultado.valor,800);
+   assert.equal(resultado.copia,resultado.antes);
+   assert.equal(JSON.parse(resultado.copia).alunos[0].mensalidade,700);
   });
   await check('SDK bloqueia alteração feita entre a leitura e a confirmação',async()=>{
    await admin('jvtenis/v2',seed);await baseline(a);

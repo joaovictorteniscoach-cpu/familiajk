@@ -138,7 +138,7 @@ const cacheCodigo=html.slice(cacheIni,cacheFim+'lsSet(ctx,tipo);'.length);
     });
     await check(label+'aviso de crédito esgotado usa o tipo da aula: grupo disponível não paga particular, misto não mistura os dois',async()=>{
      const avisos=async(a,grupo)=>{
-      await abrir(a);return p.evaluate(grupo=>{agDate=new Date('2026-11-11T12:00:00');slotState=()=>({st:'livre',grupo});bloqueadoParaAgendar=()=>false;__toasts=[];abrirBook('09:00',false,false);return __toasts.join('|');},grupo);
+      await abrir({...a,repos:0,reposValidas:0});return p.evaluate(grupo=>{agDate=new Date('2026-11-11T12:00:00');slotState=()=>({st:'livre',grupo});bloqueadoParaAgendar=()=>false;__toasts=[];abrirBook('09:00',false,false);return __toasts.join('|');},grupo);
      };
      assert.doesNotMatch(await avisos(ALUNOS.duplaNova,true),/créditos acabaram/);
      assert.match(await avisos(ALUNOS.duplaNova,false),/créditos acabaram/);
