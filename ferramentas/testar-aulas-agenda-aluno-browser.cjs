@@ -301,7 +301,7 @@ const fixture={
    renderAll();
   });
   fiscalFixture=await g.evaluate(()=>window.FISCAL_FIXTURE);
-  await check('Pendentes: inativos, status antigo inativo, pagos, torneio e dependentes não entram na lista, contador ou Caixa',async()=>{
+  await check('Pendências do Caixa excluem pagos; seleção de prévia permite revisar pago sem comprovante',async()=>{
    const r=await g.evaluate(()=>{
     renderDash();renderFin();abrirFechamento();
     return {ids:DB.alunos.filter(a=>pendenteDoFechamento(a,monthKey())).map(a=>a.id).sort(),
@@ -309,9 +309,11 @@ const fixture={
      nomes:document.getElementById('pend-list').innerText,contador:document.getElementById('k-pendente-s').innerText,
      valor:document.getElementById('k-pendente').innerText,caixa:document.getElementById('f-inad').innerText,
      fechamento:Array.from(document.getElementById('fc-aluno').options).map(o=>o.value).filter(Boolean).sort(),
+     pagoNaFila:document.querySelector('#fc-fila [data-aluno="pago"]')?.innerText,
      igual:JSON.stringify(DB)===window.FISCAL_FIXTURE};
    });
-   assert.deepEqual(r.ids,['parcial','zero']);assert.deepEqual(r.pagIds,r.ids);assert.deepEqual(r.fechamento,r.ids);
+   assert.deepEqual(r.ids,['parcial','zero']);assert.deepEqual(r.pagIds,r.ids);
+   assert.deepEqual(r.fechamento,['pago','parcial','zero']);assert.match(r.pagoNaFila,/recebimento.*conferir/);
    assert.match(r.contador,/2 mensalidades/);assert.match(r.valor,/50/);assert.equal(r.caixa,r.valor);
    assert.doesNotMatch(r.nomes,/Fictício (arquivado|legado|sem-plano|pago|torneio|dep)/);assert.equal(r.igual,true);
   });
