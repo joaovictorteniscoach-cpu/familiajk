@@ -3666,6 +3666,9 @@ body[data-pagina="agenda"]:not([data-pagina="dash"]) .top.jv-premium-hero .top-m
    mesmas cores e ícones de quando ficavam direto na página. O Início
    voltou ao de antes em 13/11, a pedido do João. */
 #pg-graf .graf-abas{grid-template-columns:repeat(3,1fr)}
+/* Financeiro (03/12): as 4 abas por dentro usam o mesmo segmento de Gráficos */
+.fin-abas{grid-template-columns:repeat(4,1fr)}
+.fin-abas button{white-space:nowrap;padding-left:2px;padding-right:2px}
 details.dobra>summary{list-style:none;cursor:pointer;min-height:44px}
 details.dobra>summary::-webkit-details-marker{display:none}
 details.dobra[open] .dc-seta{transform:rotate(90deg)}

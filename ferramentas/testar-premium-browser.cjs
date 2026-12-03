@@ -94,7 +94,9 @@ async function capture(p,name) { if(process.env.JV_NO_SCREENSHOTS==='1')return; 
         });
         const pages=app==='aluno'?['inicio','agenda','evolucao','creditos','perfil']:['dash','agenda','alunos','lanc'];
         for(const id of pages) {
-          await p.locator(app==='aluno'?`.nav button[onclick="goAluno('${id}',this)"]`:`.nav button[onclick="go('${id}',this)"]`).click();
+          /* 03/12: o Caixa fica dentro de "Financeiro" na barra (abre na última aba; aqui, o Caixa) */
+          if(app!=='aluno'&&id==='lanc')await p.evaluate(()=>{try{localStorage.setItem('jv-fin-aba','lanc');}catch(e){}});
+          await p.locator(app==='aluno'?`.nav button[onclick="goAluno('${id}',this)"]`:(id==='lanc'?'#nav-fin':`.nav button[onclick="go('${id}',this)"]`)).click();
           await ok(app+' '+width+'px · '+id,async()=>{await fit(p,width,id);assert.equal(await p.locator(app==='aluno'?'#app .page.on':'.page.on').count(),1);});
           if(app==='aluno'&&['creditos','perfil'].includes(id))await ok('Sem espaço vazio antes de '+id+' '+width+'px',async()=>{
             const gap=await p.evaluate(id=>{
@@ -127,9 +129,15 @@ async function capture(p,name) { if(process.env.JV_NO_SCREENSHOTS==='1')return; 
         }
         if(app==='gestao') {
           for(const id of ['aval','fin','torneio','graf','fech','profs']) {
-            await p.locator('#nav-mais').click();
-            await p.locator(`#mais-pop button[onclick="irDoMais('${id}')"]`).click();
-            await ok('Mais '+id+' '+width+'px',()=>fit(p,width,id));
+            /* 03/12: Resumo (fin) e Fechamento (fech) ficam no Financeiro da barra, não mais no Mais */
+            if(['fin','fech'].includes(id)){
+              await p.locator('#nav-fin').click();
+              await p.locator(`.page.on .fin-abas button[data-aba="${id}"]`).click();
+            }else{
+              await p.locator('#nav-mais').click();
+              await p.locator(`#mais-pop button[onclick="irDoMais('${id}')"]`).click();
+            }
+            await ok((['fin','fech'].includes(id)?'Financeiro ':'Mais ')+id+' '+width+'px',()=>fit(p,width,id));
             if(width===393)await auditContrast(p,app+'-'+id);
             if(width===393&&id==='fin')await capture(p,'gestao-fin-393');
             if(id==='torneio') {

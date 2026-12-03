@@ -66,9 +66,13 @@ ok("const AVATAR_GESTAO_KEY='jvt-avatar-gestao-v1'" in gj and 'trocarAvatarGesta
 ok("url('../assets/jv-saibro-premium.svg')" in gc,'fundo de quadra de saibro no hero da Gestão')
 ok('grid-template-columns:repeat(5,1fr)!important' in gc,'Gestão com navegação principal de 5 itens')
 gnav=nav_html(g)
-for x in ['Início','Agenda','Alunos','Caixa','Mais']:
+# 03/12 (pedido do João): "Caixa" da barra virou "Financeiro" (mesmo ícone), com
+# Resumo, Caixa, Cobranças e Fechamento por dentro; Financeiro e Fechamento saíram do Mais.
+for x in ['Início','Agenda','Alunos','Financeiro','Mais']:
     ok(x in gnav,'navegação da Gestão: '+x)
-ok('Financeiro' in g and "irDoMais('fin')" in g,'Financeiro continua acessível pelo menu Mais')
+ok('id="nav-fin"' in g and 'data-ic="navcash"' in gnav and 'irFinanceiro(this)' in g,'Financeiro na barra, com o ícone de sempre')
+ok(g.count('class="seg fin-abas"')==4 and all(("abaFin('"+a+"')") in g for a in ['fin','lanc','cobr','fech']),'Financeiro com Resumo, Caixa, Cobranças e Fechamento por dentro')
+ok("irDoMais('fin')" not in g and "irDoMais('fech')" not in g,'Financeiro e Fechamento não se repetem no menu Mais')
 ok('id="vinculos-box"' in g,'painel de acessos P0 continua na Gestão')
 ok('Acessos do aluno' in g and 'function irAcessosAluno()' in gj,'menu Mais abre diretamente os acessos do App Aluno')
 

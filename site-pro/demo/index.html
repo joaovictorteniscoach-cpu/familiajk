@@ -30,11 +30,11 @@
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,400&family=DM+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" id="css-tema" href="lib/estilo.css?v=2026-11-30-1">
+<link rel="stylesheet" id="css-tema" href="lib/estilo.css?v=2026-12-03-1">
 <!-- Tema de cores: Saibro é o padrão desde 2026-10; "Verde clássico" fica a um
      toque em Segurança e dados. Troca o arquivo antes da primeira pintura. -->
 <script>try{if(localStorage.getItem('jv-tema')!=='classico'){var _ct=document.getElementById('css-tema');_ct.href=_ct.getAttribute('href').replace('estilo.css','estilo-saibro.css');document.documentElement.classList.add('tema-saibro');}}catch(e){}</script>
-<link rel="stylesheet" href="lib/acoes-voz.css?v=2026-11-30-1">
+<link rel="stylesheet" href="lib/acoes-voz.css?v=2026-12-03-1">
 <!-- ================= DEMO ISOLADA ================= -->
 <script>
 /* Espelho comercial do Gestão atual.
@@ -513,6 +513,8 @@ function esperarAuth(){return Promise.resolve();}
 </section>
 
 <section class="page" id="pg-lanc">
+  <!-- Financeiro reúne Resumo, Caixa, Cobranças e Fechamento (pedido do João, 03/12). abaFin() -->
+  <div class="seg fin-abas" role="tablist" aria-label="Financeiro"><button type="button" role="tab" data-aba="fin" onclick="abaFin('fin')">Resumo</button><button type="button" role="tab" data-aba="lanc" onclick="abaFin('lanc')">Caixa</button><button type="button" role="tab" data-aba="cobr" onclick="abaFin('cobr')">Cobranças</button><button type="button" role="tab" data-aba="fech" onclick="abaFin('fech')">Fechamento</button></div>
   <div id="caixa-dia"></div>
   <div class="cx-cab"><b id="cx-lancar-t">Lançar hoje</b><button class="cx-link" id="cx-editar" onclick="cxAlternaEdicao()">✎ Editar atalhos</button></div>
   <div class="cx-acoes">
@@ -527,7 +529,16 @@ function esperarAuth(){return Promise.resolve();}
   <div id="mov-list"></div>
 </section>
 
+<section class="page" id="pg-cobr">
+  <div class="seg fin-abas" role="tablist" aria-label="Financeiro"><button type="button" role="tab" data-aba="fin" onclick="abaFin('fin')">Resumo</button><button type="button" role="tab" data-aba="lanc" onclick="abaFin('lanc')">Caixa</button><button type="button" role="tab" data-aba="cobr" onclick="abaFin('cobr')">Cobranças</button><button type="button" role="tab" data-aba="fech" onclick="abaFin('fech')">Fechamento</button></div>
+  <p class="sec-eyebrow">Financeiro</p>
+  <h2 class="sec-title">Cobranças do <em>mês</em></h2>
+  <p class="hint">Quem ainda não pagou o mês, do vencimento mais próximo para o mais distante. É a mesma lista das Cobranças pendentes do Início.</p>
+  <div class="pend-list" id="fin-pend-list"></div>
+</section>
+
 <section class="page" id="pg-fin">
+  <div class="seg fin-abas" role="tablist" aria-label="Financeiro"><button type="button" role="tab" data-aba="fin" onclick="abaFin('fin')">Resumo</button><button type="button" role="tab" data-aba="lanc" onclick="abaFin('lanc')">Caixa</button><button type="button" role="tab" data-aba="cobr" onclick="abaFin('cobr')">Cobranças</button><button type="button" role="tab" data-aba="fech" onclick="abaFin('fech')">Fechamento</button></div>
   <p class="sec-eyebrow">Financeiro</p>
   <h2 class="sec-title">Resumo do <em>mês</em></h2>
   <div id="arq-aviso"></div>
@@ -662,7 +673,6 @@ function esperarAuth(){return Promise.resolve();}
     <button onclick="exportBackup()"><i>⬇️</i><span>Exportar backup</span><small>guardar uma cópia</small></button>
     <button onclick="document.getElementById('import-file').click()"><i>⬆️</i><span>Importar</span><small>restaurar cópia</small></button>
     <button onclick="document.getElementById('import-agenda').click()"><i>🗓️</i><span>Recuperar agenda</span><small>de um arquivo, só a agenda</small></button>
-    <button onclick="irParaAba('fech')"><i>🧾</i><span>Fechamento</span><small>enviar ao aluno</small></button>
     <button onclick="abrirPassagem()"><i>🧮</i><span>Só créditos</span><small>passar ou desfazer</small></button>
     <!-- Pacote único: escondido desde 13/11 (nunca ligado); volta sozinho se estiver ligado, para dar para desligar. -->
     <button data-box="pu-box" hidden onclick="abrirFerr('pu-box',renderPacoteUnico)"><i>🎾</i><span>Pacote único</span><small>particular + grupo juntos</small></button>
@@ -721,6 +731,7 @@ function esperarAuth(){return Promise.resolve();}
 </section>
 
 <section class="page" id="pg-fech">
+  <div class="seg fin-abas" role="tablist" aria-label="Financeiro"><button type="button" role="tab" data-aba="fin" onclick="abaFin('fin')">Resumo</button><button type="button" role="tab" data-aba="lanc" onclick="abaFin('lanc')">Caixa</button><button type="button" role="tab" data-aba="cobr" onclick="abaFin('cobr')">Cobranças</button><button type="button" role="tab" data-aba="fech" onclick="abaFin('fech')">Fechamento</button></div>
   <p class="sec-eyebrow">Envio ao aluno</p>
   <h2 class="sec-title">Fechamento <em>mensal</em></h2>
 
@@ -1051,11 +1062,9 @@ function esperarAuth(){return Promise.resolve();}
 <div class="mais-pop" id="mais-pop">
   <button id="voz-menu" class="so-dono" type="button" hidden>Ações por voz</button>
   <button onclick="irDoMais('aval')"><span class="ico" data-ic="clip"></span>Avaliações</button>
-  <button onclick="irDoMais('fin')"><span class="ico" data-ic="bars"></span>Financeiro</button>
   <button onclick="irDoMais('seg')"><span class="ico" data-ic="check"></span>Segurança e dados</button>
   <button class="so-dono" onclick="irDoMais('torneio')"><span class="ico" data-ic="trophy"></span><span class="nav-badge" id="nb-torneio"></span>Torneio</button>
   <button onclick="irDoMais('graf')"><span class="ico" data-ic="line"></span>Gráficos</button>
-  <button onclick="irDoMais('fech')"><span class="ico" data-ic="receipt"></span>Fechamento</button>
   <button onclick="fecharMais();gerenciarPacotes()"><span class="ico" data-ic="coins"></span>Pacotes</button>
   <button class="so-dono" onclick="irAcessosAluno()"><span class="ico" data-ic="user"></span>Acessos do aluno</button>
   <button class="so-dono" onclick="irDoMais('profs')"><span class="ico" data-ic="users"></span>Professores</button>
@@ -1065,10 +1074,10 @@ function esperarAuth(){return Promise.resolve();}
   <button class="on" onclick="go('dash',this)"><span class="ico" data-ic="navhome"></span><span class="nav-badge" id="nb-inicio"></span>Início</button>
   <button onclick="go('agenda',this)"><span class="ico" data-ic="navcal"></span><span class="nav-badge" id="nb-agenda"></span>Agenda</button>
   <button onclick="go('alunos',this)"><span class="ico" data-ic="navball"></span>Alunos</button>
-  <button onclick="go('lanc',this)"><span class="ico" data-ic="navcash"></span>Caixa</button>
+  <button id="nav-fin" onclick="irFinanceiro(this)"><span class="ico" data-ic="navcash"></span>Financeiro</button>
   <button id="nav-mais" onclick="abrirMais()"><span class="ico" data-ic="navmore"></span>Mais</button>
 </nav>
-<script src="lib/icones.js?v=2026-11-30-1"></script>
+<script src="lib/icones.js?v=2026-12-03-1"></script>
 
 <!-- MODAL ALUNO -->
 <div class="overlay" id="ov-aluno" onclick="if(event.target===this)closeModal('ov-aluno')">
@@ -1714,8 +1723,8 @@ function esperarAuth(){return Promise.resolve();}
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="app-demo.js?v=2026-11-30-1"></script>
-<script src="lib/acoes-voz.js?v=2026-11-30-1"></script>
+<script src="app-demo.js?v=2026-12-03-1"></script>
+<script src="lib/acoes-voz.js?v=2026-12-03-1"></script>
 <script>
 /* Rede de seguranca do par tela+codigo.
 
@@ -1730,7 +1739,7 @@ function esperarAuth(){return Promise.resolve();}
    torto, o app busca o par certo uma vez e, se insistir, DIZ o que houve em
    vez de deixar voce tocando em botao que nao responde. */
 (function(){
-  var ESPERADA='2026-11-30-1';
+  var ESPERADA='2026-12-03-1';
   function tela(motivo){
     var d=document.createElement('div');
     d.style.cssText='position:fixed;inset:0;z-index:99999;background:#1A2E14;color:#FAF7F2;'

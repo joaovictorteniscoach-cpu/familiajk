@@ -21,6 +21,9 @@ await p.evaluate(()=>{persist=()=>{};window.open=()=>null;hideVals=false;
   DB.alunos=nomes.map((n,i)=>({id:'t'+i,nome:n,tipo:i==3?'Personal':(i==2?'Dupla':'Particular'),plano:i==2?0:4,planoGrupo:i==2?4:0,credGrupo:i==2?2:0,
     mensalidade:640,creditos:[3,-1,0,2,1][i],repos:[1,0,0,2,0][i],locCred:0,status:i%2?'pago':'pendente',codigo:'T00'+i,tel:'1199990000'+i,diaVenc:10}));
   DB.agenda={fixos:DB.alunos.map((a,i)=>({id:'f'+i,dia:(i%5)+1,hora:'1'+(6+i)+':00',titulo:a.nome,tipo:'aula',alunoId:a.id})),eventos:[],excecoes:[]};
+  /* Desde 1º/12, sem a passagem para só créditos, "Renovar o mês" abre a passagem (precisaPassagem).
+     A academia passou em 30/11: o teste usa o mesmo estado, e não depende mais da data em que roda. */
+  DB.creditosUnicos={desde:'2026-11',ts:Date.now()-60000,em:'2026-11-30',ref:'passagem-fumaca',alunos:[]};
   const s=document.getElementById('splash-gestao');if(s)s.style.display='none';renderAll();});
 await p.addStyleTag({content:'#ov-entrar{display:none!important}'});
 await p.evaluate(()=>{window.irAba=id=>go(id,document.querySelector("[onclick^=\"go('"+id+"'\"]")||document.createElement('button'));});

@@ -8,9 +8,36 @@ Sem nomes reais de alunos ou de familiares aqui (o repositório é público).
 
 ---
 
+## 2026-12-03 · Claude Code: Financeiro numa aba só na Gestão (versão 2026-12-03-1)
+
+- Pedido do João (03/12), depois da prévia "Menos erros, menos botões": mudar só a Gestão; o nome da aba é
+  **Financeiro** (não "Dinheiro"); tudo reunido lá; não mudar números nem ícones já decididos; no app do aluno, Torneio
+  continua visível e a barra de baixo fica sempre fixa. As propostas de tela do aluno ficam como estão (não feitas).
+- Gestão: o botão "Caixa" da barra virou "Financeiro" com o mesmo ícone (`navcash`). Por dentro, 4 abas no mesmo
+  segmento de Gráficos: Resumo (`pg-fin`), Caixa (`pg-lanc`), Cobranças (`pg-cobr`, nova: a mesma lista das Cobranças
+  pendentes do Início, com os mesmos botões) e Fechamento (`pg-fech`). O Financeiro lembra a última aba. Atalhos que já
+  levavam ao Caixa/Resumo acendem "Financeiro" na barra. Financeiro e Fechamento saíram do Mais (9 → 7 itens) e o
+  botão Fechamento repetido saiu de Segurança e dados. Nenhuma conta, número ou ícone mudou.
+- `checar-design-premium.py` atualizado para a decisão nova (barra com Financeiro; Financeiro/Fechamento fora do Mais).
+- App do aluno: a barra já era fixa; teste novo garante que, em cada aba e rolando até o fim, ela fica no rodapé, com
+  todos os botões livres para tocar e o Torneio nela (Chromium aqui; WebKit, o motor do iPhone, no CI).
+- Testes: `testar-financeiro-abas-browser.cjs` (novo), `testar-barra-fixa-aluno-browser.cjs` (novo),
+  `testar-atalhos-gestao-browser.cjs` (destinos do Financeiro).
+- Teste de fumaça (`.claude/skills/publicar-versao/fumaca.cjs`) falhava desde 1º/12 também no main ("Renovar o mês
+  abre"): sem a passagem, em dezembro, Renovar abre a passagem (`precisaPassagem`, comportamento certo). Os dados do
+  teste passam a ter a passagem feita, como a academia (30/11); a verificação continua a mesma.
+- Pelo mesmo motivo (data), `testar-renovacao-manual-browser.cjs` falhava desde 1º/12 também no main: ele cobre a
+  renovação do modelo antigo e passa a deixar a trava da passagem de fora (`precisaPassagem=()=>false`; a trava é
+  testada em `testar-so-creditos`). `testar-premium-browser.cjs` abre o Caixa, o Resumo e o Fechamento pelo Financeiro.
+- Pendente, à espera do João: ficha do aluno em abas (sugestão 2) e as 5 regras da conta do mês.
+
+---
+
 ## 2026-11-30 · Claude Code: conferência das mudanças — aula a mais e alarme falso da passagem (versão 2026-11-30-1)
 
 - Pedido do João (30/11): conferir as mudanças publicadas e os valores dos últimos 2 meses.
+- **Publicado: 2026-11-30-1** (#290, merge `739927b`, com OK do João). Monitor confirmou a versão na Gestão Pages,
+  Aluno Pages e Aluno Netlify, antes da renovação de dezembro.
 - Achado na conferência do código (#288): a "aula a mais" da renovação olhava o crédito guardado só no momento de
   renovar. Renovando depois de algumas aulas do mês, o guardado que pagou essas aulas sumia da conta e o app sugeria
   cobrar uma aula a mais que o aluno não devia (ex.: 2 guardados + pacote 4, 5 terças, 2 já feitas → sugeria 1 a mais).
