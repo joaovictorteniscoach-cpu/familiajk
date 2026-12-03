@@ -54,14 +54,14 @@ const server=http.createServer((req,res)=>{
    await p.click('[data-fmc=todos]');await p.fill('#fmc-busca','Nome Repetido');
    assert.match(await p.locator('#fmc-lista').textContent(),/cadastro z1.*cadastro z2/);
    await p.fill('#fmc-busca','familia');
-   await p.click('[data-aluno=a1]');
+   await p.click('#fmc-lista [data-aluno=a1]');
    await p.selectOption('#fmc-modo','minimo');await p.fill('#fmc-valor','510,00');
    assert.match(await p.locator('#fmc-antes-depois').textContent(),/4 aula\(s\) → 3 aulas.*680 → R\$ 510.*Créditos preservados/);
    assert.match(await p.locator('#fmc-editor').textContent(),/2 crédito\(s\) de aula/);
    await p.evaluate(()=>fmcSalvar());assert.equal(await p.evaluate(()=>Object.keys(fmcAnotacoes(fmcMes())).length),0);
    await p.check('#fmc-confirma');await p.getByRole('button',{name:'Salvar conferência'}).click();
-   assert.deepEqual(await totais(),['R$ 990','R$ 260','R$ 510','R$ 2.500']);
-   await p.fill('#fmc-busca','Aluno C');await p.click('[data-aluno=a3]');await p.selectOption('#fmc-modo','pausa');
+   assert.deepEqual(await totais(),['R$ 1.160','R$ 260','R$ 0','R$ 2.500']);
+   await p.fill('#fmc-busca','Aluno C');await p.click('#fmc-lista [data-aluno=a3]');await p.selectOption('#fmc-modo','pausa');
    assert.ok(await p.locator('#fmc-valor').isDisabled());await p.check('#fmc-confirma');
    await p.getByRole('button',{name:'Salvar conferência'}).click();
    assert.match(await p.locator('#fmc-lista').textContent(),/Aluno C.*Pausa neste mês.*R\$ 0.*Sem cobrança/);
@@ -72,8 +72,8 @@ const server=http.createServer((req,res)=>{
    assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,'largura da tela');
    assert.ok(await p.evaluate(()=>Array.from(document.querySelectorAll('.fmc-linha')).every(x=>x.scrollWidth<=x.clientWidth+1)));
    if(process.env.JV_VISUAL_DIR)await p.screenshot({path:path.join(process.env.JV_VISUAL_DIR,'fechamento-conferencia-'+width+'.png'),animations:'disabled'});
-   await abrir();assert.deepEqual(await totais(),['R$ 990','R$ 260','R$ 510','R$ 2.500']);
-   await p.fill('#fmc-busca','Família A');await p.click('[data-aluno=a1]');
+   await abrir();assert.deepEqual(await totais(),['R$ 1.160','R$ 260','R$ 0','R$ 2.500']);
+   await p.fill('#fmc-busca','Família A');await p.click('#fmc-lista [data-aluno=a1]');
    await p.evaluate(()=>toggleHide());
    assert.equal(await p.locator('#fmc-editor form').count(),0);
    assert.ok((await totais()).every(v=>v==='R$ ••••'));

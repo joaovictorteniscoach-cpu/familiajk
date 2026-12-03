@@ -19,7 +19,7 @@ const BOOKKEY='jvtenis-agendamentos';
    É o carimbo da PUBLICAÇÃO, não deste arquivo: os dois apps comparam com o
    mesmo valor na nuvem, então têm de andar iguais mesmo que só um mude.
    Ao publicar, suba os dois — ferramentas/checar-versao.py exige. */
-const VERSAO='2026-12-03-2';
+const VERSAO='2026-12-03-3';
 
 const AVATAR_GESTAO_KEY='jvt-demo-avatar-gestao-v1';
 function carregarAvatarGestao(){
@@ -505,6 +505,7 @@ function setSave(s,cls){
   else if(/versão conferida/i.test(full))curto='✓ Nuvem';
   e.textContent=curto;e.title=full;e.setAttribute('aria-label',full||curto);e.className='save-state '+(cls||'');
   renderProtecaoDados();
+  if(document.getElementById('pg-fech')?.classList.contains('on') && typeof fcPrevia!=='undefined' && fcPrevia)fcAtualizarAcoes();
 }
 
 /* ===== Camada de armazenamento: aparelho + Firebase (nuvem real) ===== */
@@ -663,23 +664,52 @@ function conteudoBancoConferivel(d){
   for(const k of ['alunos','movs','presencas','lancamentos'])if(Array.isArray(o[k]))o[k].sort((a,b)=>canonDados(a).localeCompare(canonDados(b)));
   return canonDados(o);
 }
+/* Cada linha pode ter mudado na outra versão: os números são diferenças,
+   não ordens para somar saldos ou duplicar textos/lançamentos. */
+function contagemDiferencasProtecao(esquerda,direita){
+  const d=new Map();
+  for(const l of esquerda||[]){const k=canonDados(l);d.set(k,(d.get(k)||0)+1);}
+  for(const l of direita||[]){const k=canonDados(l);d.set(k,(d.get(k)||0)-1);}
+  let aparelho=0,nuvem=0;
+  for(const n of d.values()){if(n>0)aparelho+=n;else nuvem-=n;}
+  return {aparelho,nuvem};
+}
+function textoDiferencasProtecao(a,b){
+  const {aparelho,nuvem}=contagemDiferencasProtecao(a,b);
+  return aparelho||nuvem?aparelho+' linha(s) diferente(s) no aparelho · '+nuvem+' na nuvem. Uma edição pode aparecer dos dois lados.':'';
+}
 function diferencasEntreBancos(local,nuvem){
   const out=[],porId=new Map((nuvem.alunos||[]).map(a=>[a.id,a]));
   for(const a of local.alunos||[]){
     const b=porId.get(a.id);porId.delete(a.id);
     if(!b){out.push({nome:a.nome,detalhe:'Cadastro presente apenas no aparelho.'});continue;}
     if(canonDados(a)===canonDados(b))continue;
-    const campos=[['mensalidade','Mensalidade'],['creditos','Créditos'],['credGrupo','Grupo'],['repos','Reposições'],['status','Pagamento']];
-    const linhas=campos.filter(x=>canonDados(a[x[0]])!==canonDados(b[x[0]])).map(x=>x[1]+': aparelho '+String(a[x[0]]??'—')+' · nuvem '+String(b[x[0]]??'—'));
+    const campos=[['mensalidade','Mensalidade'],['creditos','Créditos'],['credGrupo','Grupo'],['locCred','Créditos de locação'],['repos','Reposições'],['status','Pagamento'],['ultimoPago','Último mês quitado'],['arquivado','Inativo']];
+    const mostrar=(k,v)=>v==null?'—':k==='mensalidade'?fmt(v):k==='arquivado'?(v?'sim':'não'):String(v);
+    const linhas=campos.filter(x=>canonDados(a[x[0]])!==canonDados(b[x[0]])).map(([k,rot])=>rot+': aparelho '+mostrar(k,a[k])+' · nuvem '+mostrar(k,b[k]));
+    if(canonDados(a.valoresMensais)!==canonDados(b.valoresMensais))linhas.push('Valor confirmado do mês diferente.');
     out.push({nome:a.nome,detalhe:linhas.join(' / ')||'Há diferenças no cadastro ou histórico desta pessoa.'});
   }
   porId.forEach(a=>out.push({nome:a.nome,detalhe:'Cadastro presente apenas na nuvem.'}));
-  for(const [campo,rot] of [['agenda','Agenda'],['lancamentos','Caixa'],['presencas','Presenças'],['movs','Extrato']]){
-    if(canonDados(local[campo])!==canonDados(nuvem[campo]))out.push({nome:rot,detalhe:'As duas versões têm diferenças. Confira antes de substituir.'});
+  const aa=local.agenda||{},bb=nuvem.agenda||{};
+  const agenda=[];
+  for(const [campo,rot] of [['fixos','Fixos'],['eventos','Marcações avulsas'],['excecoes','Exceções ou cancelamentos']]){
+    const t=textoDiferencasProtecao(aa[campo],bb[campo]);if(t)agenda.push(rot+': '+t);
   }
-  if(!out.length)out.push({nome:'Configurações ou versão do banco',detalhe:'Outra sessão gravou uma versão diferente.'});
-  return out;
+  const outrasAg=ag=>Object.fromEntries(Object.entries(ag).filter(([k])=>!['fixos','eventos','excecoes'].includes(k)));
+  if(canonDados(outrasAg(aa))!==canonDados(outrasAg(bb)))agenda.push('Há diferenças em outras configurações da agenda.');
+  if(agenda.length)out.push({nome:'Agenda',detalhe:agenda.join(' ')});
+  for(const [campo,rot] of [['lancamentos','Caixa'],['presencas','Presenças'],['movs','Extrato']]){
+    const detalhe=textoDiferencasProtecao(local[campo],nuvem[campo]);
+    if(detalhe)out.push({nome:rot,detalhe});
+  }
+  const demais=d=>Object.fromEntries(Object.entries(d).filter(([k])=>!['alunos','agenda','lancamentos','presencas','movs','savedAt'].includes(k)));
+  if(canonDados(demais(local))!==canonDados(demais(nuvem)))out.push({nome:'Outras configurações',detalhe:'As versões também diferem fora de alunos, agenda, caixa, presenças e extrato.'});
+  if(!out.length)out.push({nome:'Carimbo da sincronização',detalhe:'Não encontrei diferenças nos dados comparados; a gravação ficou pendente por causa do carimbo da versão.'});
+  const operacao=out.filter(x=>['Agenda','Caixa','Presenças','Extrato','Outras configurações','Carimbo da sincronização'].includes(x.nome));
+  return operacao.concat(out.filter(x=>!operacao.includes(x)));
 }
+let _carregandoNuvemConferida=false;
 function registrarConflitoNuvem(no){
   let banco=null;try{banco=bancoDasPartes(no);}catch(e){}
   _conflitoNuvem={no,banco};cloudPending=true;marcarSemNuvem(true);
@@ -692,30 +722,48 @@ function abrirConflitoNuvem(){
   const box=document.getElementById('pd-diferencas');
   if(box){
     const dif=_conflitoNuvem.banco?diferencasEntreBancos(DB,_conflitoNuvem.banco):[{nome:'Nuvem não confirmada',detalhe:'Não foi possível ler uma versão completa. Sua cópia permanece no aparelho.'}];
-    box.innerHTML=dif.slice(0,30).map(x=>'<div class="pd-diferenca"><b>'+esc(x.nome||'Cadastro')+'</b><p>'+esc(x.detalhe)+'</p></div>').join('')
+    box.innerHTML=(_conflitoNuvem.atualizou?'<p class="hint" role="status">A versão da nuvem mudou desde a última conferência. Nenhuma cópia foi substituída. Revise as diferenças atualizadas antes de continuar.</p>':'')
+      +dif.slice(0,30).map(x=>'<div class="pd-diferenca"><b>'+esc(x.nome||'Cadastro')+'</b><p>'+esc(x.detalhe)+'</p></div>').join('')
       +(dif.length>30?'<p>Há mais diferenças. Baixe sua cópia para conferi-las.</p>':'');
   }
-  const bt=document.getElementById('pd-carregar');if(bt)bt.disabled=!_conflitoNuvem.banco;
+  const bt=document.getElementById('pd-carregar');if(bt)bt.disabled=!_conflitoNuvem.banco||_carregandoNuvemConferida;
   document.getElementById('ov-conflito-nuvem')?.classList.add('on');
 }
 async function carregarNuvemConferida(){
-  if(!_conflitoNuvem||!_conflitoNuvem.banco||_salvamentoEmCurso)return;
-  if(!confirm('Carregar a versão atual da nuvem?\n\nUma versão da sua cópia será guardada antes. As alterações feitas só neste aparelho precisarão ser conferidas e reaplicadas.'))return;
+  const visto=_conflitoNuvem;
+  if(!visto||!visto.banco||_salvamentoEmCurso||_carregandoNuvemConferida)return;
+  if(!confirm('Carregar no aparelho a versão da nuvem que você acabou de conferir?\n\nUma cópia das alterações deste aparelho será guardada antes. As diferenças locais não serão mescladas automaticamente.'))return;
+  const copia=JSON.stringify(DB);
+  _carregandoNuvemConferida=true;
+  const bt=document.getElementById('pd-carregar');
+  if(bt)bt.disabled=true;
   try{
     const s=await comPrazo(v2ref('').get(),PRAZO_NUVEM,null);
     if(!s){toast('A nuvem não respondeu. Sua cópia foi mantida.');return;}
     const no=s.exists()?s.val():null,banco=bancoDasPartes(no);
     if(!banco){toast('A nuvem não tem uma versão completa. Sua cópia foi mantida.');return;}
-    guardarVersoes(JSON.stringify(DB));
+    if(_conflitoNuvem!==visto){abrirConflitoNuvem();return;}
+    if(conteudoBancoConferivel(banco)!==conteudoBancoConferivel(visto.banco)){
+      _conflitoNuvem={no,banco,atualizou:true};
+      abrirConflitoNuvem();return;
+    }
+    const assinatura=await assinaturaDados(no),enviado=marcasDasPartes(no);
+    if(!await guardarVersoes(copia)){
+      toast('Não consegui confirmar a cópia local. Nenhum dado foi substituído. Baixe a cópia e confira novamente.');return;
+    }
+    if(_conflitoNuvem!==visto||JSON.stringify(DB)!==copia||_salvamentoEmCurso){
+      toast('Os dados mudaram durante a conferência. Nenhuma cópia foi substituída.');abrirConflitoNuvem();return;
+    }
     if(!lsSet(KEY,JSON.stringify(banco))){toast('Não foi possível guardar a versão no aparelho.');return;}
-    await confirmarBasePartes(no);
-    DB=banco;_enviado=marcasDasPartes(no);_removidos={movs:{},presencas:{},lancamentos:{}};
+    _basePartes=no;_basePartesLida=true;_basePartesAssinatura=assinatura;
+    DB=banco;_enviado=enviado;_removidos={movs:{},presencas:{},lancamentos:{}};
     _conflitoNuvem=null;cloudPending=false;marcarSemNuvem(false);_abriuSemConferir=false;
     guardarMetaProtecao({base:_basePartesAssinatura});
     try{HIST.prev=snapDB();}catch(e){}
     closeModal('ov-conflito-nuvem');setSave('✓ versão conferida da nuvem','ok');renderAll();
-    toast('Versão da nuvem carregada. A cópia anterior está em Versões salvas.');
-  }catch(e){toast('Não consegui conferir a nuvem. Sua cópia foi mantida.');}
+    toast('Versão da nuvem carregada neste aparelho. Sua cópia anterior está em Versões salvas.');
+  }catch(e){toast('Não consegui concluir a conferência da nuvem. Verifique a situação de salvamento.');}
+  finally{_carregandoNuvemConferida=false;if(bt)bt.disabled=!_conflitoNuvem?.banco;}
 }
 function tentarSalvarProtegido(){
   if(_conflitoNuvem){abrirConflitoNuvem();return;}
@@ -2856,8 +2904,10 @@ function publicacaoLegadaEnxuta(pub){
    No app do aluno, inativo não agenda nem usa crédito (decisão do João, 28/11);
    os créditos ficam guardados no cadastro. */
 function alunoPublicado(a){
-  const t=titularSaldo(a,'repos'),pac=titularSaldo(a,'creditos');
-  return ({codigo:a.codigo,nome:a.nome,tipo:pac.tipo,profId:profDoAluno(a),prof:profNome(profDoAluno(a)),plano:unificado(pac)?pacoteDoAluno(pac):pac.plano,creditos:unificado(pac)?saldo(a,'creditos')+saldo(a,'credGrupo'):saldo(a,'creditos'),repos:saldo(a,'repos'),reposValidas:reposValidas(a),reposVencendo:reposVencendo(a),reposModalidade:t.reposModalidade||'auto',reposValidade:t.reposValidade||'lotes',reposVenceEm:t.reposValidade==='ultima-falta'?vencimentoRepos(a):'',saldoCompartilhado:{aulas:!!bancoSaldo(a,'creditos'),locacao:!!bancoSaldo(a,'locCred')},inativo:a.arquivado===true?1:0,soCreditos:creditosUnicos()?1:0,credVence:creditosUnicos()?proximoVencimento(a):null,status:situacaoMensalidade(a,mesReal()).status,ultimoPago:pagadorFamilia(a).ultimoPago||'',mensalidade:ehDependenteFamilia(a)?0:(valorCombinadoEm(a,mesReal())??a.mensalidade),pagamentoMensal:ehDependenteFamilia(a)?null:(situacaoMensalidade(a,mesReal()).exato?Object.assign({mes:mesReal()},situacaoMensalidade(a,mesReal())):null),familia:dadosFamiliaAluno(a),diaVenc:pagadorFamilia(a).diaVenc||10,cardLink:ehDependenteFamilia(a)?'':(a.cardLink||''),mfitLink:a.mfitLink||'',valorAula:a.valorAula||(a.tipo==='Personal'?130:160),locCred:saldo(a,'locCred'),credGrupo:unificado(pac)?0:saldo(a,'credGrupo'),planoGrupo:unificado(pac)?0:(Number(pac.planoGrupo)||0),grupoTipo:pac.grupoTipo||'',avaliacoes:(a.avaliacoes||[]).slice(-12),evoMes:serieMensal(a.avaliacoes,a.registros,24),registros:(a.registros||[]).slice(-8)});
+  const t=titularSaldo(a,'repos'),pac=titularSaldo(a,'creditos'),pacoteCompartilhado=unificado(pac);
+  // Não confundir ‘só créditos’ (validade) com pacote único (saldo para os dois tipos).
+  // O aluno recebe apenas a regra do próprio saldo; nenhum dado de outro cadastro.
+  return ({codigo:a.codigo,nome:a.nome,tipo:pac.tipo,profId:profDoAluno(a),prof:profNome(profDoAluno(a)),plano:pacoteCompartilhado?pacoteDoAluno(pac):pac.plano,creditos:pacoteCompartilhado?saldo(a,'creditos')+saldo(a,'credGrupo'):saldo(a,'creditos'),repos:saldo(a,'repos'),reposValidas:reposValidas(a),reposVencendo:reposVencendo(a),reposModalidade:t.reposModalidade||'auto',reposValidade:t.reposValidade||'lotes',reposVenceEm:t.reposValidade==='ultima-falta'?vencimentoRepos(a):'',saldoCompartilhado:{aulas:!!bancoSaldo(a,'creditos'),locacao:!!bancoSaldo(a,'locCred')},inativo:a.arquivado===true?1:0,soCreditos:creditosUnicos()?1:0,creditosUnificados:pacoteCompartilhado?1:0,credVence:creditosUnicos()?proximoVencimento(a):null,status:situacaoMensalidade(a,mesReal()).status,ultimoPago:pagadorFamilia(a).ultimoPago||'',mensalidade:ehDependenteFamilia(a)?0:(valorCombinadoEm(a,mesReal())??a.mensalidade),pagamentoMensal:ehDependenteFamilia(a)?null:(situacaoMensalidade(a,mesReal()).exato?Object.assign({mes:mesReal()},situacaoMensalidade(a,mesReal())):null),familia:dadosFamiliaAluno(a),diaVenc:pagadorFamilia(a).diaVenc||10,cardLink:ehDependenteFamilia(a)?'':(a.cardLink||''),mfitLink:a.mfitLink||'',valorAula:a.valorAula||(a.tipo==='Personal'?130:160),locCred:saldo(a,'locCred'),credGrupo:pacoteCompartilhado?0:saldo(a,'credGrupo'),planoGrupo:pacoteCompartilhado?0:(Number(pac.planoGrupo)||0),grupoTipo:pac.grupoTipo||'',avaliacoes:(a.avaliacoes||[]).slice(-12),evoMes:serieMensal(a.avaliacoes,a.registros,24),registros:(a.registros||[]).slice(-8)});
 }
 /* O app do aluno monta a grade com estas horas. Meia hora só vai enquanto
    houver aula marcada nela daqui para a frente — a do aluno não pode sumir
@@ -8444,16 +8494,16 @@ function abrirFechamento(){
   if(sa){
     const antes=sa.value;
     sa.innerHTML='<option value="">— escolha o aluno —</option>'+
-      DB.alunos.filter(a=>pendenteDoFechamento(a,mk)).slice()
+      DB.alunos.filter(ehDoFechamento).slice()
         .sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR',{sensitivity:'base'}))
-        .map(a=>'<option value="'+esc(a.id)+'">'+esc(a.nome)+'</option>').join('');
+        .map(a=>'<option value="'+esc(a.id)+'">'+esc(fmcNome(a))+'</option>').join('');
     if(antes&&Array.from(sa.options).some(o=>o.value===antes))sa.value=antes;
   }
   renderFechamento();renderFilaFech();fmcRender();
 }
 /* Conferência do professor: anotações por aluno e mês, só neste aparelho.
    Não são renovação, cobrança nem lançamento. Nunca escreve no DB, na agenda
-   ou no extrato. A fila e o comprovante continuam com o fluxo anterior. */
+   ou no extrato. A anotação é separada dos valores oficiais. */
 const FMC_MODOS={habitual:'Pacote habitual',minimo:'Mínimo de 3 aulas',pausa:'Pausa neste mês'};
 let fmcFiltro='todos',fmcPagina=0,fmcEditando=null;
 function fmcMes(){return (document.getElementById('fc-mes')||{}).value||monthKey();}
@@ -8464,32 +8514,66 @@ function fmcNome(a){
   const homonimo=DB.alunos.some(x=>x.id!==a.id&&x.nome.trim().toLowerCase()===a.nome.trim().toLowerCase());
   return a.nome+(homonimo?' · cadastro '+String(a.id).slice(-8):'');
 }
-function fmcLinhas(mk){
-  const anot=fmcAnotacoes(mk),alunos=DB.alunos||[];
-  // Só valores com evidência. Estado legado “pago/parcial” não informa quanto entrou.
-  const lancPorAluno=new Map(),porNome=new Map();
-  alunos.forEach(a=>{const n=a.nome;porNome.set(n,porNome.has(n)?null:a.id);});
-  for(const l of DB.lancamentos||[]){
-    if(l.cat!=='mensalidade'||!(Number(l.valor)>0)||(l.competenciaMensalidade||l.mes)!==mk)continue;
-    const id=l.alunoId||porNome.get(String(l.desc||'').replace(/^Mensalidade · /,''));
-    if(!id||(!l.alunoId&&!String(l.desc||'').startsWith('Mensalidade · ')))continue;
-    if(!lancPorAluno.has(id))lancPorAluno.set(id,[]);
-    lancPorAluno.get(id).push(l);
+function fcFinanceiro(a,mk,anot=fmcAnotacoes(mk)){
+  const total=valorCombinadoEm(a,mk), ativo=ehDoFechamento(a);
+  const reg=Object.hasOwn(anot,a.id)?anot[a.id]:null;
+  const equipe=[a,...dependentesFamilia(a)], ids=new Set(equipe.map(x=>x.id));
+  const normaliza=n=>String(n||'').trim().toLocaleLowerCase('pt-BR');
+  const nomes=new Set(equipe.map(x=>normaliza(x.nome)));
+  const exato=a.pagamentosExatos?.[mk], ganhos=new Map();
+  let ambiguo=!!a.responsavelId, adiantado=false;
+  const soma=(chave,v)=>{
+    if(!Number.isFinite(Number(v))||Number(v)<=0){ambiguo=true;return;}
+    const valor=centavosPagamento(v);
+    if(ganhos.has(chave)){ambiguo=true;return;}
+    ganhos.set(chave,valor);
+  };
+  const lanc=(DB.lancamentos||[]).filter(l=>l.cat==='mensalidade'&&(l.competenciaMensalidade||l.mes)===mk);
+  const origens=new Map();
+  for(const l of lanc){
+    const nome=normaliza(String(l.desc||'').replace(/^Mensalidade · /,''));
+    if(l.alunoId?!ids.has(l.alunoId):!String(l.desc||'').startsWith('Mensalidade · ')||!nomes.has(nome))continue;
+    if(l.alunoId&&l.alunoId!==a.id||!l.alunoId&&(nome!==normaliza(a.nome)||DB.alunos.filter(x=>normaliza(x.nome)===nome).length!==1)){ambiguo=true;continue;}
+    const chave=l.recebimentoOrigemId||l.id;
+    if(!chave){ambiguo=true;continue;}
+    if(!l.competenciaMensalidade)ambiguo=true; // data do caixa não comprova o mês cobrado
+    soma(chave,l.valor);
+    if(l.recebimentoOrigemId)origens.set(l.recebimentoOrigemId,l);
+    if(l.mes<mk)adiantado=true;
   }
-  return alunos.filter(a=>!ehDependenteFamilia(a)&&perfilDe(a)!=='torneio').map(a=>{
-    const ativo=fmcEhCobravel(a),reg=Object.hasOwn(anot,a.id)?anot[a.id]:null;
-    const congelado=valorCombinadoEm(a,mk),exato=a.pagamentosExatos?.[mk];
-    const lanc=lancPorAluno.get(a.id)||[],semData=recebimentosSemData(a,mk);
-    const recebido=Math.max(0,centavosPagamento(exato?.ajusteAnterior)
-      +lanc.reduce((s,l)=>s+centavosPagamento(l.valor),0)+semData.reduce((s,l)=>s+centavosPagamento(l.valor),0));
-    const legado=mk===mesReal()||mk===monthKey()?a.status:(a.ultimoPago===mk?'pago':'');
-    const reciboPendente=(!recebido&&!exato)||(!recebido&&!!exato?.quitacaoSemRecebimentoEm);
-    const semRegistro=reciboPendente&&(legado==='pago'||legado==='parcial'||!!exato?.quitacaoSemRecebimentoEm);
-    const combinado=!ativo?0:reg?reg.valor:congelado;
-    const falta=combinado===null||semRegistro?null:Math.max(0,centavosPagamento(combinado)-recebido)/100;
-    const status=combinado===0?'pausa':combinado===null||semRegistro?'rever':falta>0?'pendente':'pago';
-    return {a,ativo,reg,combinado,recebido:recebido/100,falta,status,semRegistro,
-      adiantado:lanc.some(l=>l.mes<mk)};
+  const vistos=new Set();
+  for(const pessoa of equipe){
+    for(const r of pessoa.recebimentosSemData||[]){
+      if(!r||r.competencia!==mk)continue;
+      if(pessoa.id!==a.id||!r.id||r.confirmado!==true||vistos.has(r.id)){ambiguo=true;continue;}
+      vistos.add(r.id);
+      const origem=origens.get(r.id);
+      if(origem){
+        if(centavosPagamento(origem.valor)!==centavosPagamento(r.valor))ambiguo=true;
+      }else soma(r.id,r.valor);
+    }
+    if(pessoa.id!==a.id&&(pessoa.pagamentosExatos?.[mk]||Number(valorCombinadoEm(pessoa,mk))>0))ambiguo=true;
+  }
+  // O ajuste legado pode incluir um valor estimado, não um recebimento confirmado.
+  if(centavosPagamento(exato?.ajusteAnterior))ambiguo=true;
+  if(exato?.quitacaoSemRecebimentoEm&&(total!==0||ganhos.size))ambiguo=true;
+  const cent=[...ganhos.values()].reduce((s,v)=>s+v,0), recebido=cent/100;
+  const legado=(mk===mesReal()||mk===monthKey())?a.status:(a.ultimoPago===mk?'pago':'');
+  if(legado==='pago'&&(total===null||cent<centavosPagamento(total)||(!cent&&total!==0))||legado==='parcial'&&!cent||total!==null&&cent>centavosPagamento(total))ambiguo=true;
+  const motivo=!ativo?'Cadastro sem cobrança.':reg?.modo==='pausa'?'Pausa anotada na conferência.':
+    ambiguo?'Há recebimento ou vínculo familiar a conferir.':
+    total===null?'O valor oficial deste mês ainda não foi registrado.':
+    reg&&centavosPagamento(reg.valor)!==centavosPagamento(total)?'A anotação não bate com o valor oficial do mês.':
+    total===0?'Não há mensalidade oficial para cobrar neste mês.':'';
+  const falta=total===null||ambiguo?null:Math.max(0,centavosPagamento(total)-cent)/100;
+  const status=!ativo||reg?.modo==='pausa'||total===0?'pausa':motivo?'rever':falta>0?'pendente':'pago';
+  return {ativo,reg,total,recebido,falta,status,motivo,ambiguo,adiantado,semRegistro:ambiguo};
+}
+function fmcLinhas(mk){
+  const anot=fmcAnotacoes(mk);
+  return DB.alunos.filter(a=>!ehDependenteFamilia(a)&&perfilDe(a)!=='torneio').map(a=>{
+    const f=fcFinanceiro(a,mk,anot);
+    return {...f,a,combinado:!f.ativo?0:f.total};
   }).sort((x,y)=>x.a.nome.localeCompare(y.a.nome,'pt-BR',{sensitivity:'base'}));
 }
 function fmcTrocarMes(){fmcEditando=null;fmcPagina=0;abrirFechamento();}
@@ -8502,8 +8586,8 @@ function fmcRender(){
   document.getElementById('fmc-titulo').textContent=rotulo;
   const soma=k=>linhas.reduce((s,r)=>s+centavosPagamento(r[k]),0)/100;
   const desp=(DB.lancamentos||[]).filter(l=>l.mes===mk&&Number(l.valor)<0).reduce((s,l)=>s-centavosPagamento(l.valor),0)/100;
-  const cartoes=[['Combinado no mês',soma('combinado'),''],['Pago para '+rotulo,soma('recebido'),'saldo'],
-    ['A receber confirmado',soma('falta'),'desp'],['Despesas no caixa',desp,'']];
+  const cartoes=[['Combinado no mês',soma('combinado'),''],['Pago para '+rotulo,linhas.filter(r=>!r.ambiguo).reduce((s,r)=>s+centavosPagamento(r.recebido),0)/100,'saldo'],
+    ['A receber confirmado',linhas.filter(r=>r.status==='pendente').reduce((s,r)=>s+centavosPagamento(r.falta),0)/100,'desp'],['Despesas no caixa',desp,'']];
   document.getElementById('fmc-totais').innerHTML=cartoes.map(([l,v,c])=>'<div class="fin-card '+c+'"><div class="l">'+esc(l)+'</div><div class="v">'+fmt(v)+'</div></div>').join('');
   const conferir=linhas.filter(r=>r.combinado===null).length,semRegistro=linhas.filter(r=>r.semRegistro).length;
   document.getElementById('fmc-nota').textContent=(conferir?conferir+' sem valor confirmado não entram no combinado nem no saldo a receber. ':'')
@@ -8518,7 +8602,7 @@ function fmcRender(){
   const status={pausa:'Sem cobrança',pago:'Quitado',pendente:'Pendente',rever:'A conferir'};
   box.innerHTML=(vis.slice(fmcPagina*passo,(fmcPagina+1)*passo).map(r=>{
     const tipo=!r.ativo?'Inativo':r.reg?FMC_MODOS[r.reg.modo]:r.combinado===null?'Valor ainda não confirmado':r.combinado===0?'Sem valor neste mês':'Valor registrado no mês';
-    const nota=tipo+(r.adiantado?' · pagamento adiantado':'')+(r.semRegistro?' · confira o recebimento':'');
+    const nota=(r.reg?(tipo+' · anotação local '+fmt(r.reg.valor)) : tipo)+(r.adiantado?' · pagamento adiantado':'')+(r.semRegistro?' · confira o recebimento':'');
     const miolo='<span><b>'+esc(fmcNome(r.a))+'</b><small>'+esc(nota)+'</small></span>'
       +'<span><b>'+(r.combinado===null?'—':fmt(r.combinado))+'</b><small>'+status[r.status]+'</small></span>';
     return r.ativo?'<button type="button" class="fmc-linha fin-card" data-aluno="'+esc(r.a.id)+'" onclick="fmcAbrir(this.dataset.aluno)">'+miolo+'</button>'
@@ -8591,18 +8675,11 @@ function fmcSalvar(remover){
     Object.defineProperty(dados,e.id,{value:{modo,valor},enumerable:true,configurable:true,writable:true});
   }
   if(!lsSet(fmcChave(e.mk),JSON.stringify(dados))){toast('Não consegui salvar a anotação neste aparelho.');return;}
-  fmcFechar();fmcRender();toast(remover?'Anotação removida':'Conferência salva neste aparelho');
+  fmcFechar();fmcRender();renderFechamento();renderFilaFech();toast(remover?'Anotação removida':'Conferência salva neste aparelho');
 }
-/* Aulas daquele aluno no mês, com data e hora, direto das presenças. */
-/* As aulas do mês saem da AGENDA — do dia 1 ao último —, não das presenças
-   marcadas. Contar só o que foi tiquetado dava um número menor que a realidade:
-   aula que aconteceu e ficou sem tique sumia do fechamento. O padrão passa a
-   ser "a aula da agenda aconteceu"; a exceção é a falta, que você marca no ✗ e
-   sai desta lista — mas consome o crédito, porque quem não avisou perde a
-   aula. Chuva e horário cancelado já não voltam de entriesFor(),
-   então saem sozinhos.
-   O custo vem do que foi realmente debitado quando houve presença; sem
-   presença, vale a duração do horário. */
+/* A agenda informa os horários e a presença confirma quais aconteceram.
+   Faltas e avisos ficam nas suas próprias linhas de saldo. Chuva e
+   cancelamentos já são filtrados por entriesFor. */
 function fcAulasDoMes(a,mk){
   const [ano,mes]=String(mk).split('-').map(Number);
   if(!ano||!mes)return [];
@@ -8683,13 +8760,13 @@ function fcConciliacao(a,mk){
      No passado ainda há duas situações que não são a mesma: a aula marcada e
      CONFIRMADA no ✓, e a aula que passou sem você dizer nada. A segunda não é
      erro — é decisão pendente sua. */
-  const hoje=dKey(new Date());
+  const agora=new Date();
   const aulas=fcAulasDoMes(a,mk);
   const soma=l=>l.reduce((t,x)=>t+(Number(x.custo)||0),0);
-  const passadas=aulas.filter(x=>x.data<=hoje);
+  const passadas=aulas.filter(x=>fcHorarioEncerrado(x,agora));
   const confirmadas =soma(passadas.filter(x=>x.marcada));
   const semConfirmar=soma(passadas.filter(x=>!x.marcada));
-  const aRealizar   =soma(aulas.filter(x=>x.data>hoje));
+  const aRealizar   =soma(aulas.filter(x=>!fcHorarioEncerrado(x,agora)));
   const faltas=fcFaltasDoMes(a,mk), avisados=fcAvisadosDoMes(a,mk);
 
   const contratado=renovado+renovadoGrp+reposEntrou;
@@ -8721,49 +8798,48 @@ function aulaJaAconteceu(p,agora){
   const h=(p.hora&&p.hora!=='—')?p.hora:'23:59';
   return _hm(h)<=(n.getHours()*60+n.getMinutes());
 }
+function fcHorarioEncerrado(p,agora){
+  if(p?.marcada)return true;
+  if(!aulaJaAconteceu(p,agora))return false;
+  if(p.data!==dKey(agora)||!p.hora||p.hora==='—')return true;
+  return _hm(p.hora)+Math.max(0,Number(p.custo)||0)*60<=agora.getHours()*60+agora.getMinutes();
+}
 function fcDados(a,mk){
   const membros=[a,...dependentesFamilia(a).filter(ehAtivoAluno)];
   const aulas=membros.flatMap(x=>fcAulasDoMes(x,mk).map(p=>({...p,alunoId:x.id,alunoNome:x.nome})));
-  const feitas=aulas.reduce((t,p)=>t+(Number(p.custo)||1),0);
+  const feitas=aulas.filter(p=>p.marcada).reduce((t,p)=>t+(Number(p.custo)||1),0);
   const faltas=membros.reduce((s,x)=>s+fcFaltasDoMes(x,mk),0), avisados=membros.reduce((s,x)=>s+fcAvisadosDoMes(x,mk),0);
   const combinado=valorCombinadoEm(a,mk),cheia=combinado===null?(Number(a.mensalidade)||0):combinado;
   const desconto=combinado===null&&a.descRepos&&a.descRepos.mes===mk?(Number(a.descRepos.valor)||0):0;
-  return {aulas,feitas,faltas,avisados,cheia,total:Math.max(0,cheia-desconto),membros};
+  const agora=new Date(), financeiro=fcFinanceiro(a,mk);
+  const confirmadas=aulas.filter(p=>p.marcada);
+  const pendentes=aulas.filter(p=>!p.marcada&&fcHorarioEncerrado(p,agora));
+  const futuras=aulas.filter(p=>!fcHorarioEncerrado(p,agora));
+  return {aulas,feitas,faltas,avisados,cheia,total:Math.max(0,cheia-desconto),membros,financeiro,confirmadas,pendentes,futuras};
 }
 function renderFechamento(){
   const box=document.getElementById('fech-export');if(!box)return;
   const a=DB.alunos.find(x=>x.id===(document.getElementById('fc-aluno')||{}).value);
   const mk=(document.getElementById('fc-mes')||{}).value||monthKey();
+  const h=document.getElementById('fc-envio-hint');
+  const btn=(id,disabled)=>{const b=document.getElementById(id);if(b)b.disabled=disabled;};
+  fcPrevia=null;
   if(!a){
-    box.innerHTML='<div class="empty">Escolha um aluno ativo com pagamento pendente ou parcial para ver o fechamento.</div>';
-    const hint=document.getElementById('fc-envio-hint');
-    if(hint){hint.textContent='Selecione o aluno para conferir o destino antes de enviar.';hint.style.color='';}
+    const obs=document.getElementById('fc-obs');if(obs){obs.value='';delete obs.dataset.contexto;}
+    box.innerHTML='<div class="empty">Escolha o aluno para ver a prévia antes de compartilhar.</div>';
+    if(h)h.textContent='A escolha do aluno só abre uma prévia.';
+    ['fc-baixar','fc-wa','fc-marcar','fc-registrar'].forEach(id=>btn(id,true));
     renderConfMes();return;
   }
-  /* Para QUEM vai, escrito antes de tocar em enviar. Fechamento é o financeiro
-     do aluno: descobrir o destino só depois que o WhatsApp abriu é tarde. */
-  (function(){
-    const h=document.getElementById('fc-envio-hint');if(!h)return;
-    const f=foneWhats(a.tel);
-    if(f){
-      const d=f.slice(2), bonito='('+d.slice(0,2)+') '+d.slice(2,-4)+'-'+d.slice(-4);
-      h.innerHTML='📲 Vai direto para <b>'+esc(a.nome)+'</b> · '+esc(bonito)
-        +'<br>A imagem é salva na galeria — anexe com 📎 se quiser mandar junto.';
-      h.style.color='';
-    }else{
-      h.innerHTML='⚠️ <b>'+esc(a.nome)+'</b> está sem WhatsApp no cadastro — vai abrir a lista de contatos para você escolher. '
-        +'Cadastre o número no aluno para ir direto.';
-      h.style.color='var(--bad,#C0392B)';
-    }
-  })();
-  const D=fcDados(a,mk);
-  const obs=(document.getElementById('fc-obs')||{}).value||'';
-  /* Realizada e "ainda vem" nao sao a mesma coisa. A lista era uma so, sob o
-     titulo "Aulas realizadas", e mostrava tambem as aulas do fim do mes que
-     ainda nao aconteceram — o aluno lia como se ja tivessem sido dadas. */
-  const _agora=new Date();
-  const jaForam=D.aulas.filter(p=>aulaJaAconteceu(p,_agora));
-  const aVir   =D.aulas.filter(p=>!aulaJaAconteceu(p,_agora));
+  const D=fcDados(a,mk), F=D.financeiro;
+  const motivo=fcBloqueioSync()||F.motivo;
+  const jaForam=D.confirmadas, pendentes=D.pendentes, aVir=D.futuras;
+  const campoObs=document.getElementById('fc-obs');
+  const contextoObs=JSON.stringify([espacoCadastro(),a.id,mk]);
+  if(campoObs&&campoObs.dataset.contexto!==contextoObs){campoObs.value='';campoObs.dataset.contexto=contextoObs;}
+  const obs=campoObs?.value||'';
+  fcPrevia=fcChavePrevia(a,mk,D,obs);
+  fcAtualizarAcoes(a,mk,D);
   const linhaAula=p=>'<div class="fx-linha"><span>'+fmtDataCurta(p.data)+'</span><span>'+
     ((p.hora&&p.hora!=='—')?p.hora:'—')+'</span><span>'+
     (D.membros.length>1?esc(p.alunoNome)+' · ':'')+(p.tipo==='reposicao'||p.repo?'reposição':(p.tipo==='grupo'?'grupo':'aula'))+'</span></div>';
@@ -8778,7 +8854,8 @@ function renderFechamento(){
    +'<div class="fx-nome">'+esc(a.nome)+'</div>'
    +'<div class="fx-mes">'+fcRotuloMes(mk)+'</div>'
    +bloco('Aulas realizadas',jaForam,'Nenhuma aula realizada neste mês.')
-   +(aVir.length?bloco('Aulas que ainda vêm',aVir,''):'')
+   +(pendentes.length?bloco('Aulas que passaram, sem presença confirmada',pendentes,''):'')
+   +(aVir.length?bloco('Próximas aulas agendadas',aVir,''):'')
    +'<div class="fx-sec">Saldos atuais do cadastro</div>'
    +D.membros.map(pessoa=>{
       const doPlano=(Number(pessoa.plano)||0)+(Number(pessoa.planoGrupo)||0);
@@ -8788,7 +8865,7 @@ function renderFechamento(){
       const L=(rot,val,estilo)=>'<div class="fx-linha"'+(estilo||'')+'><span>'+rot+'</span><span></span><span>'+val+'</span></div>';
       return (D.membros.length>1?'<div class="fx-sec">'+esc(pessoa.nome)+'</div>':'')
         +(doPlano?L('Plano no cadastro',fmtCred(doPlano)):'')
-        +L('Já realizadas',fmtCred(feitas))
+        +L('Créditos usados em aulas realizadas',fmtCred(feitas))
         +L('Créditos atuais do plano',fmtCred(saldoAtual))
         +(faltas>0?L('Faltas (aula consumida)',faltas,' style="color:#8A7B63"'):'')
         +(avisados>0?L('Cancelou avisando (crédito preservado)',avisados,' style="color:#2E7D52"'):'')
@@ -8797,14 +8874,15 @@ function renderFechamento(){
         +L('Total de aulas a usar',fmtCred(saldoAtual+rep),' style="font-weight:800;border-top:1px solid var(--border);padding-top:7px;margin-top:2px"');
     }).join('')
    +'<div class="fx-sec">Valores</div>'
-   +'<div class="fx-linha"><span>Mensalidade</span><span></span><span>'+fmtRs(D.cheia)+'</span></div>'
-   +'<div class="fx-total"><span>Total</span><b>'+fmtRs(D.total)+'</b></div>'
-   +(situacaoMensalidade(a,mk).exato?'<div class="fx-linha"><span>Recebido</span><span></span><span>'+fmtRs(situacaoMensalidade(a,mk).recebido)+'</span></div><div class="fx-total"><span>Saldo a pagar</span><b>'+fmtRs(situacaoMensalidade(a,mk).falta)+'</b></div>':'')
+   +'<div class="fx-total"><span>Mensalidade oficial</span><b>'+(F.total===null?'A confirmar':fmtRs(F.total))+'</b></div>'
+   +(F.ambiguo?'<div class="fx-linha"><span>Recebimentos em conferência</span></div>':
+      '<div class="fx-linha"><span>Recebido neste mês de referência</span><span></span><span>'+fmtRs(F.recebido)+'</span></div>'
+      +(F.falta===null?'':'<div class="fx-total"><span>Saldo a pagar</span><b>'+fmtRs(F.falta)+'</b></div>'))
    +(obs?'<div class="fx-obs">'+esc(obs)+'</div>':'')
-   +'<div class="fx-sec">Pagamento</div>'
-   +'<div class="fx-linha"><span>Vencimento</span><span></span><span>dia '+venc+'</span></div>'
-   +(pix?'<div class="fx-linha"><span>Pix</span><span></span><span>'+esc(pix)+'</span></div>':'')
-   +(DB.pixNome?'<div class="fx-linha"><span>Em nome de</span><span></span><span>'+esc(DB.pixNome)+'</span></div>':'')
+   +(!motivo&&F.falta>0?'<div class="fx-sec">Pagamento</div>'
+     +'<div class="fx-linha"><span>Vencimento</span><span></span><span>dia '+venc+'</span></div>'
+     +(pix?'<div class="fx-linha"><span>Pix</span><span></span><span>'+esc(pix)+'</span></div>':'')
+     +(DB.pixNome?'<div class="fx-linha"><span>Em nome de</span><span></span><span>'+esc(DB.pixNome)+'</span></div>':''):'')
    +'</div>';
   renderConfMes();
 }
@@ -8851,13 +8929,13 @@ function renderConfMes(){
          correção manual, aula que não debitou. A diferença fica AQUI, no seu
          painel, e não no cartão que vai para o aluno. */
       const plano=(Number(a.plano)||0)+(Number(a.planoGrupo)||0);
-      const feitas=C.confirmadas+C.semConfirmar;
+      const feitas=C.confirmadas;
       const peloPlano=Math.max(0,plano-feitas);
       const saldoReal=saldo(a,'creditos')+saldo(a,'credGrupo');
       if(!plano||peloPlano===saldoReal)return '';
       const d=saldoReal-peloPlano;
       return '<div class="fx-sec">Cartão × saldo</div>'
-        +ln('O cartão diz que faltam',fmtCred(peloPlano),null,'plano '+fmtCred(plano)+' − '+fmtCred(feitas)+' feitas')
+        +ln('Restaria pelo plano',fmtCred(peloPlano),null,'plano '+fmtCred(plano)+' − '+fmtCred(feitas)+' feitas')
         +ln('O saldo guardado tem',fmtCred(saldoReal),null,'créditos + grupo')
         +ln(d>0?'Sobrando no saldo':'Faltando no saldo',fmtCred(Math.abs(d)),
             d>0?'#7A5B10':'#C0392B','veja o extrato dele para achar a origem');
@@ -8869,172 +8947,140 @@ function renderConfMes(){
    +'</div>'
    +'<p class="hint">A diferença olha só o que já passou: disponível menos o que você confirmou e as faltas. Aula futura e aula que passou sem ✓ ficam de fora de propósito — elas ainda dependem de você marcar.</p>';
 }
-function fcTexto(a,mk,D){
-  return 'Olá '+a.nome.split(' ')[0]+'! 🎾 Segue o fechamento'+(D.membros&&D.membros.length>1?' da família':'')+' de '+fcRotuloMes(mk).toLowerCase()+': '
-    +fmtCred(D.feitas)+' aula(s), total '+fmtRs(D.total)+'. '
-    +(situacaoMensalidade(a,mk).exato?'Recebido: '+fmtRs(situacaoMensalidade(a,mk).recebido)+'. Saldo a pagar: '+fmtRs(situacaoMensalidade(a,mk).falta)+'. ':'')
-    +'A imagem vai em anexo. Qualquer dúvida me chama!';
+function fcTexto(a,mk,D,obs=''){
+  const f=D.financeiro;
+  return 'Olá '+a.nome.split(' ')[0]+'! 🎾 Segue o fechamento'+(D.membros.length>1?' da família':'')+' de '+fcRotuloMes(mk).toLowerCase()+'. '
+    +'Aulas realizadas: '+D.confirmadas.length+'. Aguardando confirmação: '+D.pendentes.length+'. Próximas agendadas: '+D.futuras.length+'. '
+    +'Mensalidade: '+(f.total===null?'a confirmar':fmtRs(f.total))+'. '
+    +(f.ambiguo?'Recebimentos em conferência. ':'Recebido: '+fmtRs(f.recebido)+'. ')
+    +(f.falta===null?'':'Saldo a pagar: '+fmtRs(f.falta)+'. ')
+    +(obs.trim()?obs.trim()+' ':'')+'Qualquer dúvida me chama!';
 }
-async function _fechCanvas(){
-  const el=document.querySelector('#fech-export .fx-card');
-  if(!el)throw new Error('sem prévia');
-  return await html2canvas(el,{backgroundColor:'#FBF8F2',scale:2});
+function fcBloqueioSync(){
+  return (_conflitoNuvem||_abriuSemConferir||_nuvemMuda||window._espacoTrocou||hasCloud()&&(cloudPending||lastCloudError))
+    ?'Confira a sincronização em Mais → Segurança e dados antes de continuar.':'';
 }
-async function _fechBlob(){
-  /* Refaça antes de exportar: a imagem e o texto usam o mesmo cadastro atual. */
-  await garantirExportLibs();
-  renderFechamento();
-  if(typeof html2canvas==='undefined')throw new Error('sem biblioteca');
-  const canvas=await _fechCanvas();
-  return await new Promise(r=>canvas.toBlob(r,'image/png'));
-}
-async function baixarFechamento(){
-  const a=DB.alunos.find(x=>x.id===(document.getElementById('fc-aluno')||{}).value);
-  if(!a){toast('Escolha o aluno primeiro');return;}
-  toast('Preparando imagem…');
-  try{
-    const blob=await _fechBlob();
-    if(!blob){toast('Não consegui gerar a imagem');return;}
-    const url=URL.createObjectURL(blob),l=document.createElement('a');
-    l.href=url;l.download='fechamento-'+a.nome.split(' ')[0].toLowerCase()+'.png';
-    document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
-    toast('🖼️ Imagem salva!');
-  }catch(e){toast('Sem internet para gerar a imagem agora');}
-}
-/* O número do jeito que o WhatsApp espera: só dígitos, com o país na frente.
-   Quem copia o contato do próprio WhatsApp cola "5541..." — e aí o "55" fixo
-   que havia em cada lugar virava "555541...", que abre uma conversa vazia com
-   um número que não existe. */
 function foneWhats(tel){
   const d=String(tel||'').replace(/\D/g,'');
   if(!d)return '';
   if(d.length>11&&d.indexOf('55')===0)return d;   // já veio com o país
   return '55'+d;
 }
-/* Escolher o aluno (na lista "Quem falta" ou no seletor) já abre a conversa
-   dele no WhatsApp, no número do cadastro. A conversa abre AINDA DENTRO do
-   toque: antes o app esperava a imagem ficar pronta e só então abria — no
-   celular essa espera fazia o navegador bloquear a janela, nada abria e o
-   aluno ficava marcado como enviado mesmo assim. Agora a imagem é salva logo
-   depois, e "enviado" só é marcado quando a conversa abriu. */
-function escolherEEnviarFech(id){
-  const sa=document.getElementById('fc-aluno');
-  if(sa&&id)sa.value=id;
-  const a=DB.alunos.find(x=>x.id===(sa||{}).value);
-  if(!a){renderFechamento();return;}
-  if(!foneWhats(a.tel)){
-    // sem número não há para onde ir direto: só mostra, e o botão oferece a lista de contatos
-    renderFechamento();
-    const box=document.getElementById('fech-export');if(box)box.scrollIntoView({behavior:'smooth',block:'center'});
-    toast('Sem WhatsApp no cadastro de '+a.nome+' — cadastre o número para ir direto');
-    return;
-  }
-  enviarFechamento();
-}
-function salvarImagemFech(a){
-  const nomeArq='fechamento-'+a.nome.split(' ')[0].toLowerCase()+'.png';
-  _fechBlob().then(blob=>{
-    if(!blob)return;
-    const url=URL.createObjectURL(blob),l=document.createElement('a');
-    l.href=url;l.download=nomeArq;
-    document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
-    toast('🖼️ Imagem salva na galeria — anexe na conversa com 📎');
-  }).catch(()=>{});
-}
-async function enviarFechamento(){
-  const a=DB.alunos.find(x=>x.id===(document.getElementById('fc-aluno')||{}).value);
-  if(!a){toast('Escolha o aluno primeiro');return;}
-  const mk=(document.getElementById('fc-mes')||{}).value||monthKey();
-  renderFechamento();
-  const D=fcDados(a,mk), txt=fcTexto(a,mk,D);
+function fcTelefone(a){
   const tel=foneWhats(a.tel);
-  if(tel){
-    const url='https://wa.me/'+tel+'?text='+encodeURIComponent(txt);
-    const w=window.open(url,'_blank');
-    if(w)marcarFechEnviado(a.id,mk);
-    else{
-      // o celular bloqueou a janela: um toque direto no link sempre abre
-      const h=document.getElementById('fc-envio-hint');
-      if(h){h.innerHTML='<a class="btn btn-clay fc-abrir" href="'+esc(url)+'" target="_blank" rel="noopener" onclick="marcarFechEnviado(\''+argJs(a.id)+'\',\''+argJs(mk)+'\')">📲 Abrir a conversa de '+esc(a.nome.split(' ')[0])+' no WhatsApp</a>';h.style.color='';}
-      toast('Toque no botão para abrir o WhatsApp de '+a.nome.split(' ')[0]);
-    }
-    salvarImagemFech(a);
-    return;
-  }
-  /* Sem telefone não há para onde direcionar: cai no compartilhamento, que ao
-     menos leva imagem e texto juntos para onde ele escolher. */
-  toast('Preparando envio…');
-  let blob=null;
-  try{blob=await _fechBlob();}catch(e){}
-  const nomeArq='fechamento-'+a.nome.split(' ')[0].toLowerCase()+'.png';
-  const file=blob?new File([blob],nomeArq,{type:'image/png'}):null;
-  if(file&&navigator.canShare&&navigator.canShare({files:[file]})){
-    try{await navigator.share({files:[file],text:txt});marcarFechEnviado(a.id,mk);
-      toast('Sem WhatsApp no cadastro de '+a.nome+' — da próxima vez vai direto');return;}catch(e){}
-  }
-  if(blob){
+  return /^55[1-9][1-9](?:9\d{8}|[2-5]\d{7})$/.test(tel)&&!DB.alunos.some(x=>
+    x.id!==a.id&&pagadorFamilia(x).id!==a.id&&foneWhats(x.tel)===tel)?tel:'';
+}
+let fcPrevia=null;
+function fcChavePrevia(a,mk,D,obs){
+  return JSON.stringify([espacoCadastro(),a.id,mk,a.nome,fcTelefone(a),a.diaVenc,DB.pix,DB.pixNome,obs,D.financeiro,
+    D.confirmadas,D.pendentes,D.futuras,D.membros.map(x=>[x.id,x.nome,x.plano,x.planoGrupo,
+      saldo(x,'creditos'),saldo(x,'credGrupo'),reposValidas(x),reposVencendo(x),fcFaltasDoMes(x,mk),fcAvisadosDoMes(x,mk)])]);
+}
+function fcAtualizarAcoes(a,mk,D){
+  a=a||DB.alunos.find(x=>x.id===(document.getElementById('fc-aluno')||{}).value);
+  if(!a)return;
+  mk=mk||fmcMes();D=D||fcDados(a,mk);
+  const obs=(document.getElementById('fc-obs')||{}).value||'';
+  const F=D.financeiro,tel=fcTelefone(a),h=document.getElementById('fc-envio-hint');
+  const motivo=fcBloqueioSync()||F.motivo;
+  const btn=(id,disabled)=>{const b=document.getElementById(id);if(b)b.disabled=disabled;};
+  const mudou=fcChavePrevia(a,mk,D,obs)!==fcPrevia;
+  btn('fc-baixar',!!motivo);btn('fc-wa',!!motivo||!tel);
+  btn('fc-marcar',!!motivo||fcJaEnviado(a.id,mk));
+  btn('fc-registrar',!fcPodeRegistrar(a,mk,F));
+  if(h)h.textContent=motivo?'Somente prévia. '+motivo:
+    mudou?'Os dados mudaram. Confira novamente a prévia antes de continuar.':
+    (tel?'Destino: '+fmcNome(a)+' · +'+tel+'. Abrir o WhatsApp não envia nem marca como enviado.':
+      'Sem número válido e exclusivo no cadastro do responsável. Não será aberto o WhatsApp.');
+}
+function fcLiberado(){
+  const a=DB.alunos.find(x=>x.id===(document.getElementById('fc-aluno')||{}).value), mk=fmcMes();
+  if(!a){toast('Escolha o aluno primeiro.');return null;}
+  const D=fcDados(a,mk),obs=(document.getElementById('fc-obs')||{}).value||'';
+  const motivo=fcBloqueioSync()||D.financeiro.motivo;
+  if(motivo){renderFechamento();toast(motivo);return null;}
+  const chave=fcChavePrevia(a,mk,D,obs);
+  if(chave!==fcPrevia){renderFechamento();toast('A prévia mudou. Revise antes de continuar.');return null;}
+  return {a,mk,D,obs,chave};
+}
+function escolherFech(id){
+  const sa=document.getElementById('fc-aluno');if(sa&&id)sa.value=id;
+  renderFechamento();
+  if(sa?.value)document.getElementById('fech-export')?.scrollIntoView({behavior:'smooth',block:'start'});
+}
+async function baixarFechamento(){
+  const p=fcLiberado();if(!p)return;
+  try{
+    await garantirExportLibs();
+    if(fcLiberado()?.chave!==p.chave)return;
+    const el=document.querySelector('#fech-export .fx-card');if(!el)return;
+    const canvas=await html2canvas(el,{backgroundColor:'#FBF8F2',scale:2});
+    const blob=await new Promise(r=>canvas.toBlob(r,'image/png'));
+    if(!blob||fcLiberado()?.chave!==p.chave)return;
     const url=URL.createObjectURL(blob),l=document.createElement('a');
-    l.href=url;l.download=nomeArq;
+    l.href=url;l.download='fechamento-'+p.mk+'-'+p.a.nome.split(' ')[0].toLowerCase()+'.png';
     document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
-  }
-  toast('Sem WhatsApp cadastrado para '+a.nome+' — cadastre no aluno para ir direto');
-  marcarFechEnviado(a.id,mk);
+    toast('Imagem salva. O envio não foi marcado.');
+  }catch(e){toast('Não consegui gerar a imagem agora.');}
 }
-function marcarFechEnviado(id,mk){
+function enviarFechamento(){
+  const p=fcLiberado();if(!p)return;
+  const tel=fcTelefone(p.a);if(!tel){toast('Confira o WhatsApp no cadastro do responsável.');return;}
+  const link=document.createElement('a');
+  link.href='https://wa.me/'+tel+'?text='+encodeURIComponent(fcTexto(p.a,p.mk,p.D,p.obs));
+  link.target='_blank';link.rel='noopener noreferrer';link.click();
+}
+function fcJaEnviado(id,mk){
+  return DB.fechEnviado?.[mk]?.[id]?.confirmado===true;
+}
+function marcarFechEnviado(){
+  const p=fcLiberado();if(!p||fcJaEnviado(p.a.id,p.mk))return;
+  if(!confirm('Você já enviou o fechamento de '+fmcNome(p.a)+' · '+fcRotuloMes(p.mk)+'?'))return;
+  if(fcLiberado()?.chave!==p.chave)return;
   if(!DB.fechEnviado)DB.fechEnviado={};
-  if(!DB.fechEnviado[mk])DB.fechEnviado[mk]={};
-  DB.fechEnviado[mk][id]=Date.now();
-  logAct('Fechamento enviado: '+((DB.alunos.find(x=>x.id===id)||{}).nome||id)+' · '+mk);
-  persist();renderFilaFech();
+  if(!DB.fechEnviado[p.mk])DB.fechEnviado[p.mk]={};
+  DB.fechEnviado[p.mk][p.a.id]={em:Date.now(),confirmado:true};
+  logAct('Fechamento confirmado como enviado: '+p.a.nome+' · '+p.mk);
+  persist();renderFilaFech();renderFechamento();
 }
-function desmarcarFech(id,mk){
-  if(DB.fechEnviado&&DB.fechEnviado[mk])delete DB.fechEnviado[mk][id];
-  logAct('Fechamento desmarcado: '+((DB.alunos.find(x=>x.id===id)||{}).nome||id)+' · '+mk);
-  persist();renderFilaFech();
+function fcPodeRegistrar(a,mk,F){
+  return !fcBloqueioSync()&&mk===mesReal()&&F.ativo&&!F.ambiguo&&!F.recebido&&
+    F.reg?.modo!=='pausa'&&F.total===null;
 }
-/* Marcar na mão quem já recebeu. O ✓ automático só aparece quando o envio sai
-   pelo app; quando o fechamento vai por fora (WhatsApp do computador, papel,
-   entregue em quadra) a fila ficava mentindo. Agora a bolinha é um botão:
-   toca para marcar, toca de novo para desmarcar. */
-function alternarFechEnviado(id,mk){
-  const env=(DB.fechEnviado&&DB.fechEnviado[mk])||{};
-  if(env[id]){desmarcarFech(id,mk);return;}
-  if(!DB.fechEnviado)DB.fechEnviado={};
-  if(!DB.fechEnviado[mk])DB.fechEnviado[mk]={};
-  DB.fechEnviado[mk][id]=Date.now();
-  logAct('Fechamento marcado como enviado (na mão): '+((DB.alunos.find(x=>x.id===id)||{}).nome||id)+' · '+mk);
-  persist();renderFilaFech();
+function fcRegistrarValor(){
+  const a=DB.alunos.find(x=>x.id===(document.getElementById('fc-aluno')||{}).value), mk=fmcMes();
+  if(!a||!fcPodeRegistrar(a,mk,fcFinanceiro(a,mk)))return;
+  const rotulo=fmcNome(a)+' · '+fcRotuloMes(mk);
+  const v=prompt('Informe o valor oficial da mensalidade (R$) para '+rotulo+'. Não registra pagamento nem altera agenda ou créditos.');
+  if(v===null)return;
+  if(!/^\d{1,7}([,.]\d{1,2})?$/.test(v.trim())){toast('Informe o valor no formato 510,00.');return;}
+  const valor=Number(v.trim().replace(',','.'));
+  if(!(valor>0)||!confirm('Registrar oficialmente '+fmtRs(valor)+' para '+rotulo+'? Confirme somente se você já combinou com o aluno. Nenhum pagamento, crédito ou horário será alterado.'))return;
+  if(fmcMes()!==mk||!DB.alunos.includes(a)||!fcPodeRegistrar(a,mk,fcFinanceiro(a,mk)))return;
+  guardarVersoes(JSON.stringify(DB));
+  a.valoresMensais={...a.valoresMensais,[mk]:valor};
+  logAct('Valor oficial de mensalidade registrado: '+a.nome+' · '+mk+' · '+fmtRs(valor));
+  persist();abrirFechamento();
 }
-/* Quem ja pagou nao precisa aparecer na fila: se pagou, o fechamento ja foi.
-   "Pago" e o estado do mes corrente — a virada devolve todo mundo para
-   pendente. Num mes passado quem manda e o carimbo do ultimo mes quitado; sem
-   carimbo nao da para afirmar nada, e o aluno continua na lista. */
 function renderFilaFech(){
   const box=document.getElementById('fc-fila');if(!box)return;
-  const mk=(document.getElementById('fc-mes')||{}).value||monthKey();
-  const env=(DB.fechEnviado&&DB.fechEnviado[mk])||{};
-  const todos=DB.alunos.filter(ehDoFechamento).slice().sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR',{sensitivity:'base'}));
-  const lista=todos.filter(a=>pendenteDoFechamento(a,mk));
-  const pagos=todos.filter(a=>situacaoMensalidade(a,mk).status==='pago').length;
-  const n=lista.filter(a=>env[a.id]).length;
+  const mk=fmcMes(),anot=fmcAnotacoes(mk),env=DB.fechEnviado?.[mk]||{};
+  const todos=DB.alunos.filter(ehDoFechamento).map(a=>({a,f:fcFinanceiro(a,mk,anot)}))
+    .sort((x,y)=>x.a.nome.localeCompare(y.a.nome,'pt-BR',{sensitivity:'base'}));
+  const lista=todos.filter(({a,f})=>f.status==='pendente'||f.status==='rever'||fcJaEnviado(a.id,mk));
+  const n=lista.filter(({a})=>fcJaEnviado(a.id,mk)).length, pagos=todos.filter(({f})=>f.status==='pago').length;
   const c=document.getElementById('fc-contador');
-  /* o numero de quem saiu fica a vista: lista que encolhe sem dizer por que
-     e lista em que voce nao confia */
-  if(c)c.textContent='· '+n+' de '+lista.length+' enviados'+(pagos?(' · '+pagos+' já pago(s) fora da lista'):'');
-  if(!lista.length){box.innerHTML='<div class="empty">Nenhum aluno ativo com pagamento pendente ou parcial neste mês.</div>';return;}
-  const d2=n=>String(n).padStart(2,'0');
-  box.innerHTML=lista.map(a=>{
-    const q=env[a.id],ok=!!q;
-    const dia=ok?new Date(q):null;
-    const dica=ok?('enviado em '+d2(dia.getDate())+'/'+d2(dia.getMonth()+1)+' — toque para desmarcar')
-                 :'toque para marcar como enviado';
-    return '<div class="fq-linha'+(ok?' ok':'')+'">'
-      +'<button class="fq-mark" title="'+dica+'" aria-label="'+dica+'" onclick="alternarFechEnviado(\''+a.id+'\',\''+mk+'\')">'+(ok?'✓':'○')+'</button>'
-      +'<button class="fq-nome"'+(foneWhats(a.tel)?' data-wa="1" title="Abre a conversa no WhatsApp"':'')+' onclick="escolherEEnviarFech(\''+argJs(a.id)+'\')">'+esc(a.nome)+'</button>'
-      +'</div>';
+  if(c)c.textContent='· '+n+' de '+lista.length+' com envio confirmado'+(pagos?' · '+pagos+' quitado(s)':'');
+  if(!lista.length){box.innerHTML='<div class="empty">Nenhum fechamento pendente ou a conferir neste mês.</div>';return;}
+  box.innerHTML=lista.map(({a,f})=>{
+    const ok=fcJaEnviado(a.id,mk);
+    const rotulo=ok?'Envio confirmado':env[a.id]?'Registro antigo, confirme se foi enviado':(f.motivo||'A enviar');
+    return '<div class="fq-linha'+(ok?' ok':'')+'"><span class="fq-mark" aria-hidden="true">'+(ok?'✓':'○')+'</span>'
+      +'<button type="button" class="fq-nome" data-aluno="'+esc(a.id)+'" onclick="escolherFech(this.dataset.aluno)">'+esc(fmcNome(a))
+      +'<small style="display:block">'+esc(rotulo)+'</small></button></div>';
   }).join('');
 }
-
 /* ===== Início: "O que pede ação" =====
    Só reúne o que o app já sabe: pendentes e reposições vêm de renderDash (que
    já contou), e a diferença da agenda é o mesmo teste que o cartão do aluno usa

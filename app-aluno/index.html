@@ -1700,15 +1700,15 @@ html body:not(#jv) #pedir-box .btn-ghost{background:#F3EDE2!important;border:1px
 .login .login-sub{opacity:1}
 .login-priv{color:rgba(250,247,242,.8)}
 </style>
-<link rel="stylesheet" href="lib/visual-premium.css?v=2026-12-03-2">
+<link rel="stylesheet" href="lib/visual-premium.css?v=2026-12-03-3">
 <!-- Tema Saibro (igual ao da Gestão): só as cores, por cima das duas folhas
      acima. Gerado por ferramentas/tema-saibro.py. Quem escolheu "Verde
      clássico" na Gestão deste aparelho (mesma origem) fica sem ele. -->
-<link rel="stylesheet" id="css-tema" href="lib/tema-saibro.css?v=2026-12-03-2">
-<link rel="stylesheet" href="lib/aulas-aluno.css?v=2026-12-03-2">
-<link rel="stylesheet" href="lib/voz-aluno.css?v=2026-12-03-2">
-<link rel="stylesheet" href="lib/visual-sobrio.css?v=2026-12-03-2">
-<link rel="stylesheet" href="lib/letras-maiores.css?v=2026-12-03-2">
+<link rel="stylesheet" id="css-tema" href="lib/tema-saibro.css?v=2026-12-03-3">
+<link rel="stylesheet" href="lib/aulas-aluno.css?v=2026-12-03-3">
+<link rel="stylesheet" href="lib/voz-aluno.css?v=2026-12-03-3">
+<link rel="stylesheet" href="lib/visual-sobrio.css?v=2026-12-03-3">
+<link rel="stylesheet" href="lib/letras-maiores.css?v=2026-12-03-3">
 <script>try{if(localStorage.getItem('jv-tema')==='classico')document.getElementById('css-tema').disabled=true;else document.documentElement.classList.add('tema-saibro');}catch(e){}</script>
 <!-- ================= FIREBASE ================= -->
 <script src="lib/firebase-app-compat.js" onerror="this.onerror=null;document.write('<script src=\'https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js\'><\/script>')"></script>
@@ -2138,12 +2138,15 @@ function esperarAuth(){
         <div class="jv-credit-big"><span id="cred-page-saldo">0</span> <small>créditos</small></div>
         <p class="hc-sub" id="cred-page-venc" hidden></p>
         <div class="jv-progress"><i id="cred-page-fill"></i></div>
+        <button class="jv-pix-btn" id="cred-page-mais" type="button" hidden style="width:100%;margin-top:12px" onclick="goAluno('agenda',document.getElementById('nav-al-agenda'))">Agendar aula a mais ›</button>
+      </div>
+      <div class="jv-credit-panel">
+        <div class="jv-pay-lbl">Mensalidade do mês</div>
         <div class="jv-row"><span>Plano atual</span><b id="cred-page-plano">—</b></div>
-        <div class="jv-row"><span>Mensalidade</span><b id="cred-page-mens">—</b></div>
-        <div class="jv-row"><span>Situação</span><b id="cred-page-status">—</b></div>
+        <div class="jv-row"><span>Valor do mês</span><b id="cred-page-mens">—</b></div>
+        <div class="jv-row"><span>Pagamento</span><b id="cred-page-status">—</b></div>
         <div class="jv-row" id="cred-page-recebido-row" hidden><span>Recebido</span><b id="cred-page-recebido">—</b></div>
         <div class="jv-row" id="cred-page-restante-row" hidden><span>Saldo a pagar</span><b id="cred-page-restante">—</b></div>
-        <button class="jv-pix-btn" id="cred-page-mais" type="button" hidden style="width:100%;margin-top:12px" onclick="goAluno('agenda',document.getElementById('nav-al-agenda'))">Agendar aula a mais ›</button>
       </div>
       <div class="jv-credit-panel" id="cred-page-repos-panel">
         <div class="jv-pay-lbl">Reposições disponíveis</div>
@@ -2161,6 +2164,7 @@ function esperarAuth(){
       <div id="pay-box" class="jv-section-card" style="display:none">
         <p class="sec-eyebrow">Pagamento</p>
         <h2 class="sec-title">Pagar minha <em>mensalidade</em></h2>
+        <p class="hc-sub" id="pay-note"></p>
         <div class="pay-grid" id="pay-grid"></div>
       </div>
       <div class="jv-section-card">
@@ -2223,7 +2227,7 @@ function esperarAuth(){
     <button id="nav-al-torneio" onclick="goAluno('torneio',this)"><span class="ico" aria-hidden="true" data-ic="navtrophy"></span><span class="nav-badge" id="nb-al-torneio"></span>Torneio</button>
     <button id="nav-al-perfil" onclick="goAluno('perfil',this)"><span class="ico" aria-hidden="true" data-ic="navuser"></span>Perfil</button>
   </nav>
-<script src="lib/icones.js?v=2026-12-03-2"></script>
+<script src="lib/icones.js?v=2026-12-03-3"></script>
 </div>
 
 <!-- ASSISTENTE POR VOZ: consultar horário livre, agendar, cancelar, ver aulas (lib/voz-aluno.js) -->
@@ -2355,18 +2359,20 @@ function esperarAuth(){
   <div class="modal">
     <h3 id="book-title">Agendar horário</h3>
     <p class="sub" id="book-sub">—</p>
+    <p class="pick-note" id="book-custo" role="status"></p>
+    <p class="pick-note" id="book-estado">Pedido sujeito à confirmação da academia.</p>
     <div class="field" id="book-prof-field" style="display:none"><label>👨‍🏫 Com qual professor</label>
       <select id="b-prof"><option value="">Com o João</option></select>
     </div>
     <div class="field" id="book-rec-field"><label>Recorrência</label>
-      <select id="b-rec">
+      <select id="b-rec" onchange="mostrarCustoReservaAluno()">
         <option value="pontual">Só nesta data</option>
         <option value="fixo">Toda semana (horário fixo)</option>
       </select>
     </div>
     <div class="modal-acts">
       <button class="btn btn-ghost" onclick="document.getElementById('ov-book').classList.remove('on')">Cancelar</button>
-      <button class="btn btn-clay" onclick="confirmarAgendamento()">Confirmar ✓</button>
+      <button class="btn btn-clay" onclick="confirmarAgendamento()">Enviar pedido</button>
     </div>
   </div>
 </div>
@@ -2460,7 +2466,7 @@ const MYKEY='jvt-aluno-meu';           // código + pedidos pendentes (pessoal, 
    andar iguais: se este ficasse atrás da Gestão, o aluno veria "desatualizado"
    sem estar. Ao publicar, suba os dois (checar-versao.py exige que sejam
    iguais). Aqui o aluno só LÊ: quem grava é a Gestão. */
-const VERSAO='2026-12-03-2';
+const VERSAO='2026-12-03-3';
 const ENDERECO_ATUAL='https://joaovictorteniscoach-cpu.github.io/familiajk/app-aluno/';
 const MESES=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
 const DIAS=['dom','seg','ter','qua','qui','sex','sáb'];
@@ -2743,7 +2749,7 @@ function valorAPagarMensalidade(){
   const q=pagamentoMensalAluno();
   return q&&EU.status!=='pago'?Math.max(0,Number(q.falta)||0):(Number(EU&&EU.mensalidade)||0);
 }
-function rotuloParcialAluno(){return pagamentoMensalAluno()?'Pagamento parcial':'50% pago';}
+function rotuloParcialAluno(){return 'Pagamento parcial';}
 
 function avisoMensOculta(){toast('🔐 O valor aparece quando o João aprovar este aparelho');}
 function fmtCred(n){
@@ -3308,7 +3314,7 @@ function saldoPacoteAluno(E){
 }
 function saldoParaAulaAluno(ehGrupo){
   const sp=saldoPacoteAluno();if(!sp)return 0;
-  if(!sp.misto&&sp.tipo===(ehGrupo?'grupo':'part'))return sp.valor;
+  if(EU.creditosUnificados||!sp.misto&&sp.tipo===(ehGrupo?'grupo':'part'))return sp.valor;
   return Number(EU[ehGrupo?'credGrupo':'creditos'])||0;
 }
 function detalheSaldoAluno(sp){
@@ -3525,19 +3531,16 @@ function focoPremium(){
   if(rg.length&&rg[rg.length-1].proximo)return String(rg[rg.length-1].proximo);
   return 'A definir';
 }
+function dataVencimentoAluno(hoje,mesSeguinte=false){
+  const dia=Number(diaVencEU());
+  if(!Number.isInteger(dia)||dia<1||dia>31)return null;
+  const ano=hoje.getFullYear(),mes=hoje.getMonth()+(mesSeguinte?1:0);
+  return new Date(ano,mes,Math.min(dia,new Date(ano,mes+1,0).getDate()),12);
+}
 function vencimentoPremium(hoje){
   if(!EU)return '—';
-  hoje=hoje||new Date();
-  const dia=Number(diaVencEU());
-  if(!Number.isInteger(dia)||dia<1||dia>31)return 'A confirmar';
-  const dataNoMes=function(ano,mes){
-    const ultimo=new Date(ano,mes+1,0).getDate();
-    return new Date(ano,mes,Math.min(dia,ultimo),12);
-  };
-  let venc=dataNoMes(hoje.getFullYear(),hoje.getMonth());
-  // Mantém a cobrança em aberto visível; só avança quem já quitou o mês.
-  if(EU.status==='pago')venc=dataNoMes(hoje.getFullYear(),hoje.getMonth()+1);
-  return formatoDataPremium(dKey(venc));
+  const venc=dataVencimentoAluno(hoje||new Date(),EU.status==='pago');
+  return venc?formatoDataPremium(dKey(venc)):'A confirmar';
 }
 /* ===== Só créditos (desde dez/2026) =====
    Depois que o João passa para só créditos, não existe mais reposição no app:
@@ -3550,11 +3553,18 @@ function aplicarSoCreditosAluno(){
   const so=soCreditosAluno();
   document.body.classList.toggle('so-creditos',so);
   const sh=document.querySelector('#apg-creditos .jv-subhero h2');if(sh)sh.innerHTML=so?'Seus <em>créditos</em>':'Créditos <em>e reposições</em>';
-  const v=so&&EU.credVence&&Number(EU.credVence.qtd)>0?EU.credVence:null;
+  const v=so&&EU.credVence&&Number(EU.credVence.qtd)>0&&/^\d{4}-\d{2}-\d{2}$/.test(EU.credVence.data)?EU.credVence:null;
   const n=document.getElementById('cred-page-venc');
-  if(n){n.hidden=!so;n.textContent=so?('Cada crédito vale 6 meses'+(v?('. '+fmtCred(v.qtd)+(Number(v.qtd)>1?' vencem':' vence')+' em '+dataDiaMes(v.data)+'; os mais antigos são usados primeiro.'):'.')):'';}
-  const mais=so&&!inativoAluno();   // inativo não agenda: o botão só levaria à trava
-  const b=document.getElementById('cred-page-mais');if(b){b.hidden=!mais;b.style.display=mais?'flex':'none';}
+  if(n){n.hidden=!so;n.textContent=so?('Cada crédito vale 6 meses'+(v?('. '+fmtCred(v.qtd)+(Number(v.qtd)>1?' vencem':' vence')+' em '+formatoDataPremium(v.data)+'; os mais antigos são usados primeiro.'):'.')):'';}
+  const mais=!inativoAluno();
+  const b=document.getElementById('cred-page-mais');
+  if(b){
+    b.hidden=!mais;b.style.display=mais?'flex':'none';
+    const bloqueado=bloqueadoParaAgendar(),pagar=bloqueado&&mensalidadePodePagarAluno();
+    const temCredito=saldoParaAulaAluno(false)>=1||saldoParaAulaAluno(true)>=1||!so&&saldoReposAluno()>0;
+    b.textContent=bloqueado?(pagar?'Ver pagamento ›':'Falar com a academia ›'):(temCredito?'Escolher horário ›':'Pedir aula extra · valor a combinar ›');
+    b.onclick=bloqueado?(pagar?irPagar:falarComProfessor):()=>goAluno('agenda',document.getElementById('nav-al-agenda'));
+  }
 }
 function renderPremiumAluno(){
   if(!EU)return;carregarAvatarAluno();
@@ -3568,13 +3578,13 @@ function renderPremiumAluno(){
   if(hx)hx.textContent=prox?((tpProx==='torneio'?'Próximo jogo: ':tpProx==='locacao'?'Próxima locação: ':'Próxima aula: ')+DIAS_FULL[dtOf(prox.data,prox.hora).getDay()].toLowerCase()+', '+prox.hora):'Nenhuma aula marcada';
   const sp=saldoPacoteAluno(),saldo=sp.total,plano=(Number(EU.plano)||0)+(Number(EU.planoGrupo)||0);
   const hc=document.getElementById('home-cred');if(hc)hc.textContent=fmtCred(saldo);
-  const hcs=document.getElementById('home-cred-sub');if(hcs)hcs.textContent=(plano>0?(soCreditosAluno()?('créditos · pacote de '+plano+' por mês'):('créditos · de '+plano+' no plano atual')):'créditos disponíveis')+(detalheSaldoAluno(sp)?' · '+detalheSaldoAluno(sp):'');
+  const hcs=document.getElementById('home-cred-sub');if(hcs)hcs.textContent=(saldo<0?'créditos a acertar':'créditos disponíveis')+(detalheSaldoAluno(sp)?' · '+detalheSaldoAluno(sp):'');
   const hf=document.getElementById('home-cred-fill');if(hf)hf.style.width=(plano>0?Math.max(0,Math.min(100,saldo/plano*100)):(saldo>0?100:0))+'%';
   const hp=document.getElementById('home-plano');if(hp)hp.textContent=planoPremium();
   const hps=document.getElementById('home-plano-sub');if(hps)hps.textContent=plano>0?(fmtCred(plano)+(plano===1?' aula':' aulas')+' por mês'):'Fale com o João para escolher um plano';
   const foco=focoPremium(),fo=document.getElementById('home-foco');if(fo)fo.textContent=foco;
   const fos=document.getElementById('home-foco-sub');if(fos)fos.textContent=(EU.avaliacoes&&EU.avaliacoes.length)?'Prioridade da sua avaliação mais recente':'Será atualizado pelo professor';
-  const ps=document.getElementById('home-pay-status');if(ps){ps.textContent=EU.status==='pago'?'Em dia':(EU.status==='parcial'?rotuloParcialAluno():'Pendente');ps.dataset.status=EU.status==='pago'?'pago':(EU.status==='parcial'?'parcial':'pendente');}
+  const ps=document.getElementById('home-pay-status');if(ps){ps.textContent=statusPagamentoAluno();ps.dataset.status=EU.status==='pago'?'pago':(EU.status==='parcial'?'parcial':'pendente');}
   const vl=document.getElementById('home-venc-label');if(vl)vl.textContent=EU.status==='pago'?'Próximo vencimento':'Vencimento do mês';
   const hv=document.getElementById('home-venc');if(hv)hv.textContent=vencimentoPremium();
   /* Inativo: sem "em dia" nem vencimento; o que falta acertar é com o João. */
@@ -3588,7 +3598,7 @@ function renderPremiumAluno(){
   const hi=document.getElementById('home-familia-info');if(hi){hi.textContent=finfo;hi.style.display=finfo?'block':'none';}
   const ci=document.getElementById('cred-page-familia-info');if(ci)ci.textContent=finfo;
   const cb=document.getElementById('cred-page-familia');if(cb)cb.style.display=finfo?'block':'none';
-  const pb=document.getElementById('home-pix-btn');if(pb)pb.style.display=(!dependenteAluno()&&!inativoAluno()&&PUB&&PUB.pix&&String(PUB.pix).trim())?'flex':'none';
+  const pb=document.getElementById('home-pix-btn');if(pb)pb.style.display=(mensalidadePodePagarAluno()&&PUB&&PUB.pix&&String(PUB.pix).trim())?'flex':'none';
   const cs=document.getElementById('cred-page-saldo');if(cs){cs.textContent=fmtCred(saldo);const rot=cs.parentElement.querySelector('small');if(rot)rot.textContent='créditos'+(detalheSaldoAluno(sp)?' · '+detalheSaldoAluno(sp):'');}
   const cf=document.getElementById('cred-page-fill');if(cf)cf.style.width=(plano>0?Math.max(0,Math.min(100,saldo/plano*100)):(saldo>0?100:0))+'%';
   const repos=saldoReposAluno(),vencendo=Math.max(0,Math.min(repos,Number(EU.reposVencendo)||0));
@@ -3613,7 +3623,7 @@ function renderPremiumAluno(){
   aplicarSoCreditosAluno();
   const cp=document.getElementById('cred-page-plano');if(cp)cp.textContent=planoPremium();
   const cm=document.getElementById('cred-page-mens');if(cm)cm.textContent=fmtMens();
-  const cst=document.getElementById('cred-page-status');if(cst)cst.textContent=inativoAluno()?'Cadastro inativo':EU.status==='pago'?'Em dia':(EU.status==='parcial'?rotuloParcialAluno():'Pendente');
+  const cst=document.getElementById('cred-page-status');if(cst)cst.textContent=statusPagamentoAluno();
   const pn=document.getElementById('perfil-nome');if(pn)pn.textContent=EU.nome||'Aluno';
   const av=(EU&&Array.isArray(EU.avaliacoes))?EU.avaliacoes:[],nivel=av.length?(av[av.length-1].nivel||'Em evolução'):'Avaliação a liberar';
   const pni=document.getElementById('perfil-nivel');if(pni)pni.textContent=nivel+' · Da Base ao Topo';
@@ -3674,15 +3684,11 @@ function hexA(hex,a){const h=String(hex).replace('#','');
   const r=parseInt(h.substr(0,2),16),g=parseInt(h.substr(2,2),16),b=parseInt(h.substr(4,2),16);
   return 'rgba('+r+','+g+','+b+','+a+')';}
 function diaVencEU(){return (EU&&EU.diaVenc)?EU.diaVenc:10;}
-/* Dias até o vencimento da mensalidade. Se o dia já passou há mais de 3, ele
-   pertence ao mês que vem — senão dia 28 visto no dia 2 apareceria como
-   "venceu há 4 dias" em vez de "faltam 26". */
-function diasAteVencer(){
-  const d=Number(diaVencEU());
-  if(!(d>=1&&d<=31))return null;
-  let dif=d-new Date().getDate();
-  if(dif<-3)dif+=30;
-  return dif;
+/* O prazo em aberto é sempre o do mês corrente; não presume 30 dias. */
+function diasAteVencer(hoje=new Date()){
+  const venc=dataVencimentoAluno(hoje);
+  const civil=d=>Date.UTC(d.getFullYear(),d.getMonth(),d.getDate());
+  return venc?(civil(venc)-civil(hoje))/864e5:null;
 }
 /* Frase curta do prazo, usada no cartão de pagamento e no aviso de bloqueio. */
 function textoVencimento(){
@@ -3704,12 +3710,9 @@ function bloqueadoPorSaldo(){
   if(!EU)return false;
   return (Number(EU.creditos)||0)<0||(Number(EU.credGrupo)||0)<0;
 }
-/* CUIDADO: diasAteVencer() NÃO serve para decidir prazo. Ela tem um dif+=30 para
-   escrever "vence em breve" no fim do mês, então no dia 20 com vencimento no 10
-   ela devolve +20. Usá-la aqui liberaria todo mundo do dia 14 em diante. A
-   comparação tem que ser do dia do mês, direta. */
 function dentroDoPrazo(hoje){
-  return (hoje||new Date()).getDate()<=Number(diaVencEU());
+  const dias=diasAteVencer(hoje);
+  return dias!==null&&dias>=0;
 }
 function mesAnterior(){
   const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-1);
@@ -3759,10 +3762,10 @@ function renderPayLock(){
     el.classList.add('aviso');
     el.style.display='block';
     const esperando=pagamentoEmAnalise();
-    let h='🗓️ <b>Mensalidade vence dia '+diaVencEU()+'</b> — agende suas aulas normalmente até lá.';
+    let h='🗓️ <b>Mensalidade vence em '+vencimentoPremium()+'</b> — agende suas aulas normalmente até lá.';
     if(dependenteAluno())h+='<div class="lock-wait">Pagamento pelo responsável da família.</div>';
-    if(esperando)h+='<div class="lock-wait">⏳ Pagamento avisado ao João em '+esperando+'.</div>';
-    else if(bloqueadoPorPagamento()&&!dependenteAluno())h+='<button class="lock-pay" onclick="irPagar()">💳 Pagar agora pelo app</button>';
+    if(esperando)h+='<div class="lock-wait">⏳ Pix informado à academia em '+esperando+'. Aguarde a conferência.</div>';
+    else if(bloqueadoPorPagamento()&&!dependenteAluno())h+='<button class="lock-pay" onclick="irPagar()">💳 Ver mensalidade no app</button>';
     el.innerHTML=h;
     return;
   }
@@ -3771,9 +3774,9 @@ function renderPayLock(){
     const esperando=pagamentoEmAnalise();
     let h='🔒 <b>Agendamento bloqueado</b> — '+motivoBloqueio()+'. Locação e jogo do torneio seguem liberados.';
     if(esperando){
-      h+='<div class="lock-wait">⏳ Pagamento avisado ao João em '+esperando+'. Assim que ele confirmar, libera sozinho.</div>';
+      h+='<div class="lock-wait">⏳ Pix informado à academia em '+esperando+'. Aguarde a conferência. O acesso segue as regras de pagamento e saldo.</div>';
     }else if(bloqueadoPorPagamento()&&!dependenteAluno()){
-      h+='<button class="lock-pay" onclick="irPagar()">💳 Pagar agora pelo app</button>';
+      h+='<button class="lock-pay" onclick="irPagar()">💳 Ver mensalidade no app</button>';
     }else{
       h+='<div class="lock-wait">'+(dependenteAluno()&&bloqueadoPorPagamento()?'O pagamento é feito pelo responsável da família.':'Fale com o João para acertar as aulas extras.')+'</div>';
     }
@@ -3784,20 +3787,19 @@ function renderPayLock(){
    em análise em vez de repetir o botão de pagar. */
 function pagamentoEmAnalise(){
   const p=MEU.pagoAviso;
-  if(!p||!p.ts)return '';
-  if(Date.now()-(p.ts||0)>3*864e5)return '';   // depois de 3 dias volta a oferecer pagar
+  if(!p||!p.ts||!EU||EU.status==='pago'||p.metodo!=='Pix')return '';
   const d=new Date(p.ts);
+  if(!Number.isFinite(d.getTime())||dKey(d).slice(0,7)!==dKey(new Date()).slice(0,7))return '';
   return String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0')
     +' às '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
 }
 function irPagar(){
   if(dependenteAluno()){goAluno('creditos',document.getElementById('nav-al-creditos'));avisoPagamentoFamilia();return;}
   if(travaInativo())return;
-  goAluno('inicio',document.querySelector('.nav button'));
+  goAluno('creditos',document.getElementById('nav-al-creditos'));
   setTimeout(()=>{
     const box=document.getElementById('pay-box');
-    if(box)box.scrollIntoView({behavior:'smooth',block:'center'});
-    toast('Escolha como quer pagar 👇');
+    if(box&&box.style.display!=='none')box.scrollIntoView({behavior:'smooth',block:'center'});
   },220);
 }
 function isPersonal(){return !!(EU&&String(EU.tipo||'').toLowerCase().indexOf('personal')>=0);}
@@ -4590,6 +4592,27 @@ function cardBtnHTML(onclickFn){
   const sub=temCardLink()?'abrir link':'pedir link';
   return `<button class="pay-btn card" onclick="${onclickFn}"><span class="pi">${(window.NAVIC&&NAVIC.cash)||""}</span>Cartão<small style="font-weight:500;opacity:.85">${sub}</small></button>`;
 }
+function statusPagamentoAluno(){
+  if(inativoAluno())return 'Cadastro inativo';
+  if(EU.status==='pago')return 'Pagamento confirmado';
+  if(pagamentoEmAnalise())return 'Pix informado · em análise';
+  if(EU.status==='parcial')return rotuloParcialAluno();
+  return 'Pagamento pendente';
+}
+function mensalidadePodePagarAluno(){
+  return !!(EU&&!dependenteAluno()&&!inativoAluno()&&!mensOculta()&&EU.status!=='pago'
+    &&!pagamentoEmAnalise()&&(!(EU.pagamentoMensal&&EU.pagamentoMensal.mes)||EU.pagamentoMensal.mes===dKey(new Date()).slice(0,7))
+    &&(EU.status!=='parcial'||pagamentoMensalAluno())&&valorAPagarMensalidade()>0);
+}
+function validarPagamentoAluno(){
+  if(mensalidadePodePagarAluno())return true;
+  if(dependenteAluno())avisoPagamentoFamilia();
+  else if(!travaInativo()){
+    if(mensOculta())avisoMensOculta();
+    else toast('Não há um novo pagamento disponível pelo app. Confira em Créditos ou fale com a academia.');
+  }
+  return false;
+}
 function renderPagamento(){
   const box=document.getElementById('pay-box');
   const grid=document.getElementById('pay-grid');
@@ -4601,13 +4624,21 @@ function renderPagamento(){
   const eyeEl=box.querySelector('.sec-eyebrow');
   if(EU.status==='pago'){
     if(eyeEl)eyeEl.textContent='Mensalidade em dia';
-    if(titEl)titEl.textContent='Adiantar a próxima mensalidade';
+    if(titEl)titEl.textContent='Pagamento do mês confirmado';
   }else{
     // o dia de vencimento já vinha publicado e nunca era mostrado ao aluno
     const prazo=textoVencimento();
-    if(eyeEl)eyeEl.textContent='Pagamento · vence dia '+diaVencEU()+(prazo?(' · '+prazo):'');
-    if(titEl)titEl.innerHTML='Pagar minha <em>mensalidade</em>';
+    if(eyeEl)eyeEl.textContent='Mensalidade · '+vencimentoPremium()+(prazo?(' · '+prazo):'');
+    if(titEl)titEl.textContent=statusPagamentoAluno();
   }
+  const nota=document.getElementById('pay-note'),aviso=pagamentoEmAnalise();
+  nota.textContent=aviso?('Você informou um Pix em '+aviso+'. Aguarde a confirmação da academia antes de pagar de novo.'):
+    EU.status==='pago'?'O próximo mês será tratado quando a cobrança estiver disponível.':
+    EU.status==='parcial'&&!pagamentoMensalAluno()?'Confirme o valor restante com a academia antes de pagar.':
+    mensalidadePodePagarAluno()?('Valor a pagar: '+fmt(valorAPagarMensalidade())+'. O pagamento só é confirmado pela academia.'):
+    'Não há valor disponível para pagar pelo app. Fale com a academia se precisar.';
+  grid.innerHTML='';
+  if(!mensalidadePodePagarAluno())return;
   let btns='';
   if(temPix)btns+=`<button class="pay-btn pix" onclick="pagarPix()"><img class="jv-pix-mark" src="assets/pix-simbolo.svg" alt="" width="25" height="25">Pix<small style="font-weight:500;opacity:.85">copia e cola</small></button>`;
   btns+=cardBtnHTML('pagarCartao()');
@@ -4649,6 +4680,18 @@ function pixBRCode(chave,valor,nome,cidade){
   return partial+crc16(partial);
 }
 let pixCtx=null;
+function chavePixMensalAtual(){
+  return JSON.stringify([String(MEU?.codigo||''),dKey(new Date()).slice(0,7),
+    Math.round(valorAPagarMensalidade()*100),PUB?.pix||'',PUB?.pixTipo||'',PUB?.pixNome||'',PUB?.pixCidade||'']);
+}
+function conferirPixMensalAberto(){
+  if(!pixCtx?.chaveMensal)return true;
+  if(pixCtx.chaveMensal===chavePixMensalAtual()&&mensalidadePodePagarAluno())return true;
+  pixCtx=null;
+  document.getElementById('ov-pix').classList.remove('on');
+  toast('A mensalidade mudou desde que este código foi aberto. Não use este código. Se já pagou, encaminhe o comprovante à academia.');
+  return false;
+}
 async function garantirQRLib(){
   if(typeof qrcode==='undefined')await libLocalOuCdn('lib/qrcode.min.js','https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js');
 }
@@ -4656,7 +4699,7 @@ function abrirPix(valor,desc,pedido){
   if(!(PUB&&PUB.pix&&PUB.pix.trim())){toast('Pix ainda não configurado — fale com o João 🙏');return;}
   const chavePix=PUB.pixTipo?normalizaPix(PUB.pix,PUB.pixTipo):PUB.pix;
   const code=pixBRCode(chavePix,valor,PUB.pixNome||(EU&&EU.nome)||'',PUB.pixCidade||'CURITIBA');
-  pixCtx={code,valor,pedido};
+  pixCtx={code,valor,pedido,chaveMensal:pedido?.kind==='mensalidade'?chavePixMensalAtual():null};
   document.getElementById('pix-sub').textContent=desc+(valor?(' · '+fmt(valor)):'');
   document.getElementById('pix-code').textContent=code;
   try{navigator.clipboard&&navigator.clipboard.writeText(code);}catch(e){}
@@ -4672,10 +4715,10 @@ function abrirPix(valor,desc,pedido){
   }).catch(function(){qrBox.innerHTML='<div style="font-size:11px;color:var(--muted);text-align:center">Sem internet para o QR agora — use o código abaixo. 👇</div>';});
   document.getElementById('ov-pix').classList.add('on');
 }
-function copiarPix(){if(!pixCtx)return;try{navigator.clipboard&&navigator.clipboard.writeText(pixCtx.code);}catch(e){}toast('📋 Código Pix copiado!');}
+function copiarPix(){if(!pixCtx||!conferirPixMensalAberto())return;try{navigator.clipboard&&navigator.clipboard.writeText(pixCtx.code);}catch(e){}toast('📋 Código Pix copiado!');}
 let _pixEnviando=false;
 async function jaPagueiPix(){
-  if(!pixCtx||_pixEnviando)return false;
+  if(!pixCtx||_pixEnviando||!conferirPixMensalAberto())return false;
   const contexto=pixCtx;
   if(!contexto.pedido){toast('Fale com a academia para confirmar esse pagamento.');return false;}
   _pixEnviando=true;
@@ -4691,13 +4734,11 @@ async function jaPagueiPix(){
   }finally{_pixEnviando=false;if(botao)botao.disabled=false;}
 }
 function pagarPix(){
-  if(dependenteAluno()){avisoPagamentoFamilia();return;}
-  if(mensOculta()){avisoMensOculta();return;}
+  if(!validarPagamentoAluno())return;
   abrirPix(valorAPagarMensalidade(),'Mensalidade · '+(EU.nome||'').split(' ')[0],{kind:'mensalidade',metodo:'Pix',valor:valorAPagarMensalidade()});
 }
 async function pagarCartao(){
-  if(dependenteAluno()){avisoPagamentoFamilia();return false;}
-  if(mensOculta()){avisoMensOculta();return false;}
+  if(!validarPagamentoAluno())return false;
   const link=(EU.cardLink&&EU.cardLink.trim())||(PUB.cardLink&&PUB.cardLink.trim())||'';
   // O link de pagamento abre no toque, para funcionar também no Safari.
   if(link){
@@ -4709,8 +4750,7 @@ async function pagarCartao(){
   return ok;
 }
 async function pagarDinheiro(){
-  if(dependenteAluno()){avisoPagamentoFamilia();return false;}
-  if(mensOculta()){avisoMensOculta();return false;}
+  if(!validarPagamentoAluno())return false;
   const ok=await enviarPedido({kind:'mensalidade',metodo:'dinheiro',valor:valorAPagarMensalidade()});
   if(ok)toast('Pedido enviado à academia. Combine a entrega do pagamento.');
   return ok;
@@ -4802,10 +4842,11 @@ async function enviarPedido(p){
     // O SDK repete o envio pendente. Repetir push aqui criava outro pedido.
     try{await filaPush('jvtenis/fila_pedidos',rec);}
     catch(e){toast('Não consegui enviar o pedido. Tente novamente ou fale com a academia.');return false;}
-    if(p&&p.kind==='mensalidade'&&MEU===meu){
-      MEU.pagoAviso={ts:rec.ts,valor:Number(p.valor)||0};
+    if(p&&p.kind==='mensalidade'&&p.metodo==='Pix'&&MEU===meu){
+      MEU.pagoAviso={ts:rec.ts,valor:Number(p.valor)||0,metodo:p.metodo};
       // A fila já confirmou: falha no lembrete local não deve reenviar o pedido.
-      try{await saveMeu();renderPayLock();}catch(e){}
+      try{await saveMeu();}catch(e){}
+      renderPayLock();renderPagamento();renderPremiumAluno();
     }
     return true;
   })();
@@ -5046,14 +5087,14 @@ function itemHtml(titulo,sub,dk,hora,rec,emoji,pendente,tipo){
   const curso=ACOES_AULA_EM_CURSO.has(dk+'|'+hora),pode=podeCancelarAula(dk,hora);
   const ja=(MEU.confirmadas||[]).some(c=>c.data===dk&&c.hora===hora);
   const disabled=curso?' disabled aria-busy="true"':'';
-  const conf=pendente?'<span class="aul-status">Aguardando o horário ser aprovado</span>'
-    :'<button class="aul-confirm'+(ja?' ok':'')+'" type="button" onclick="confirmarPresencaAluno(\''+dk+'\',\''+hora+'\')"'+(ja?' disabled':disabled)+'>'+(ja?'✓ Presença confirmada':'Confirmar presença')+'</button>';
+  const conf=pendente?'<span class="aul-status">Pedido enviado · aguardando confirmação</span>'
+    :'<span class="aul-status">Horário confirmado</span><button class="aul-confirm'+(ja?' ok':'')+'" type="button" onclick="confirmarPresencaAluno(\''+dk+'\',\''+hora+'\')"'+(ja?' disabled':disabled)+'>'+(ja?'✓ Presença confirmada':'Confirmar presença')+'</button>';
   const cancel='<button class="mini-cancel" type="button" onclick="cancelarAula(\''+dk+'\',\''+hora+'\',\''+rec+'\')"'+(!pode?' disabled aria-label="Cancelamento indisponível: faltam menos de quatro horas"':disabled)+'>Cancelar '+oQue+'</button>';
   const prazo=pode?'Pode cancelar até '+fmtData(dKey(new Date(dtOf(dk,hora).getTime()-LIMITE_CANCEL_H*3600000)))+' às '+_pad2(new Date(dtOf(dk,hora).getTime()-LIMITE_CANCEL_H*3600000).getHours())+':'+_pad2(new Date(dtOf(dk,hora).getTime()-LIMITE_CANCEL_H*3600000).getMinutes())
     :'Faltam menos de 4h: cancelamento pelo app encerrado.';
   const cal=pendente?'':'<button class="mini-cal" type="button" onclick="addToCalendar(\''+dk+'\',\''+hora+'\',\''+tp+'\')" >Adicionar ao Google Agenda</button>';
   return '<article class="mine-item"><div class="aul-info"><b>'+escHtml(titulo)+'</b><span>'+escHtml(sub)+'</span></div>'
-    +'<div class="mine-act">'+conf+cancel+cal+'</div><p class="aul-prazo">'+escHtml(prazo)+'</p></article>';
+    +'<div class="mine-act">'+conf+cancel+cal+'</div><p class="aul-prazo">'+escHtml(prazo)+(pode?' · Só para esta data.':'')+'</p></article>';
 }
 function _pad2(n){return String(n).padStart(2,'0');}
 
@@ -5518,6 +5559,15 @@ function renderMinhas(){
   el.innerHTML=itens.length?(doMes.length?doMes.map(cartao).join(''):'<div class="empty">Nenhuma aula marcada no resto de '+mes+'.</div>')
     +(depois.length?'<details class="mau-depois"><summary>Depois de '+mes+' · '+depois.length+' aula'+(depois.length===1?'':'s')+'</summary>'+depois.map(cartao).join('')+'</details>':'')
     :'<div class="empty">Nenhuma próxima aula marcada.<br>Toque em Agendar mais uma aula para escolher um horário.</div>';
+  const cancelamentos=new Map();
+  for(const c of MEU.cancelados||[]){
+    if(!c||!dataHoraAulaValida(c.data,c.hora)||horasAte(c.data,c.hora)<=0)continue;
+    cancelamentos.set(c.data+'|'+c.hora,c);
+  }
+  const emCancelamento=[...cancelamentos.values()].sort((a,b)=>(a.data+a.hora).localeCompare(b.data+b.hora));
+  if(emCancelamento.length)el.insertAdjacentHTML('afterbegin',emCancelamento.map(c=>
+    '<article class="mine-item"><div class="aul-info"><b>'+escHtml(fmtDataAl(c.data)+' · '+c.hora)+'</b>'
+    +'<span>Cancelamento solicitado · aguardando confirmação</span></div><p class="aul-prazo">Vale só para esta data.</p></article>').join(''));
   const count=document.getElementById('aul-prox-count');if(count)count.textContent=itens.length+' próxima'+(itens.length===1?'':'s');
   renderAtalhoAulas();
 }
@@ -5644,9 +5694,9 @@ function escolherSlot(hora,quer){
   if(trava){
     b+='<div class="pick-note" style="background:#FBEAE7;border-color:#E8C4BC;color:#8E2C1E">🔒 <b>Agendamento bloqueado</b><br>'+motivoBloqueio()+'.</div>';
     if(bloqueadoPorPagamento()&&!dependenteAluno()&&!pagamentoEmAnalise())
-      b+='<button class="pick-opt pay" onclick="document.getElementById(\'ov-pick\').classList.remove(\'on\');irPagar()">💳 Pagar minha mensalidade<small>Pix, cartão ou dinheiro — libera assim que o João confirmar</small></button>';
+      b+='<button class="pick-opt pay" onclick="document.getElementById(\'ov-pick\').classList.remove(\'on\');irPagar()">💳 Ver mensalidade<small>Veja o valor e as formas de pagamento</small></button>';
     else if(pagamentoEmAnalise())
-      b+='<div class="pick-note">⏳ Pagamento avisado ao João. Assim que ele confirmar, seus agendamentos liberam.</div>';
+      b+='<div class="pick-note">⏳ Pagamento avisado ao João. Aguarde a confirmação da academia.</div>';
   }
   if(!so)b+='<div class="pick-note">Neste horário dá para marcar:</div>';
   if(pickCtx.date.getDay()===0){
@@ -5665,11 +5715,11 @@ function escolherSlot(hora,quer){
     if(mostra('tor'))b+=pickTorneioHtml();
   }else if(pickCtx.grupo){
     b+='<div class="pick-note">👥 Este horário é uma <b>aula em grupo</b>. Novas reservas participam da mesma aula, até '+pickCtx.limiteGrupo+' alunos.</div>';
-    if(!trava)b+='<button class="pick-opt aula" onclick="pickAula(false)">👥 Participar da aula em grupo</button>';
+    if(!trava)b+='<button class="pick-opt aula" onclick="pickAula(false)">👥 Participar da aula em grupo<small>'+escHtml(custoAulaAluno(true,false,false))+'</small></button>';
     if(!trava&&saldoReposAluno()>0&&reposServeAqui(true))b+='<button class="pick-opt repo" onclick="pickAula(true)">🔁 Reposição na aula em grupo</button>';
   }else if(modo==='aula'&&!trava){
     if(mostra('aula')){
-      b+='<button class="pick-opt aula" onclick="pickAula(false)">🎾 Agendar aula<small>usa 1 crédito do seu plano</small></button>';
+      b+='<button class="pick-opt aula" onclick="pickAula(false)">🎾 Agendar aula<small>'+escHtml(custoAulaAluno(false,false,false))+'</small></button>';
       b+=grupoRefHtml();
       if(saldoReposAluno()>0&&reposServeAqui(false))b+='<button class="pick-opt repo" onclick="pickAula(true)">🔁 Marcar reposição<small>usa 1 reposição · você tem '+fmtCred(saldoReposAluno())+'</small></button>';
     }
@@ -5798,6 +5848,28 @@ function pintarProfsBook(){
     +lista.map(p=>'<option value="'+p.id+'">'+escHtml(p.nome)+'</option>').join('');
   sel.value=meuProfId();
 }
+function custoAulaAluno(grupo,repo,torneio){
+  if(torneio)return 'Jogo do torneio · não usa créditos de aula.';
+  const tipo=grupo?'em grupo':isPersonal()?'de personal':'particular';
+  const cred=Math.max(0,saldoParaAulaAluno(grupo));
+  const repos=!soCreditosAluno()&&reposServeAqui(grupo)?saldoReposAluno():0;
+  const tipoCredito=EU.creditosUnificados?'de aula (saldo único)':'de aula '+tipo;
+  const primeiro=repo?repos:cred,segundo=repo?cred:repos;
+  const a=Math.min(1,primeiro),b=Math.min(1-a,segundo),sobra=Math.max(0,1-a-b);
+  if(sobra>=1-1e-9)return 'Aula extra ('+tipo+') · valor a combinar com a academia. O pedido não cobra automaticamente.';
+  const unidade=(q,nome)=>q===1?'1 '+nome:fmtCred(q)+' de 1 '+nome;
+  const rotulos=[repo?'reposição':'crédito '+tipoCredito,repo?'crédito '+tipoCredito:'reposição'];
+  const partes=[a>0?unidade(a,rotulos[0]):'',b>0?unidade(b,rotulos[1]):''].filter(Boolean);
+  return 'Usa '+partes.join(' + ')+(sobra>1e-9?' · parte da aula como extra, valor a combinar com a academia. O pedido não cobra automaticamente.':' ao lançar a aula.');
+}
+function mostrarCustoReservaAluno(){
+  if(!bookCtx)return;
+  document.getElementById('book-custo').textContent=bookCtx.custo;
+  const fixo=!bookCtx.repo&&!bookCtx.torneio&&document.getElementById('b-rec').value==='fixo';
+  document.getElementById('book-estado').textContent=fixo?
+    'Pedido de horário semanal; aguarde a confirmação. A previsão de custo acima é só para a primeira aula. As demais dependem do saldo e do que for combinado com a academia.':
+    'Aguarde a confirmação da academia na aba Minhas aulas.';
+}
 function abrirBook(hora,repo,torneio){
   if(travaInativo())return;
   const estado=slotState(agDate,hora);
@@ -5810,16 +5882,18 @@ function abrirBook(hora,repo,torneio){
   else if(repo){
     if(!(saldoReposAluno()>0)){toast('Você não tem reposições disponíveis. Fale com o João 🙏');return;}
     if(!reposServeAqui(!!estado.grupo)){toast(avisoTipoRepos());return;}
-  } else if(saldoParaAulaAluno(!!estado.grupo)===0){
+  } else if(custoAulaAluno(!!estado.grupo,false,false).startsWith('Aula extra')){
     toast('Seus créditos acabaram — esta aula entra como extra, a combinar com o João. 🎾');
   }
   bookCtx={hora,date:new Date(agDate),repo:!!repo,torneio:!!torneio,grupo:!!estado.grupo,compartilhado:estado.compartilhado||'',limiteGrupo:estado.limiteGrupo||0};
+  bookCtx.custo=custoAulaAluno(bookCtx.grupo,bookCtx.repo,bookCtx.torneio);
   document.getElementById('book-title').textContent=bookCtx.grupo?'Participar da aula em grupo':torneio?'Marcar jogo do torneio':(repo?'Marcar reposição':'Agendar horário');
   document.getElementById('book-sub').textContent=DIAS_FULL[bookCtx.date.getDay()]+', '+bookCtx.date.getDate()+' de '+MESES[bookCtx.date.getMonth()].toLowerCase()+' · '+hora;
   pintarProfsBook();
   const recField=document.getElementById('book-rec-field');
   document.getElementById('b-rec').value='pontual';
   recField.style.display=(repo||torneio)?'none':'';
+  mostrarCustoReservaAluno();
   document.getElementById('ov-book').classList.add('on');
 }
 let _reservaEnviando=false;
@@ -5843,6 +5917,15 @@ async function confirmarAgendamento(){
   }
   if((estado.compartilhado||'')!==bookCtx.compartilhado){toast('O tipo da aula mudou. Reabra as opções do horário.');return;}
   if(!bookCtx.torneio&&bloqueadoParaAgendar()){toast('🔒 Agendamento bloqueado — '+motivoBloqueio());return;}
+  if(bookCtx.repo&&(!(saldoReposAluno()>0)||!reposServeAqui(!!estado.grupo))){
+    toast('A reposição não está mais disponível para este horário.');return;
+  }
+  if(!!estado.grupo!==bookCtx.grupo){toast('O tipo da aula mudou. Reabra as opções do horário.');return;}
+  const custo=custoAulaAluno(bookCtx.grupo,bookCtx.repo,bookCtx.torneio);
+  if(bookCtx.custo&&bookCtx.custo!==custo){
+    bookCtx.custo=custo;mostrarCustoReservaAluno();
+    toast('O saldo mudou. Confira o custo atualizado antes de enviar.');return;
+  }
   const tor=bookCtx.torneio?1:0;
   let rec=(bookCtx.repo||tor)?'pontual':document.getElementById('b-rec').value;
   const repo=bookCtx.repo?1:0;
@@ -5895,11 +5978,10 @@ async function checarLiberacao(){
     toast('✅ Cadastro reativado — você já pode agendar!');
     mostrarAviso('✅ Cadastro reativado','Seus agendamentos foram liberados 🎾','jv-icone-aluno-192.png');
   }else if(antes&&!agora){
-    // o aviso ja cumpriu o papel: limpa para o mes que vem comecar do zero
-    if(MEU.pagoAviso){MEU.pagoAviso=null;saveMeu();}
-    toast('✅ Pagamento confirmado — você já pode agendar!');
-    mostrarAviso('✅ Pagamento confirmado','Seus agendamentos foram liberados 🎾','jv-icone-aluno-192.png');
+    toast('Agendamento liberado.');
+    mostrarAviso('Agendamento liberado','Você já pode solicitar horários.','jv-icone-aluno-192.png');
   }
+  if(EU.status==='pago'&&MEU.pagoAviso){MEU.pagoAviso=null;saveMeu();}
   _bloqAntes=agora;
 }
 setInterval(()=>{if(!document.hidden)checarLiberacao();},60000);
@@ -6006,7 +6088,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)carregarSt
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)checarLiberacao();});
 
 // PWA: registra o service worker (permite instalar e abrir offline)
-if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw-aluno.js?v=2026-12-03-2').catch(function(){});});}
+if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw-aluno.js?v=2026-12-03-3').catch(function(){});});}
 window.addEventListener('load',function(){setTimeout(iniciarCadastroNovo,650);});
 
 // espera o Firebase ficar pronto (até ~6s) antes de iniciar; nunca trava
@@ -6015,6 +6097,6 @@ window.addEventListener('load',function(){setTimeout(iniciarCadastroNovo,650);})
   setTimeout(()=>esperarEIniciar(t+1),150);
 })(0);
 </script>
-<script src="lib/voz-aluno.js?v=2026-12-03-2"></script>
+<script src="lib/voz-aluno.js?v=2026-12-03-3"></script>
 </body>
 </html>

@@ -38,11 +38,11 @@
 <link rel="apple-touch-startup-image" media="screen and (device-width:375px) and (device-height:667px) and (-webkit-device-pixel-ratio:2) and (orientation:portrait)" href="splash-gestao-750x1334.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,400&family=DM+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" id="css-tema" href="lib/estilo.css?v=2026-12-03-2">
+<link rel="stylesheet" id="css-tema" href="lib/estilo.css?v=2026-12-03-3">
 <!-- Tema de cores: Saibro é o padrão desde 2026-10; "Verde clássico" fica a um
      toque em Segurança e dados. Troca o arquivo antes da primeira pintura. -->
 <script>try{if(localStorage.getItem('jv-tema')!=='classico'){var _ct=document.getElementById('css-tema');_ct.href=_ct.getAttribute('href').replace('estilo.css','estilo-saibro.css');document.documentElement.classList.add('tema-saibro');}}catch(e){}</script>
-<link rel="stylesheet" href="lib/acoes-voz.css?v=2026-12-03-2">
+<link rel="stylesheet" href="lib/acoes-voz.css?v=2026-12-03-3">
 <!-- ================= FIREBASE ================= -->
 <script src="lib/firebase-app-compat.js" onerror="this.onerror=null;document.write('<script src=\'https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js\'><\/script>')"></script>
 <script src="lib/firebase-database-compat.js" onerror="this.onerror=null;document.write('<script src=\'https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js\'><\/script>')"></script>
@@ -906,17 +906,21 @@ function esperarAuth(){
 
   <h3>Comprovante e envio ao aluno</h3>
   <p class="hint">Nesta seção, o comprovante usa os dados registrados no app, não suas anotações da conferência.</p>
-  <div class="field"><label for="fc-aluno">Aluno do fechamento</label><select id="fc-aluno" onchange="escolherEEnviarFech(this.value)"></select></div>
+  <div class="field"><label for="fc-aluno">Aluno do fechamento</label><select id="fc-aluno" onchange="escolherFech(this.value)"></select></div>
   <div class="field"><label>Observação extra (opcional)</label>
     <input id="fc-obs" aria-label="Observação extra do fechamento" placeholder="Ex.: aula descontada do mês passado" oninput="renderFechamento()"></div>
 
   <div class="row2" style="margin-bottom:14px">
-    <button class="btn btn-ghost" onclick="baixarFechamento()">🖼️ Baixar imagem</button>
-    <button class="btn btn-clay" onclick="enviarFechamento()">📲 Enviar no WhatsApp</button>
+    <button class="btn btn-ghost" id="fc-baixar" disabled onclick="baixarFechamento()">🖼️ Baixar imagem</button>
+    <button class="btn btn-clay" id="fc-wa" disabled onclick="enviarFechamento()">📲 Abrir WhatsApp</button>
   </div>
-  <p class="hint" id="fc-envio-hint">Abre a conversa do aluno já com o texto pronto. A imagem é salva na galeria — anexe com 📎 se quiser mandar junto.</p>
+  <div class="row2">
+    <button class="btn btn-ghost" id="fc-registrar" disabled onclick="fcRegistrarValor()">Registrar valor deste mês</button>
+    <button class="btn btn-ghost" id="fc-marcar" disabled onclick="marcarFechEnviado()">Marcar como enviado</button>
+  </div>
+  <p class="hint" id="fc-envio-hint" aria-live="polite">A escolha do aluno só abre uma prévia.</p>
 
-  <p class="hint">Valores e saldos consultados no cadastro atual de cada pessoa.</p>
+  <p class="hint">O valor e os pagamentos seguem o mês do fechamento. Os saldos de créditos são os atuais.</p>
   <div id="fech-export"></div>
 
   <div id="fech-conf"></div>
@@ -1245,7 +1249,7 @@ function esperarAuth(){
   <button id="nav-fin" onclick="irFinanceiro(this)"><span class="ico" data-ic="navcash"></span>Financeiro</button>
   <button id="nav-mais" onclick="abrirMais()"><span class="ico" data-ic="navmore"></span>Mais</button>
 </nav>
-<script src="lib/icones.js?v=2026-12-03-2"></script>
+<script src="lib/icones.js?v=2026-12-03-3"></script>
 
 <!-- MODAL ALUNO -->
 <div class="overlay" id="ov-aluno" onclick="if(event.target===this)closeModal('ov-aluno')">
@@ -1766,10 +1770,10 @@ function esperarAuth(){
 <div class="overlay" id="ov-conflito-nuvem" style="z-index:150">
   <div class="modal pd-modal">
     <div class="modal-head"><h3>Confira as duas versões</h3><button class="modal-x" onclick="closeModal('ov-conflito-nuvem')" aria-label="Fechar">✕</button></div>
-    <p class="hint">Outra sessão gravou dados diferentes. Suas alterações ficam neste aparelho e o envio foi interrompido. Baixe sua cópia antes de carregar a nuvem, se quiser guardá-la fora do app.</p>
+    <p class="hint">Outra sessão gravou dados diferentes. Nada foi mesclado. Compare as versões e baixe sua cópia antes de decidir. Carregar a nuvem troca a cópia deste aparelho, mas não altera os dados na nuvem.</p>
     <div id="pd-diferencas"></div>
     <div class="pd-acoes"><button class="btn btn-ghost" onclick="exportBackup()">Baixar minha cópia</button>
-      <button class="btn btn-clay" id="pd-carregar" onclick="carregarNuvemConferida()">Carregar versão da nuvem</button>
+      <button class="btn btn-clay" id="pd-carregar" onclick="carregarNuvemConferida()">Carregar versão da nuvem neste aparelho</button>
       <button class="btn btn-ghost" onclick="closeModal('ov-conflito-nuvem')">Continuar conferindo</button></div>
   </div>
 </div>
@@ -1891,8 +1895,8 @@ function esperarAuth(){
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="lib/app-gestao.js?v=2026-12-03-2"></script>
-<script src="lib/acoes-voz.js?v=2026-12-03-2"></script>
+<script src="lib/app-gestao.js?v=2026-12-03-3"></script>
+<script src="lib/acoes-voz.js?v=2026-12-03-3"></script>
 <script>
 /* Rede de seguranca do par tela+codigo.
 
@@ -1907,7 +1911,7 @@ function esperarAuth(){
    torto, o app busca o par certo uma vez e, se insistir, DIZ o que houve em
    vez de deixar voce tocando em botao que nao responde. */
 (function(){
-  var ESPERADA='2026-12-03-2';
+  var ESPERADA='2026-12-03-3';
   function tela(motivo){
     var d=document.createElement('div');
     d.style.cssText='position:fixed;inset:0;z-index:99999;background:#1A2E14;color:#FAF7F2;'
@@ -1998,7 +2002,7 @@ function limparHist(){
 }
 histLogLoad();
 // PWA: registra o service worker (permite instalar o painel e abrir offline)
-if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw-gestao.js?v=2026-12-03-2').catch(function(){});});}
+if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw-gestao.js?v=2026-12-03-3').catch(function(){});});}
 </script>
 </body>
 </html>

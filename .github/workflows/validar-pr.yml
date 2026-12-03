@@ -38,6 +38,7 @@ jobs:
         run: |
           bash ferramentas/checar-tudo.sh
           node ferramentas/testar-preservacao-extrato.cjs
+          node ferramentas/testar-escolha-copia-nuvem.cjs
           node ferramentas/checar-sintaxe.js site-pro/index.html
           node ferramentas/checar-sintaxe.js site-pro/sistema.html
           node ferramentas/checar-sintaxe.js site-pro/curso.html
@@ -82,6 +83,7 @@ jobs:
           node ferramentas/testar-letras-aluno-browser.cjs
           node ferramentas/testar-cadastro-simples-browser.cjs
           node ferramentas/testar-saldo-pacote-aluno-browser.cjs
+          node ferramentas/testar-clareza-app-aluno-browser.cjs
           node ferramentas/testar-nuvem-reconectar-browser.cjs
           node ferramentas/testar-voz-gestao-browser.cjs
           node ferramentas/testar-voz-conversa-browser.cjs

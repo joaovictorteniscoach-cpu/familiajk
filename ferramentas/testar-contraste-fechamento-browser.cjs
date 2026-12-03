@@ -5,8 +5,8 @@ const root=path.resolve(__dirname,'..'), auditOnly=process.env.JV_AUDIT_ONLY==='
 const server=http.createServer((q,r)=>{let f=path.join(root,decodeURI(q.url.split('?')[0]));if(f.endsWith('/'))f+='index.html';
  if(!f.startsWith(root+path.sep)){r.writeHead(403).end();return;}try{const ext=path.extname(f);r.setHeader('Content-Type',({'.html':'text/html','.js':'text/javascript','.css':'text/css','.png':'image/png','.webp':'image/webp','.svg':'image/svg+xml'})[ext]||'application/octet-stream');r.end(fs.readFileSync(f));}catch{r.writeHead(404).end();}});
 const data={alunos:[
- {id:'solo',nome:'Aluno Individual Teste',tipo:'Particular',plano:4,creditos:2,repos:1,mensalidade:640,valorAula:160,status:'pendente',codigo:'9901',diaVenc:10,ativo:true},
- {id:'pai',nome:'Responsável Teste',tipo:'Particular',plano:4,creditos:1,repos:2,mensalidade:1200,valorAula:160,status:'pendente',codigo:'9902',diaVenc:15,ativo:true},
+ {id:'solo',nome:'Aluno Individual Teste',tipo:'Particular',plano:4,creditos:2,repos:1,mensalidade:640,valoresMensais:{'2026-10':640},valorAula:160,status:'pendente',codigo:'9901',diaVenc:10,ativo:true},
+ {id:'pai',nome:'Responsável Teste',tipo:'Particular',plano:4,creditos:1,repos:2,mensalidade:1200,valoresMensais:{'2026-10':1200},valorAula:160,status:'pendente',codigo:'9902',diaVenc:15,ativo:true},
  {id:'filho',nome:'Dependente Teste',tipo:'Particular',plano:3,creditos:1.5,repos:2,mensalidade:0,valorAula:160,status:'pendente',codigo:'9903',responsavelId:'pai',parentesco:'Filho(a)',ativo:true}
 ],torneios:{atual:'teste',lista:{teste:{id:'teste',nome:'Barragem de Teste',grupos:['A'],jogadores:[{name:'Aluno de Teste Sobrenome Comprido',group:'A',v:2,d:1,wo:0,ptsAcum:3},{name:'Jogador de Teste',group:'A',v:1,d:2,wo:0}]}}},lancamentos:[{id:'rec',tipo:'receita',categoria:'Mensalidade',descricao:'Receita de teste',valor:640,data:'2026-10-01'}],agenda:{fixos:[],eventos:[],excecoes:[]},presencas:[],compromissos:[],meta:10000,savedAt:Date.now(),mesPagamentos:'2026-10',mesCreditos:'2026-10'};
 function auditInBrowser(selector){
@@ -32,7 +32,7 @@ data.agenda.fixos=data.alunos.map((a,i)=>({id:'hora-'+i,dia:new Date().getDay(),
 let count=0;async function check(name,fn){await fn();count++;console.log('✅ '+name);}
 (async()=>{
  await new Promise(r=>server.listen(0,'127.0.0.1',r));const base='http://127.0.0.1:'+server.address().port;
- const browser=await chromium.launch({args:['--no-sandbox']});
+ const browser=await chromium.launch({args:['--no-sandbox'],...(process.env.JV_BROWSER?{executablePath:process.env.JV_BROWSER}:{})});
  try{
  for(const theme of ['saibro','classico']){
   const context=await browser.newContext({viewport:{width:390,height:844},timezoneId:'America/Sao_Paulo',serviceWorkers:'block'});
@@ -63,21 +63,21 @@ let count=0;async function check(name,fn){await fn();count++;console.log('✅ '+
    assert.deepEqual(await p.locator('#alunos-list .al-row').evaluateAll(es=>es.map(e=>e.id)),['al-filho']);
    await p.evaluate(()=>{DB.alunos.find(a=>a.id==='solo').status='pendente';document.getElementById('search').value='';renderAlunos();});
   });
-  await check(theme+' mensalidade editada atualiza prévia aberta',async()=>{
+  await check(theme+' mudança no cadastro não altera a competência histórica',async()=>{
    // saveAluno espera a cópia de segurança confirmada antes de gravar valor (09/11): aguarda o resultado
    assert.equal(await p.evaluate(()=>{go('fech',document.createElement('button'));document.getElementById('fc-aluno').value='solo';document.getElementById('fc-mes').value='2026-10';renderFechamento();openAlunoModal('solo');document.getElementById('a-mensalidade').value='735';return saveAluno();}),true);
-   assert.match(await p.locator('#fech-export .fx-total').innerText(),/735/);
+   assert.match((await p.locator('#fech-export .fx-total').allTextContents()).join(' '),/640/);
    assert.equal(await p.evaluate(()=>DB.alunos.find(x=>x.id==='solo').creditos),2);
-   await p.evaluate(()=>openAlunoModal('solo'));assert.equal(await p.locator('#a-mensalidade').inputValue(),'735');assert.equal(await p.evaluate(()=>{document.getElementById('a-tel').value='11999900000';return saveAluno();}),true);assert.match(await p.locator('#fech-export .fx-total').innerText(),/735/);
+   await p.evaluate(()=>openAlunoModal('solo'));assert.equal(await p.locator('#a-mensalidade').inputValue(),'735');assert.equal(await p.evaluate(()=>{document.getElementById('a-tel').value='11999900000';return saveAluno();}),true);assert.match((await p.locator('#fech-export .fx-total').allTextContents()).join(' '),/640/);
   });
-  await check(theme+' mês selecionado e desconto manual entram no total',async()=>{
+  await check(theme+' competência histórica usa valor oficial, não desconto atual',async()=>{
    const r=await p.evaluate(()=>{const a=DB.alunos.find(x=>x.id==='solo');a.descRepos={mes:'2026-10',valor:100,qtd:1};renderFechamento();return {total:fcDados(a,'2026-10').total,outro:fcDados(a,'2026-09').total,texto:fcTexto(a,'2026-10',fcDados(a,'2026-10'))};});
-   assert.equal(r.total,635);assert.equal(r.outro,735);assert.match(r.texto,/635/);assert.doesNotMatch(r.texto,/desconto/i);
+   assert.equal(r.total,640);assert.equal(r.outro,735);assert.match(r.texto,/640/);assert.doesNotMatch(r.texto,/desconto/i);
   });
   await check(theme+' saldo do cadastro e família sem cobrança duplicada',async()=>{
    assert.deepEqual(await p.evaluate(async()=>{document.getElementById('fc-aluno').value='pai';renderFechamento();openAlunoModal('pai');document.getElementById('a-mensalidade').value='1375';const r1=await saveAluno();openAlunoModal('filho');document.getElementById('a-plano').value='5';document.getElementById('a-creditos').value='4';document.getElementById('a-repos').value='3';return [r1,await saveAluno()];}),[true,true]);
    const r=await p.evaluate(()=>({t:document.getElementById('fech-export').innerText,d:fcDados(DB.alunos.find(x=>x.id==='pai'),'2026-10'),filho:DB.alunos.find(x=>x.id==='filho')}));
-   assert.equal(r.d.total,1375);assert.equal(r.filho.mensalidade,0);assert.equal(r.filho.creditos,4);assert.match(r.t,/1375|1\.375/);assert.match(r.t,/Dependente Teste/i);
+   assert.equal(r.d.total,1200);assert.equal(r.filho.mensalidade,0);assert.equal(r.filho.creditos,4);assert.match(r.t,/1200|1\.200/);assert.match(r.t,/Dependente Teste/i);
    assert.match(r.t,/Créditos atuais do plano\s+4/i);assert.match(r.t,/Reposições guardadas\s+3/i);assert.match(r.t,/Total de aulas a usar\s+7/i);
    const unchanged=await p.evaluate(()=>{const antes=JSON.stringify(DB);renderFechamento();return antes===JSON.stringify(DB);});assert.ok(unchanged,'prévia não altera dados');
   });
@@ -92,8 +92,8 @@ let count=0;async function check(name,fn){await fn();count++;console.log('✅ '+
    });
   }
   await check(theme+' imagem exportada usa os valores atuais',async()=>{
-   const r=await p.evaluate(async()=>{DB.alunos.find(x=>x.id==='pai').mensalidade=1495;garantirExportLibs=async()=>{};let text='';window.html2canvas=async el=>{text=el.innerText;return {toBlob:cb=>cb(new Blob(['teste'],{type:'image/png'}))};};await _fechBlob();return text;});
-   assert.match(r,/1\.495|1495/);
+   const r=await p.evaluate(async()=>{document.getElementById('fc-aluno').value='pai';_abriuSemConferir=false;_conflitoNuvem=null;_nuvemMuda=false;window._espacoTrocou=false;cloudPending=false;lastCloudError='';window.fbDB=null;DB.alunos.find(x=>x.id==='pai').mensalidade=1495;renderFechamento();garantirExportLibs=async()=>{};let text='';window.html2canvas=async el=>{text=el.innerText;return {toBlob:cb=>cb(new Blob(['teste'],{type:'image/png'}))};};const f=fcLiberado();if(!f)return document.getElementById('fc-envio-hint').innerText;await baixarFechamento();return text||document.getElementById('fc-envio-hint').innerText;});
+   assert.match(r,/1\.200|1200/);assert.doesNotMatch(r,/1\.495|1495/);
   });
   await p.setViewportSize({width:390,height:844});
   await p.evaluate(()=>go('fin',document.createElement('button')));

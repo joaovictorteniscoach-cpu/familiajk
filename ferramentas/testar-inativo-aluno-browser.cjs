@@ -126,7 +126,7 @@ const PUBLICO={horas:['08:00','09:00'],profs:[],horarioCfg:{},horarioData:{},ter
       mais:getComputedStyle(document.getElementById('cred-page-mais')).display,
       st:document.getElementById('cred-page-status').textContent,
       pay:getComputedStyle(document.getElementById('pay-box')).display}));
-     assert.notEqual(cr.mais,'none');assert.equal(cr.st,'Em dia');assert.notEqual(cr.pay,'none');
+     assert.notEqual(cr.mais,'none');assert.equal(cr.st,'Pagamento confirmado');assert.notEqual(cr.pay,'none');
     });
 
     await check(motor+': inativo não abre horário, aula, torneio, locação nem lista de espera',async()=>{
