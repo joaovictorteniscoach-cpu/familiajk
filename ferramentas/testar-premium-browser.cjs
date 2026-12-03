@@ -281,11 +281,15 @@ async function capture(p,name) { if(process.env.JV_NO_SCREENSHOTS==='1')return; 
           assert.match(await p.locator('#cred-page-repos-venc').textContent(),/3 vencem/);
           await p.evaluate(()=>{delete EU.reposValidas;EU.repos=1;EU.reposVencendo=0;goAluno('inicio',document.getElementById('nav-al-inicio'));});
         });
-        await ok('PIX: botão depende da chave real publicada',async()=>{
-          await p.evaluate(()=>{goAluno('inicio',document.getElementById('nav-al-inicio'));PUB.pix='';renderPremiumAluno();});assert.ok(!await p.locator('#home-pix-btn').isVisible());
-          await p.evaluate(()=>{PUB.pix='teste@example.invalid';renderPremiumAluno();});assert.ok(await p.locator('#home-pix-btn').isVisible());
+        await ok('PIX: botão exige chave publicada e mensalidade em aberto',async()=>{
+          await p.evaluate(()=>{goAluno('inicio',document.getElementById('nav-al-inicio'));EU.status='pendente';PUB.pix='';renderPremiumAluno();});
+          assert.ok(!await p.locator('#home-pix-btn').isVisible());
+          await p.evaluate(()=>{PUB.pix='teste@example.invalid';renderPremiumAluno();});
+          assert.ok(await p.locator('#home-pix-btn').isVisible());
           assert.equal(await p.locator('#home-pix-btn').getAttribute('onclick'),'pagarPix()');
           assert.ok(await p.locator('#home-pix-btn img').evaluate(e=>e.complete&&e.naturalWidth>0));
+          await p.evaluate(()=>{EU.status='pago';renderPremiumAluno();});
+          assert.ok(!await p.locator('#home-pix-btn').isVisible());
         });
         await ok('Avatar: upload, compressão e isolamento por aluno',async()=>{
           await p.locator('#avatar-aluno-file').setInputFiles(path.join(root,'app-aluno/jv-icone-aluno-512.png'));
