@@ -26,6 +26,9 @@ Sem nomes reais de alunos ou de familiares aqui (o repositório é público).
 - Teste de fumaça (`.claude/skills/publicar-versao/fumaca.cjs`) falhava desde 1º/12 também no main ("Renovar o mês
   abre"): sem a passagem, em dezembro, Renovar abre a passagem (`precisaPassagem`, comportamento certo). Os dados do
   teste passam a ter a passagem feita, como a academia (30/11); a verificação continua a mesma.
+- Pelo mesmo motivo (data), `testar-renovacao-manual-browser.cjs` falhava desde 1º/12 também no main: ele cobre a
+  renovação do modelo antigo e passa a deixar a trava da passagem de fora (`precisaPassagem=()=>false`; a trava é
+  testada em `testar-so-creditos`). `testar-premium-browser.cjs` abre o Caixa, o Resumo e o Fechamento pelo Financeiro.
 - Pendente, à espera do João: ficha do aluno em abas (sugestão 2) e as 5 regras da conta do mês.
 
 ---

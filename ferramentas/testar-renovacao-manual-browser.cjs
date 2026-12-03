@@ -42,6 +42,10 @@ async function setup(context,base,theme='saibro'){
  await p.evaluate(f=>{
   window.testPersist=persist;window.testBackupNuvem=backupNuvem;window.testBackupDia=backupDoDia;
   persist=()=>{};guardarVersoes=async raw=>{window.testSavedCopy=JSON.parse(raw);return true;};logAct=()=>{};
+  /* Este teste cobre a renovação do modelo antigo (antes da passagem para só créditos). Desde 1º/12,
+     sem a passagem, renovar abre a passagem (precisaPassagem) — isso é testado em testar-so-creditos.
+     Aqui a trava fica de fora para o teste não depender da data em que roda. */
+  precisaPassagem=()=>false;
   DB=JSON.parse(JSON.stringify(f));ensureFields();CARREGADO=true;window._espacoAberto=true;hideVals=false;
   _abriuSemConferir=false;_semDados=false;cloudPending=false;
   document.querySelectorAll('.overlay.on').forEach(e=>e.classList.remove('on'));
