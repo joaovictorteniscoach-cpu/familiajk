@@ -28,7 +28,7 @@ const DESTINOS=[
  [/^abrirDet(Alunos|Creditos|Ocupacao|Locacoes)\(\)$/,{pag:'dash',ov:'ov-jh-det'}],
  [/^marcarPago\('/,{pag:'dash',ov:'*'}],
  [/^verReposicoes\(\)$/,{pag:'alunos',nav:'Alunos'}],
- [/^verCaixaMes\(\)$/,{pag:'lanc',nav:'Caixa'}],
+ [/^verCaixaMes\(\)$/,{pag:'lanc',nav:'Financeiro'}],
  [/^verPendentes\(\)$/,{pag:'dash',extra:'pend'}],
  [/^openLancModal\(\)$/,{pag:'dash',ov:'ov-lanc'}],
  [/^abrirNovoCompromisso\(\)$/,{pag:'dash',ov:'ov-comp'}],
@@ -36,11 +36,13 @@ const DESTINOS=[
  [/abrirHist\(\)$/,{pag:'dash',ov:'ov-hist'}],
  [/^closeModal\('ov-menu-inicio'\);abrirMais\(\)$|^abrirMais\(\)$/,{pag:'dash',extra:'mais'}],
  [/^closeModal\('ov-menu-inicio'\)$/,{pag:'dash'}],
- [/^verLancCategoria\('(mensalidade|avulsa|locacao|outro)'\)$/,{pag:'lanc',nav:'Caixa',extra:'filtro'}],
+ [/^verLancCategoria\('(mensalidade|avulsa|locacao|outro)'\)$/,{pag:'lanc',nav:'Financeiro',extra:'filtro'}],
+ [/^abaFin\('(fin|lanc|cobr|fech)'\)$/,{pag:'$1',nav:'Financeiro'}],
+ [/^irFinanceiro\(this\)$/,{pag:'fin',nav:'Financeiro'}],
  [/^irDoMais\('(aval|fin|seg|torneio|graf|fech|profs)'\)$/,{pag:'$1',nav:'Mais'}],
  [/^irAcessosAluno\(\)$/,{pag:'seg',nav:'Mais'}],
  [/^fecharMais\(\);gerenciarPacotes\(\)$/,{pag:'dash',ov:'ov-pacotes-lista'}],
- [/^go\('(dash|agenda|alunos|lanc)',this\)$/,{pag:'$1',nav:{dash:'Início',agenda:'Agenda',alunos:'Alunos',lanc:'Caixa'}}],
+ [/^go\('(dash|agenda|alunos)',this\)$/,{pag:'$1',nav:{dash:'Início',agenda:'Agenda',alunos:'Alunos'}}],
 ];
 const PULA=/exportBackup|avatar-gestao-file|toggleHide|shiftMonth|^if\(event/;
 let count=0;async function check(n,fn){await fn();count++;console.log('✅ '+n);}
@@ -59,7 +61,7 @@ let count=0;async function check(n,fn){await fn();count++;console.log('✅ '+n);
    const al=(id,nome,x)=>Object.assign({id,nome,codigo:id,tipo:'Particular',plano:4,planoGrupo:0,creditos:2,credGrupo:0,repos:1,locCred:0,mensalidade:640,status:'pendente',arquivado:false,diaVenc:10},x||{});
    DB.alunos=[al('a1','Aluno Um'),al('a2','Aluno Dois',{status:'pago'})];ensureFields();CARREGADO=true;renderAll();});
   const antes=await g.evaluate(()=>JSON.stringify(DB.alunos));
-  const SEL='#pg-dash [onclick], .nav [onclick], #mais-pop [onclick], #ov-menu-inicio [onclick], #pg-fin [onclick^="verLanc"]';
+  const SEL='#pg-dash [onclick], .nav [onclick], #mais-pop [onclick], #ov-menu-inicio [onclick], #pg-fin [onclick^="verLanc"], #pg-fin .fin-abas [onclick]';
   const lista=await g.evaluate(SEL=>{go('dash',document.querySelector('.nav button'));renderAll();
    return [...document.querySelectorAll(SEL)].map(e=>e.getAttribute('onclick'));},SEL);
   const unicos=[...new Set(lista)].filter(oc=>!PULA.test(oc));
@@ -74,8 +76,9 @@ let count=0;async function check(n,fn){await fn();count++;console.log('✅ '+n);
     const ok=await g.evaluate(({oc,SEL})=>{
      document.querySelectorAll('.overlay.on').forEach(o=>o.classList.remove('on'));if(typeof fecharMais==='function')fecharMais();
      go('dash',document.querySelector('.nav button'));renderAll();window.scrollTo(0,0);filtroLancCat=null;
+     try{localStorage.removeItem('jv-fin-aba');}catch(e){}
      let e=[...document.querySelectorAll(SEL)].find(x=>x.getAttribute('onclick')===oc);
-     if(!e&&/verLanc/.test(oc)){go('fin',document.createElement('button'));e=[...document.querySelectorAll(SEL)].find(x=>x.getAttribute('onclick')===oc);}
+     if(!e&&/verLanc|abaFin/.test(oc)){go('fin',document.createElement('button'));e=[...document.querySelectorAll(SEL)].find(x=>x.getAttribute('onclick')===oc);}
      if(!e)return {erro:'não achei'};
      e.click();return {};},{oc,SEL});
     if(ok.erro){falhas.push(oc+': '+ok.erro);continue;}

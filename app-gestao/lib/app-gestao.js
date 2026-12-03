@@ -19,7 +19,7 @@ const BOOKKEY='jvtenis-agendamentos';
    É o carimbo da PUBLICAÇÃO, não deste arquivo: os dois apps comparam com o
    mesmo valor na nuvem, então têm de andar iguais mesmo que só um mude.
    Ao publicar, suba os dois — ferramentas/checar-versao.py exige. */
-const VERSAO='2026-11-30-1';
+const VERSAO='2026-12-03-1';
 
 const AVATAR_GESTAO_KEY='jvt-avatar-gestao-v1';
 function carregarAvatarGestao(){
@@ -3873,8 +3873,17 @@ function go(id,btn){
   document.querySelectorAll('.page').forEach(p=>p.classList.remove('on'));
   document.getElementById('pg-'+id).classList.add('on');
   document.querySelectorAll('.nav button').forEach(b=>b.classList.remove('on'));
-  btn.classList.add('on');
+  /* Resumo, Caixa, Cobranças e Fechamento são abas do Financeiro: a barra acende
+     "Financeiro" venha de onde vier (atalho do Início, voz, cartão), e a aba de
+     dentro acende a tela aberta. A última aba fica guardada para o próximo toque. */
+  const ehFin=ehAbaFin(id);
+  ((ehFin&&document.getElementById('nav-fin'))||btn).classList.add('on');
+  if(ehFin){
+    document.querySelectorAll('.fin-abas button').forEach(b=>{const on=b.dataset.aba===id;b.classList.toggle('on',on);b.setAttribute('aria-selected',String(on));});
+    try{localStorage.setItem('jv-fin-aba',id);}catch(e){}
+  }
   rolarSemAnimacao(0);
+  if(id==='cobr')copiarCobrancas();
   if(id==='agenda'){syncRequests(true);marcarVisto('agenda');if(wkAutoFit)wkZoomFit();setTimeout(rolarAgendaAgora,80);}
   if(id==='lanc'){filtroLancCat=null;cxBusca='';cxEditando=false;caixaDia=null;renderMovs();}   // abrir a Caixa pela barra mostra tudo
   if(id==='fech')abrirFechamento();
@@ -3884,6 +3893,27 @@ function go(id,btn){
   if(id==='torneio'){renderTorneio();syncTorneio(true);marcarVisto('torneio');}
   if(id==='seg'){const bpu=document.querySelector('[data-box="pu-box"]');if(bpu)bpu.hidden=!pacoteUnicoAtivo();   // Pacote único só aparece se estiver ligado (13/11)
     if(typeof renderConta==='function')renderConta();if(typeof carregarVinculos==='function')carregarVinculos(true);}
+}
+/* ===== Financeiro (03/12, pedido do João) =====
+   Uma aba só na barra para o dinheiro, com quatro abas por dentro. As telas e as
+   contas são as mesmas de antes (renderFin, renderMovs, abrirFechamento e a lista
+   de cobranças do Início): só mudou o caminho até elas. */
+/* função (e não const) para valer mesmo se go() rodar antes desta linha */
+function ehAbaFin(id){return ['fin','lanc','cobr','fech'].includes(id);}
+function irFinanceiro(btn){
+  let id='fin';try{id=localStorage.getItem('jv-fin-aba')||'fin';}catch(e){}
+  if(!ehAbaFin(id))id='fin';
+  go(id,btn);
+}
+function abaFin(id){
+  if(!ehAbaFin(id))id='fin';
+  go(id,document.getElementById('nav-fin')||document.querySelector('.nav button'));
+}
+/* Cobranças do Financeiro = a lista "Cobranças pendentes" do Início, com os mesmos
+   botões (Registrar pagamento, Cobrar). Copiada depois de cada desenho do Início. */
+function copiarCobrancas(){
+  const de=document.getElementById('pend-list'),para=document.getElementById('fin-pend-list');
+  if(de&&para)para.innerHTML=de.innerHTML;
 }
 function shiftMonth(d){
   curMonth+=d;
@@ -10227,6 +10257,7 @@ function renderDash(){
       ${a.tel&&saldoMensalidade(a)>0?`<button class="btn btn-ghost" style="min-height:44px;padding:7px 11px;font-size:11px" onclick="cobrar('${argJs(a.id)}')">Cobrar 📲</button>`:''}</div>
     </div>`;}).join('');
   }
+  copiarCobrancas();
   renderConselhos();
 }
 /* ===== O que merece sua atenção =====

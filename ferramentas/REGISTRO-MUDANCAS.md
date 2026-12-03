@@ -8,6 +8,25 @@ Sem nomes reais de alunos ou de familiares aqui (o repositório é público).
 
 ---
 
+## 2026-12-03 · Claude Code: Financeiro numa aba só na Gestão (versão 2026-12-03-1)
+
+- Pedido do João (03/12), depois da prévia "Menos erros, menos botões": mudar só a Gestão; o nome da aba é
+  **Financeiro** (não "Dinheiro"); tudo reunido lá; não mudar números nem ícones já decididos; no app do aluno, Torneio
+  continua visível e a barra de baixo fica sempre fixa. As propostas de tela do aluno ficam como estão (não feitas).
+- Gestão: o botão "Caixa" da barra virou "Financeiro" com o mesmo ícone (`navcash`). Por dentro, 4 abas no mesmo
+  segmento de Gráficos: Resumo (`pg-fin`), Caixa (`pg-lanc`), Cobranças (`pg-cobr`, nova: a mesma lista das Cobranças
+  pendentes do Início, com os mesmos botões) e Fechamento (`pg-fech`). O Financeiro lembra a última aba. Atalhos que já
+  levavam ao Caixa/Resumo acendem "Financeiro" na barra. Financeiro e Fechamento saíram do Mais (9 → 7 itens) e o
+  botão Fechamento repetido saiu de Segurança e dados. Nenhuma conta, número ou ícone mudou.
+- `checar-design-premium.py` atualizado para a decisão nova (barra com Financeiro; Financeiro/Fechamento fora do Mais).
+- App do aluno: a barra já era fixa; teste novo garante que, em cada aba e rolando até o fim, ela fica no rodapé, com
+  todos os botões livres para tocar e o Torneio nela (Chromium aqui; WebKit, o motor do iPhone, no CI).
+- Testes: `testar-financeiro-abas-browser.cjs` (novo), `testar-barra-fixa-aluno-browser.cjs` (novo),
+  `testar-atalhos-gestao-browser.cjs` (destinos do Financeiro).
+- Pendente, à espera do João: ficha do aluno em abas (sugestão 2) e as 5 regras da conta do mês.
+
+---
+
 ## 2026-11-30 · Claude Code: conferência das mudanças — aula a mais e alarme falso da passagem (versão 2026-11-30-1)
 
 - Pedido do João (30/11): conferir as mudanças publicadas e os valores dos últimos 2 meses.
