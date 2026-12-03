@@ -23,6 +23,9 @@ Sem nomes reais de alunos ou de familiares aqui (o repositório é público).
   todos os botões livres para tocar e o Torneio nela (Chromium aqui; WebKit, o motor do iPhone, no CI).
 - Testes: `testar-financeiro-abas-browser.cjs` (novo), `testar-barra-fixa-aluno-browser.cjs` (novo),
   `testar-atalhos-gestao-browser.cjs` (destinos do Financeiro).
+- Teste de fumaça (`.claude/skills/publicar-versao/fumaca.cjs`) falhava desde 1º/12 também no main ("Renovar o mês
+  abre"): sem a passagem, em dezembro, Renovar abre a passagem (`precisaPassagem`, comportamento certo). Os dados do
+  teste passam a ter a passagem feita, como a academia (30/11); a verificação continua a mesma.
 - Pendente, à espera do João: ficha do aluno em abas (sugestão 2) e as 5 regras da conta do mês.
 
 ---
