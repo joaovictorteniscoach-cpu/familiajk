@@ -19,7 +19,7 @@ const BOOKKEY='jvtenis-agendamentos';
    É o carimbo da PUBLICAÇÃO, não deste arquivo: os dois apps comparam com o
    mesmo valor na nuvem, então têm de andar iguais mesmo que só um mude.
    Ao publicar, suba os dois — ferramentas/checar-versao.py exige. */
-const VERSAO='2026-12-03-3';
+const VERSAO='2026-12-04-1';
 
 const AVATAR_GESTAO_KEY='jvt-avatar-gestao-v1';
 function carregarAvatarGestao(){
@@ -532,9 +532,10 @@ function fbPath(k){
    vazio, e daí saía gravando esse vazio por cima do dado bom. */
 const PRAZO_NUVEM=6000;
 let _nuvemMuda=false;                       // a nuvem já estourou o prazo neste boot
-function comPrazo(promessa,ms,padrao){
+function comPrazo(promessa,ms,padrao,bancoPrincipal=false){
   return new Promise((resolve,reject)=>{
-    const timer=setTimeout(()=>{_nuvemMuda=true;resolve(padrao);},ms||PRAZO_NUVEM);
+    // Versão, pedidos, diagnósticos e cópias não determinam a saúde do banco principal.
+    const timer=setTimeout(()=>{if(bancoPrincipal)_nuvemMuda=true;resolve(padrao);},ms||PRAZO_NUVEM);
     Promise.resolve(promessa).then(v=>{clearTimeout(timer);resolve(v);},e=>{clearTimeout(timer);reject(e);});
   });
 }
@@ -805,7 +806,7 @@ function planoDeEnvio(d){
    duas respostas da abertura, preservando a ordem das proteções do load(). */
 async function lerRetratoPartes(){
   const MARCA={_prazo:1};
-  const s=await comPrazo(v2ref('').get(),PRAZO_NUVEM,MARCA);
+  const s=await comPrazo(v2ref('').get(),PRAZO_NUVEM,MARCA,true);
   if(s===MARCA)throw new Error('sem resposta da nuvem');
   return s;
 }
@@ -1539,7 +1540,11 @@ async function load(){
       }
     }catch(e){}
   }
-  if(partes)cloudRaw=partes;
+  if(partes){
+    cloudRaw=partes;
+    // A reserva pode falhar sem invalidar a leitura confirmada das partes.
+    lastCloudError='';_nuvemMuda=false;
+  }
   // usa a versão mais recente entre aparelho e nuvem
   let chosen=null,rejeitada=null;
   if(cloudRaw&&localRaw){
@@ -1872,7 +1877,7 @@ async function transacaoConferida(ref,esperado,novo){
       const MARCA={_prazo:1};
       const lida=await comPrazo(new Promise((resolve,reject)=>{
         observar=s=>resolve(s);ref.on('value',observar,reject);
-      }),PRAZO_NUVEM,MARCA);
+      }),PRAZO_NUVEM,MARCA,true);
       if(lida===MARCA)throw new Error('sem resposta da nuvem');
       if(canonDados(lida.exists()?lida.val():null)!==esperado)return {committed:false,snapshot:lida};
     }
@@ -1916,14 +1921,67 @@ function vigiarConexaoNuvem(){
       if(antes!==false||!CARREGADO)return;
       if(cloudPending&&!_conflitoNuvem)setTimeout(()=>gravarAgora(),800);
       // Conexão restabelecida não confirma a leitura nem a gravação do banco.
-      else if(!cloudPending&&!_conflitoNuvem&&!_abriuSemConferir&&!_nuvemMuda&&!lastCloudError&&fora>15000)setSave('✓ salvo na nuvem','ok');
       if(fora>15000)atualizarDaNuvem();
     });
     _vigiaLigada=true;
   }catch(e){}
 }
+/* Retomar sem sobrescrever edição: só atualizar a cópia que corresponde à
+   última base verificada, na tela Início, sem formulários ou alterações locais.
+   Nenhuma gravação no Firebase é feita por este caminho. */
+let _releituraBanco=null,_ultimaReleituraBanco=0;
+function podeRelerBanco(){
+  return CARREGADO&&hasCloud()&&window._espacoAberto&&!window._espacoTrocou
+    &&_nuvemLigada===true&&!document.hidden&&!!document.querySelector('#pg-dash.on')
+    &&!document.querySelector('.overlay.on,.modal-overlay.on')&&!_cadSalvando
+    &&!cloudPending&&!salvouSemNuvem()&&!_conflitoNuvem&&!_salvamentoEmCurso
+    &&!_carregandoNuvemConferida&&_basePartesLida&&!!_basePartes;
+}
+async function relerBancoAoRetomar(){
+  if(_releituraBanco)return _releituraBanco;
+  if(!podeRelerBanco()||Date.now()-_ultimaReleituraBanco<15000)return false;
+  const base=_basePartes,atual=DB,raw=JSON.stringify(DB),cache=lsGet(KEY);
+  const espaco=espacoCadastro(),chave=KEY,raiz=RAIZ;
+  const conteudo=conteudoBancoConferivel(raw);
+  try{
+    if(conteudo!==conteudoBancoConferivel(bancoDasPartes(base))
+      ||cache&&conteudoBancoConferivel(cache)!==conteudo)return false;
+  }catch(e){return false;}
+  const mesmaSessao=()=>podeRelerBanco()&&_basePartes===base&&DB===atual
+    &&espacoCadastro()===espaco&&KEY===chave&&RAIZ===raiz
+    &&JSON.stringify(DB)===raw&&lsGet(KEY)===cache;
+  _ultimaReleituraBanco=Date.now();
+  _releituraBanco=(async()=>{
+    try{
+      const s=await comPrazo(v2ref('').get(),PRAZO_NUVEM,null);
+      if(!s||!s.exists()||!mesmaSessao())return false;
+      const no=s.val(),novo=bancoDasPartes(no);
+      if(!novo||pareceSemente(novo.agenda))return false;
+      if(canonDados(no)===canonDados(base)){
+        _abriuSemConferir=false;_nuvemMuda=false;lastCloudError='';
+        setSave('✓ versão conferida da nuvem','ok');return true;
+      }
+      const a=resumoBanco(novo),b=resumoBanco(raw);
+      if(!a||!b||a.savedAt<b.savedAt||motivoParaPerguntar(a,b,false,false))return false;
+      const assinatura=await assinaturaDados(no),marcas=marcasDasPartes(no);
+      if(!mesmaSessao())return false;
+      if(conteudoBancoConferivel(novo)!==conteudo){
+        if(a.savedAt<=b.savedAt||!await guardarVersoes(raw)||!mesmaSessao())return false;
+      }
+      if(!lsSet(chave,JSON.stringify(novo)))return false;
+      DB=novo;_basePartes=no;_basePartesAssinatura=assinatura;_enviado=marcas;
+      _abriuSemConferir=false;_nuvemMuda=false;lastCloudError='';
+      guardarMetaProtecao({base:assinatura});
+      try{HIST.prev=snapDB();}catch(e){}
+      esquecerCachePersonal();setSave('✓ versão conferida da nuvem','ok');renderAll();
+      return true;
+    }catch(e){return false;}
+  })();
+  try{return await _releituraBanco;}finally{_releituraBanco=null;}
+}
 function atualizarDaNuvem(){
   if(!CARREGADO||!hasCloud())return;
+  relerBancoAoRetomar();
   [()=>syncPedidos(true),()=>carregarVinculos(true),()=>syncRequests(true),carregarNotifs,carregarConfirmacoes,
    carregarCadastros,carregarAutoAval,lerMapaQuadra,lerAgendaProf].forEach(f=>{
     try{const r=f();if(r&&typeof r.catch==='function')r.catch(()=>{});}catch(e){}
@@ -1950,7 +2008,7 @@ async function subirPartes(){
     const vigia=setTimeout(()=>{if(_salvamentoEmCurso){reacordarNuvem(false);renderProtecaoDados();}},20000);
     try{
       const MARCA={_prazo:1};
-      const s=await comPrazo(v2ref('').get(),PRAZO_NUVEM,MARCA);
+      const s=await comPrazo(v2ref('').get(),PRAZO_NUVEM,MARCA,true);
       if(s===MARCA)throw new Error('sem resposta da nuvem');
       const atual=s.exists()?s.val():null;
       if(atual)bancoDasPartes(atual); // nunca gravar sobre uma leitura incompleta

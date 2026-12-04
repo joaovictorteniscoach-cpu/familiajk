@@ -20,7 +20,7 @@ const server=http.createServer((req,res)=>{
 let count=0;async function check(n,fn){await fn();count++;console.log('✅ '+n);}
 (async()=>{
  await new Promise(r=>server.listen(0,'127.0.0.1',r));const base='http://127.0.0.1:'+server.address().port;
- const browser=await chromium.launch({headless:true});
+ const browser=await chromium.launch({headless:true,executablePath:process.env.JV_BROWSER||undefined,args:['--no-sandbox']});
  try{
   const c=await browser.newContext({viewport:{width:390,height:844},timezoneId:'America/Sao_Paulo',serviceWorkers:'block'});
   await c.route('**/*',r=>{const u=new URL(r.request().url());if(u.origin!==base)return r.abort();if(u.pathname.includes('/lib/firebase-'))return r.fulfill({body:'',contentType:'text/javascript'});return r.continue();});
@@ -106,12 +106,12 @@ let count=0;async function check(n,fn){await fn();count++;console.log('✅ '+n);
    await p.waitForFunction(()=>__nuvem.offline>=1,null,{timeout:12000});
    assert.equal(await p.locator('#save-state').textContent(),'↻ Nuvem');
   });
-  await check('o app todo: a conexão volta depois de 15 s fora → busca pedidos, vínculos, agenda… na hora e o selo volta a "✓ Nuvem"',async()=>{
+  await check('o app todo: a conexão volta depois de 15 s fora → busca pedidos, vínculos, agenda… na hora sem confirmar o banco só pelo retorno do sinal',async()=>{
    await montar();
-   await p.evaluate(()=>{cloudPending=false;vigiarConexaoNuvem();__nuvem.ligar(true);__nuvem.ligar(false);_nuvemCaiuEm=Date.now()-20000;__buscas=[];__nuvem.ligar(true);});
+   await p.evaluate(()=>{cloudPending=false;setSave('conectando à nuvem…');vigiarConexaoNuvem();__nuvem.ligar(true);__nuvem.ligar(false);_nuvemCaiuEm=Date.now()-20000;__buscas=[];__nuvem.ligar(true);});
    const b=await p.evaluate(()=>__buscas.slice().sort());
    assert.deepEqual(b,['agendaProf','autoaval','cadastros','confirmacoes','mapa','notifs','pedidos','pedidosAntigos','vinculos']);
-   assert.equal(await p.locator('#save-state').textContent(),'✓ Nuvem');
+   assert.equal(await p.locator('#save-state').textContent(),'↻ Nuvem');
    await p.evaluate(()=>{__buscas=[];__nuvem.ligar(false);__nuvem.ligar(true);});   // piscada curta: não busca tudo de novo
    assert.deepEqual(await p.evaluate(()=>__buscas),[]);
   });
@@ -120,6 +120,25 @@ let count=0;async function check(n,fn){await fn();count++;console.log('✅ '+n);
    await p.evaluate(()=>{cloudPending=false;__buscas=[];_escondidoDesde=Date.now()-120000;document.dispatchEvent(new Event('visibilitychange'));});
    await p.waitForFunction(()=>__buscas.includes('pedidos'),null,{timeout:5000});
    assert.ok((await estado()).off>=1,'reconectou');
+  });
+  await check('retomar no Início traz revisão confirmada sem gravar na nuvem',async()=>{
+   await montar();
+   await p.evaluate(async()=>{
+    const anterior=planoDeEnvio(DB).no;
+    DB=bancoDasPartes(anterior);lsSet(KEY,JSON.stringify(DB));marcarSemNuvem(false);
+    await confirmarBasePartes(anterior);cloudPending=false;_abriuSemConferir=false;_carregandoNuvemConferida=false;_ultimaReleituraBanco=0;
+    go('dash',document.createElement('button'));
+    document.querySelectorAll('.overlay.on').forEach(x=>x.classList.remove('on'));
+    const futuro=JSON.parse(JSON.stringify(anterior));const a=JSON.parse(futuro.alunos.n1);
+    a.creditos=7;futuro.alunos.n1=JSON.stringify(a);futuro.carimbos.savedAt=DB.savedAt+10;
+    __nuvem.store[RAIZ+'/v2']=futuro;let copia;guardarVersoes=async json=>{copia=json;return true;};
+    vigiarConexaoNuvem();__nuvem.ligar(true);__nuvem.ligar(false);_nuvemCaiuEm=Date.now()-20000;__nuvem.ligar(true);
+    await _releituraBanco;
+    window.__retomada={creditos:DB.alunos[0].creditos,local:JSON.parse(lsGet(KEY)).alunos[0].creditos,
+      anterior:copia&&JSON.parse(copia).alunos[0].creditos,conflito:!!_conflitoNuvem,gravacoes:__nuvem.gravacoesV2};
+   });
+   assert.deepEqual(await p.evaluate(()=>__retomada),{creditos:7,local:7,anterior:4,conflito:false,gravacoes:0});
+   assert.equal(await p.locator('#save-state').textContent(),'✓ Nuvem');
   });
   await check('motivo em palavras simples: sem resposta, recusa (login) e sem Firebase',async()=>{
    await montar();
