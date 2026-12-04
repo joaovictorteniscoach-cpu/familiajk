@@ -479,6 +479,18 @@ table.tbl.livre td:last-child{width:42%}
   </div>
 
   <div class="card">
+    <h2>Faturas de meses anteriores</h2>
+    <p class="note">Registre só o saldo que ainda está em aberto e não veio na fatura atual nem foi incluído em outra dívida.</p>
+    <form class="row" onsubmit="event.preventDefault();registrarFaturaAnterior()">
+      <label>Cartão <select id="pat-fatura-cartao" required></select></label>
+      <label>Mês da fatura <input id="pat-fatura-mes" type="month" required></label>
+      <label>Saldo separado (R$) <input id="pat-fatura-valor" type="number" min="0.01" step="0.01" required></label>
+      <button class="iconbtn" type="submit">Registrar saldo</button>
+    </form>
+    <p class="note" role="status" id="pat-fatura-aviso"></p>
+    <div class="scroll"><table class="tbl" id="pat-faturas-lista"></table></div>
+  </div>
+  <div class="card">
     <h2>Evolução</h2><div class="sub">Feche o mês para guardar uma foto do patrimônio e acompanhar a linha subir.</div>
     <div class="chartbox" id="pat-chartbox" style="display:none"><canvas id="patChart"></canvas></div>
     <div class="scroll" style="margin-top:16px"><table class="tbl" id="tbl-pat-hist"></table></div>
@@ -891,6 +903,20 @@ table.tbl.livre td:last-child{width:42%}
 
 <dialog id="entry-dialog" class="more-dialog"><div class="sheet-heading"><h2>Novo lançamento</h2><button class="iconbtn" onclick="document.getElementById('entry-dialog').close()" aria-label="Fechar lançamento">×</button></div><div class="entry-options" id="entry-options"></div></dialog>
 <div id="undo-toast" class="undo-toast" role="status" hidden><span id="undo-message"></span><button class="iconbtn" onclick="undoLatest()">Desfazer</button><button class="iconbtn" onclick="openTrash()">Ver lixeira</button><button class="iconbtn" onclick="this.parentElement.hidden=true" aria-label="Fechar aviso">×</button></div>
+<dialog id="estorno-dialog" class="more-dialog" aria-labelledby="estorno-titulo">
+  <h2 id="estorno-titulo">Vincular estorno à compra</h2>
+  <p class="note" id="estorno-texto"></p>
+  <form onsubmit="event.preventDefault();vincularEstorno()">
+    <label for="estorno-compra">Compra original</label>
+    <select id="estorno-compra" required></select>
+    <p id="estorno-aviso" class="note" role="status"></p>
+    <div class="row">
+      <button class="iconbtn primary" type="submit">Confirmar vínculo</button>
+      <button class="iconbtn" id="estorno-desvincular" type="button" onclick="desvincularEstorno()">Desvincular</button>
+      <button class="iconbtn" type="button" onclick="document.getElementById('estorno-dialog').close()">Cancelar</button>
+    </div>
+  </form>
+</dialog>
 <dialog id="trash-dialog" class="more-dialog"><div class="sheet-heading"><h2>Lixeira</h2><button class="iconbtn" onclick="document.getElementById('trash-dialog').close()" aria-label="Fechar lixeira">×</button></div><p class="note">Até 20 exclusões recentes. Restaurar traz de volta somente os itens excluídos, preservando as outras alterações.</p><div id="trash-list"></div></dialog>
 <div id="ocrToast" style="display:none;position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:var(--surface2);border:1px solid var(--line);color:var(--text);padding:10px 16px;border-radius:22px;font-size:13px;z-index:60;box-shadow:0 8px 24px -8px rgba(0,0,0,.6)"></div>
 
@@ -1101,8 +1127,32 @@ function valorDe(t,quem){
    A categoria é o próprio controle: pôr um lançamento em "Cartão de crédito"
    tira ele da soma, e tirar de lá devolve. Sem caixinha escondida. */
 const CAT_FORA_DA_SOMA=["Cartão de crédito"];
-function naoSoma(t){return !!(t&&(t.nc===true||CAT_FORA_DA_SOMA.includes(t.cat)));}
-function txSoma(txs){return (txs||[]).filter(t=>!naoSoma(t));}
+function naoSoma(t){return !!(t&&(t.nc===true||t.estornoDe||CAT_FORA_DA_SOMA.includes(t.cat)));}
+function centavos(valor){const v=Number(valor);return Number.isFinite(v)?Math.round(v*100):0;}
+function idMov(t){return t?._k||t?.id||'';}
+function estornoElegivel(e,t){
+  return (e?.tipoMovimento==='estorno'||ehEstornoIdentificado(e?.desc))&&centavos(e.amount)>0&&
+    centavos(t?.amount)<0&&!naoSoma(t)&&t.mes&&t.mes!=='—'&&
+    !(e.bankScope&&t.bankScope&&e.bankScope!==t.bankScope)&&
+    !!dataNorm(e.date)&&!!dataNorm(t.date)&&chaveData(t.date)<=chaveData(e.date);
+}
+function mapaEstornos(){
+  const all=D?.contas?.transacoes||[],movs=new Map(),creditos=new Map();
+  for(const t of all){const id=idMov(t);if(id)movs.set(id,movs.has(id)?null:t);}
+  for(const e of all){
+    if(!e.estornoDe)continue;
+    const t=movs.get(e.estornoDe);
+    if(t&&estornoElegivel(e,t))creditos.set(e.estornoDe,(creditos.get(e.estornoDe)||0)+centavos(e.amount));
+  }
+  return creditos;
+}
+function txSoma(txs){
+  const estornos=mapaEstornos();
+  return (txs||[]).filter(t=>!naoSoma(t)).map(t=>{
+    const abate=estornos.get(idMov(t));
+    return abate&&t.amount<0?{...t,amount:Math.min(0,centavos(t.amount)+abate)/100}:t;
+  });
+}
 function gastoPessoa(txs,quem){return txSoma(txs).filter(t=>t.amount<0).reduce((s,t)=>s+valorDe(t,quem),0);}
 /* aprende de quem é, pelo nome — igual ao aprendizado da categoria */
 function pesDe(desc,padrao){
@@ -1387,6 +1437,7 @@ function migratePatrimonio(o,novo){
   if(!Array.isArray(o.bens))o.bens=novo?structuredClone(DEFAULT.patrimonio.bens):[];
   if(!Array.isArray(o.dividas))o.dividas=novo?structuredClone(DEFAULT.patrimonio.dividas):[];
   if(!Array.isArray(o.hist))o.hist=[];
+  if(!Array.isArray(o.faturasPendentes))o.faturasPendentes=[];
   o.bens.forEach(b=>{if(!b.id)b.id=uid();if(!TIPOS_BEM.includes(b.tipo))b.tipo="Outro";if(b.valor==null)b.valor=0;});
   o.dividas.forEach(d=>{if(!d.id)d.id=uid();['saldo','parcela','taxa'].forEach(k=>{if(d[k]==null)d[k]=0});});
   return o;
@@ -1539,7 +1590,21 @@ function pagoMes(){return pagoCasa()+pagoPessProprio('joao')+pagoPessProprio('es
 function bensTotal(){return (D.patrimonio.bens||[]).reduce((s,b)=>s+(+b.valor||0),0)}
 function dividasTotal(){return (D.patrimonio.dividas||[]).reduce((s,d)=>s+(+d.saldo||0),0)}
 /* o que a família deve: financiamentos + a fatura de cartão em aberto */
-function cartaoAberto(){return billsForMonth('cartoes').filter(c=>!pagoGet(c.id)).reduce((s,c)=>s+(+c.valor||0),0)}
+function mesFaturaValido(m){return /^\d{4}-(?:0[1-9]|1[0-2])$/.test(m);}
+function faturaAnteriorConta(f,mes){
+  return f&&mesFaturaValido(f.mes)&&f.mes<mes&&(!f.encerradaEm||mes<f.encerradaEm)&&
+    !pagoGet(f.cartaoId,f.mes)&&centavos(f.saldo)>0;
+}
+function cartaoAberto(){
+  const mes=selMonthKey(),vistos=new Set();
+  const atual=billsForMonth('cartoes',mes).filter(c=>!pagoGet(c.id,mes)).reduce((s,c)=>s+Math.max(0,centavos(c.valor)),0);
+  const anterior=(D.patrimonio.faturasPendentes||[]).reduce((s,f)=>{
+    if(!faturaAnteriorConta(f,mes))return s;
+    const chave=JSON.stringify([f.cartaoId,f.mes]);if(vistos.has(chave))return s;vistos.add(chave);
+    return s+centavos(f.saldo);
+  },0);
+  return (atual+anterior)/100;
+}
 function passivoTotal(){return dividasTotal()+cartaoAberto()}
 /* o que a família tem: investimentos + bens */
 function ativoTotal(){return invTotal()+bensTotal()}
@@ -2167,8 +2232,43 @@ function refreshPatrimonio(){
   });
   save();
 }
+function renderFaturasAnteriores(){
+  const sel=document.getElementById('pat-fatura-cartao'),input=document.getElementById('pat-fatura-mes');
+  const tabela=document.getElementById('pat-faturas-lista');
+  if(!sel||!input||!tabela)return;
+  const anterior=sel.value;
+  sel.replaceChildren(new Option('Selecione o cartão',''),...D.contas.cartoes.filter(c=>c.nome).map(c=>new Option(c.nome,c.id)));
+  if(Array.from(sel.options).some(o=>o.value===anterior))sel.value=anterior;
+  input.max=keyOf(new Date(new Date().getFullYear(),new Date().getMonth()-1,1));
+  tabela.innerHTML='<tr><th>Cartão</th><th>Mês</th><th>Saldo registrado</th><th>Situação</th></tr>'+
+    (D.patrimonio.faturasPendentes||[]).map((f,i)=>{
+      if(!f||!mesFaturaValido(f.mes))return '';
+      const liquidada=!!f.encerradaEm||pagoGet(f.cartaoId,f.mes);
+      return '<tr><td class="name">'+esc(D.contas.cartoes.find(c=>c.id===f.cartaoId)?.nome||f.nome||'Cartão')+'</td><td>'+
+        esc(f.mes)+'</td><td>'+brl(f.saldo)+'</td><td>'+
+        (liquidada?'Encerrada':'<button type="button" class="iconbtn" onclick="encerrarFaturaAnterior('+i+')">Encerrar saldo</button>')+'</td></tr>';
+    }).join('');
+}
+function registrarFaturaAnterior(){
+  const id=v('pat-fatura-cartao'),mes=v('pat-fatura-mes'),saldo=centavos(v('pat-fatura-valor'))/100;
+  const card=D.contas.cartoes.find(c=>c.id===id);
+  const aviso=t=>set('pat-fatura-aviso',t);
+  if(!card||!mesFaturaValido(mes)||mes>=curMonthKey()||!(saldo>0)){aviso('Escolha um cartão, um mês anterior e um saldo maior que zero.');return;}
+  if(pagoGet(id,mes)){aviso('Esse mês já está marcado como pago em Cartões. Confira antes de registrar.');return;}
+  const list=D.patrimonio.faturasPendentes||(D.patrimonio.faturasPendentes=[]);
+  const registro=list.find(f=>f?.cartaoId===id&&f.mes===mes);
+  if(registro?.encerradaEm){aviso('Esse saldo já foi encerrado. Confira a fatura antes de registrar outra dívida.');return;}
+  if(registro){registro.saldo=saldo;}
+  else list.push({id:'fatura:'+id+':'+mes,cartaoId:id,nome:card.nome,mes,saldo});
+  save();renderFaturasAnteriores();refreshPatrimonio();aviso('Saldo atualizado no patrimônio, sem duplicar a fatura do mês.');
+}
+function encerrarFaturaAnterior(i){
+  const f=D.patrimonio.faturasPendentes?.[i];
+  if(!f||f.encerradaEm||!confirm('O saldo está quitado ou já foi incluído em outra fatura ou dívida?'))return;
+  f.encerradaEm=curMonthKey();save();renderFaturasAnteriores();refreshPatrimonio();
+}
 function drawPatrimonio(){
-  renderBens();renderDividas();renderPatHist();
+  renderBens();renderDividas();renderPatHist();renderFaturasAnteriores();
   refreshPatrimonio();
   destroy('pat');
   const hist=D.patrimonio.hist||[];
@@ -5868,6 +5968,40 @@ function catPesOk(t){return catFiltroPes==='todos'||t.pes===catFiltroPes||(t.pes
 function catVal(t){return catFiltroPes==='todos'?Math.abs(+t.amount||0):valorDe(t,catFiltroPes);}
 /* lançamento sem marca é do extrato da conta: é de onde vinha tudo antes */
 function fonteDe(t){return (t&&t.fonte==='cartao')?'cartao':'conta';}
+let estornoAtivo=null;
+function abrirVinculoEstorno(i){
+  const all=D.contas.transacoes||[],e=all[i];if(!e||centavos(e.amount)<=0||!(e.tipoMovimento==='estorno'||ehEstornoIdentificado(e.desc)))return;
+  estornoAtivo=e;
+  const dialog=document.getElementById('estorno-dialog'),sel=document.getElementById('estorno-compra');
+  const abates=mapaEstornos();
+  const opcoes=all.map((t,index)=>({t,index})).filter(({t})=>estornoElegivel(e,t)&&
+    -(centavos(t.amount))-(abates.get(idMov(t))||0)+(e.estornoDe&&e.estornoDe===idMov(t)?centavos(e.amount):0)>=centavos(e.amount));
+  opcoes.sort((a,b)=>chaveData(b.t.date).localeCompare(chaveData(a.t.date)));
+  sel.replaceChildren(new Option('Selecione a compra',''),...opcoes.map(({t,index})=>
+    new Option(String(t.desc||'Compra').slice(0,75)+' · '+t.date+' · '+brl(-t.amount),String(index))));
+  const vinculo=e.estornoDe&&opcoes.find(({t})=>idMov(t)===e.estornoDe);
+  if(vinculo)sel.value=String(vinculo.index);
+  document.getElementById('estorno-desvincular').hidden=!e.estornoDe;
+  set('estorno-texto',String(e.desc||'Estorno')+' · '+brl(e.amount)+'. O crédito abate a categoria no mês da compra, sem alterar os lançamentos originais.');
+  set('estorno-aviso',opcoes.length?'Confirme só se for a mesma compra.':'Não há compra elegível. Confira se ela foi importada.');
+  dialog.showModal();
+}
+function vincularEstorno(){
+  const all=D.contas.transacoes||[],e=estornoAtivo,choice=v('estorno-compra');
+  const t=choice!==''?all[Number(choice)]:null;
+  const aviso=txt=>set('estorno-aviso',txt);
+  if(!all.includes(e)||!t||!estornoElegivel(e,t)){aviso('Confira o estorno e selecione uma compra válida.');return;}
+  let id=idMov(t);
+  if(id&&all.filter(x=>idMov(x)===id).length!==1){aviso('A compra tem um identificador duplicado. Confira os lançamentos.');return;}
+  const parte=(mapaEstornos().get(id)||0)-(id&&e.estornoDe===id?centavos(e.amount):0);
+  if(parte+centavos(e.amount)>-centavos(t.amount)){aviso('O abatimento somado passaria do valor da compra.');return;}
+  if(!id){t.id=uid();id=t.id;}
+  e.estornoDe=id;save();document.getElementById('estorno-dialog').close();renderCategorias();
+}
+function desvincularEstorno(){
+  if(!D.contas.transacoes.includes(estornoAtivo))return;
+  delete estornoAtivo.estornoDe;save();document.getElementById('estorno-dialog').close();renderCategorias();
+}
 function renderCategorias(){
   const all=D.contas.transacoes||[];
   const meses=catMonths();if(!meses.includes(catFiltroMes))catFiltroMes='Todos';
@@ -5889,9 +6023,8 @@ function renderCategorias(){
   const ef=document.getElementById('cat-fora');
   if(ef)ef.innerHTML=txFora.length
     ? ('<b>'+txFora.length+' lançamento(s) fora da soma</b> — '+brl(foraVal)
-      +'. É a fatura do cartão e o dinheiro que você mandou para você mesmo: as compras '
-      +'daquela fatura já foram contadas uma a uma, então somar o pagamento contaria o mês duas vezes. '
-      +'Para incluir algum, troque a categoria dele na lista abaixo.'+avisoForaPorEngano(txFora))
+      +'. Inclui pagamentos de fatura, transferências e estornos. Estorno vinculado reduz a categoria no mês da compra.'
+      +avisoForaPorEngano(txFora))
     : '';
   const es=document.getElementById('cat-saldo');if(es){es.textContent=brl(entrada-gasto);es.className='v '+((entrada-gasto)>=0?'up':'down');}
   /* quando você olha só o cartão, o número de cima é a própria fatura —
@@ -5900,7 +6033,7 @@ function renderCategorias(){
   if(nf){
     const temCartao=(D.contas.transacoes||[]).some(t=>fonteDe(t)==='cartao');
     nf.innerHTML=catFiltroFonte==='cartao'
-      ? ('<b>Fatura do cartão'+(catFiltroMes==='Todos'?'':' de '+esc(catFiltroMes))+': '+brl(gasto)+'</b> em '
+      ? ('<b>Gastos no cartão'+(catFiltroMes==='Todos'?'':' de '+esc(catFiltroMes))+': '+brl(gasto)+'</b> em '
          +txC.filter(t=>t.amount<0).length+' compra(s). O gráfico abaixo mostra onde ela foi parar.')
       : (catFiltroFonte==='conta'
         ? 'Só o que passou pela conta do banco — as compras do cartão estão na fatura.'
@@ -5949,7 +6082,8 @@ function renderCategorias(){
       +'<select class="cell txt" style="width:100%;max-width:140px;font-size:11px;margin-top:4px" onchange="setTxPes('+i+',this.value)">'
         +PES_VALIDO.map(pp=>'<option value="'+pp+'"'+(pp===(t.pes||'ambos')?' selected':'')+'>'+esc(pesNome(pp))+'</option>').join('')+'</select></td>'
     +'<td class="'+(naoSoma(t)?'mut':(t.amount<0?'down':'up'))+'">'+brl(t.amount)
-      +(naoSoma(t)?'<div class="tag">fora da soma</div>':'')+'</td>'
+      +(t.estornoDe?'<div class="tag">estorno vinculado</div>':naoSoma(t)?'<div class="tag">fora da soma</div>':'')
+      +((t.tipoMovimento==='estorno'||(+t.amount>0&&ehEstornoIdentificado(t.desc)))?'<button type="button" class="iconbtn" onclick="abrirVinculoEstorno('+i+')">'+(t.estornoDe?'Rever vínculo':'Vincular compra')+'</button>':'')+'</td>'
     +'<td><button class="iconbtn" style="padding:2px 8px" onclick="delTx('+i+')">×</button></td></tr>';});
   if(!all.length)r+='<tr><td class="mut" colspan="4">Nenhuma transação importada ainda. Use o card “Automático — importar extrato” no Painel, ou o botão “importar extrato” acima.</td></tr>';
   document.getElementById('tbl-cat-lanc').innerHTML=r;

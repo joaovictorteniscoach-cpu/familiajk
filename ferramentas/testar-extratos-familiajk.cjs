@@ -251,6 +251,47 @@ Compra no débito R$ 60,50`,
     ok('Aporte explícito acima do corte é aporte; transferência sem descrição pede escolha',
       JSON.stringify(aporte.before)==='[["invest",true],["revisao",false]]'&&aporte.fatura==='cartao'&&aporte.confirmado,aporte);
 
+    const conciliacao=await p.evaluate(()=>{
+      const before=structuredClone(D.contas.transacoes);
+      D.contas.transacoes=[
+        {_k:'compra-teste',date:'01/11/2026',mes:'nov/26',amount:-100,cat:'Mercado',pes:'ambos',desc:'Mercado Exemplo',fonte:'cartao',bankScope:'teste-1'},
+        {_k:'estorno-teste',date:'01/12/2026',mes:'dez/26',amount:30,cat:'Mercado',nc:true,desc:'Estorno Mercado',tipoMovimento:'estorno',bankScope:'teste-1'},
+        {_k:'estorno-demais',date:'02/12/2026',mes:'dez/26',amount:80,cat:'Mercado',nc:true,desc:'Estorno Mercado',tipoMovimento:'estorno',bankScope:'teste-1'},
+        {_k:'outra-conta',date:'02/12/2026',mes:'dez/26',amount:10,cat:'Mercado',nc:true,desc:'Estorno Mercado',tipoMovimento:'estorno',bankScope:'teste-2'}
+      ];
+      abrirVinculoEstorno(1);document.getElementById('estorno-compra').value='0';vincularEstorno();
+      const all=D.contas.transacoes,liquido=txSoma(all),dividido=gastoPessoa(all,'preto');
+      abrirVinculoEstorno(2);const excede=document.getElementById('estorno-compra').options.length===1;
+      document.getElementById('estorno-dialog').close();
+      abrirVinculoEstorno(3);const separado=document.getElementById('estorno-compra').options.length===1;
+      document.getElementById('estorno-dialog').close();
+      abrirVinculoEstorno(1);desvincularEstorno();
+      const original=txSoma(all)[0].amount;
+      const out={liquido:liquido[0].amount,entradas:liquido.filter(t=>t.amount>0).length,dividido,excede,separado,original,compra:all[0].amount};
+      D.contas.transacoes=before;renderCategorias();return out;
+    });
+    ok('Estorno parcial abate no mês da compra, respeita divisão e não vira receita; excesso e outra conta bloqueados',
+      conciliacao.liquido===-70&&conciliacao.dividido===35&&conciliacao.entradas===0&&conciliacao.excede&&conciliacao.separado&&conciliacao.original===-100&&conciliacao.compra===-100,conciliacao);
+    const faturas=await p.evaluate(()=>{
+      const saved={cards:D.contas.cartoes,pagos:D.contas.pagos,mes:D.contas.mesSel,lista:D.patrimonio.faturasPendentes,hist:D.patrimonio.hist};
+      D.contas.cartoes=[{id:'cartao-teste',nome:'Cartão teste',valor:600,_inicio:'2026-11',_mudancas:{'2026-12':{valor:400}}}];
+      D.contas.pagos={};D.contas.mesSel='2026-12';D.patrimonio.faturasPendentes=[];
+      D.patrimonio.hist=[{mes:'nov/26',invest:1000,bens:1000,dividas:600,liquido:1400}];
+      renderFaturasAnteriores();const antes=cartaoAberto();
+      const setField=(k,val)=>document.getElementById(k).value=val;
+      setField('pat-fatura-cartao','cartao-teste');setField('pat-fatura-mes','2026-11');setField('pat-fatura-valor','250');registrarFaturaAnterior();
+      const adicionado=cartaoAberto();
+      setField('pat-fatura-valor','200');registrarFaturaAnterior();const atualizado=cartaoAberto();
+      const n=D.patrimonio.faturasPendentes.length;
+      D.contas.mesSel='2026-11';const semDuplicar=cartaoAberto();D.contas.mesSel='2026-12';
+      const confirmAntes=window.confirm;window.confirm=()=>true;try{encerrarFaturaAnterior(0);}finally{window.confirm=confirmAntes;}
+      const encerrada=cartaoAberto(),hist=D.patrimonio.hist[0].liquido;
+      D.contas.cartoes=saved.cards;D.contas.pagos=saved.pagos;D.contas.mesSel=saved.mes;D.patrimonio.faturasPendentes=saved.lista;D.patrimonio.hist=saved.hist;
+      return {antes,adicionado,atualizado,n,semDuplicar,encerrada,hist};
+    });
+    ok('Fatura anterior confirmada entra no patrimônio uma vez, não altera foto antiga e sai ao encerrar',
+      faturas.antes===400&&faturas.adicionado===650&&faturas.atualizado===600&&faturas.n===1&&faturas.semDuplicar===600&&faturas.encerrada===400&&faturas.hist===1400,faturas);
+
     /* 4. nada é gravado sem tocar em Salvar; salvar não duplica */
     const grav=await p.evaluate(()=>{
       const csv='date,title,amount\n2026-10-03,Loja Exemplo - Parcela 1/4,100.00\n2026-10-05,Ifood,40.00';
