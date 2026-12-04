@@ -362,7 +362,7 @@ table.tbl.livre td:last-child{width:42%}
   <div class="month-progress"><div class="progress-caption"><span>Mês organizado</span><b><span id="ch-percent">0%</span> pago</b></div><div class="progressbar"><i id="ch-bar" style="width:0%"></i></div><div class="paid-caption"><span>Já pago</span><span id="ch-pago">—</span></div></div>
   <div class="dashboard-columns">
     <div>
-      <div class="card due-card" id="due-card"><div class="section-heading"><h2>Próximos pagamentos</h2></div><p class="sub">Casa, pessoais e empresas · em ordem de vencimento</p><div id="dueList"></div></div>
+      <div class="card due-card" id="due-card"><div class="section-heading"><h2>Próximos pagamentos</h2></div><p class="sub">Casa, pessoais e empresas · em ordem de vencimento</p><div id="dueList"></div><button type="button" class="text-button" onclick="baixarAgendaVenc()">📅 Lembrar na agenda do celular</button><p class="note" id="agenda-nota">Cria um arquivo de agenda com o dia de cada conta: o celular avisa na véspera e no dia, mesmo com o app fechado. Vai só o nome e o dia — nenhum valor.</p></div>
 
       <details class="import-panel" id="import-panel"><summary>Importar extrato</summary><div class="import-options"><button class="iconbtn" onclick="pickExtrato()">Arquivo OFX / CSV</button><button class="iconbtn" onclick="openPasteExtrato()">Colar texto</button><button class="iconbtn" onclick="pickFotoExtrato()">Foto do extrato</button></div><p class="note">Confira os lançamentos antes de salvar.</p></details>
     </div>
@@ -429,6 +429,10 @@ table.tbl.livre td:last-child{width:42%}
     <button class="addbtn" onclick="addCartao()">+ novo cartão</button>
 
     <p class="note">Uso saudável do cartão costuma ficar abaixo de 30% do limite. “Melhor dia” é o dia da compra que cai na fatura mais distante — comprar nele dá mais prazo para pagar.</p>
+  </div>
+  <div class="card" id="parc-card">
+    <h2>Parcelas que ainda vão cair</h2><div class="sub">Das compras parceladas que vieram nas faturas importadas (2/5, 3/10…). Só mostra o que falta — não lança nada sozinho.</div>
+    <div id="parc-box"></div>
   </div>
 </section>
 
@@ -564,7 +568,7 @@ table.tbl.livre td:last-child{width:42%}
 <section data-tab="c-categorias">
   <div class="card">
     <h2>Gastos por categoria</h2>
-    <div class="sub">O app lê seus extratos (Itaú, Nubank e outros), separa gastos e entradas e classifica por categoria. Ajuste onde quiser — ele aprende para as próximas.</div>
+    <div class="sub">O app lê seus extratos (Itaú, Nubank, XP, Bradesco, Porto e outros, em OFX, CSV, PDF ou foto), separa gastos e entradas e classifica por categoria. Ajuste onde quiser — ele aprende para as próximas.</div>
     <div class="yearnav" style="flex-wrap:wrap">
       <span class="k" style="font-size:12px;color:var(--muted)">Mês</span>
       <select class="cell txt" id="cat-mes" style="max-width:150px" onchange="onCatMes(this.value)"></select>
@@ -615,9 +619,13 @@ table.tbl.livre td:last-child{width:42%}
       <button class="iconbtn primary" onclick="addOrcamento()">＋ teto</button>
     </div>
     <p class="note" id="cat-orc-nota"></p>
+    <p class="note" id="cat-comp-nota"></p>
     <h2 style="font-size:14px;margin-top:24px">Lançamentos</h2>
     <div class="sub">Toque na categoria para trocar. O app memoriza <b>e corrige de uma vez todos os lançamentos com o mesmo nome</b> — é assim que a peneira final fica rápida.</div>
     <p class="note" id="cat-aprendeu" style="color:var(--teal)"></p>
+    <label class="cat-busca-lbl" for="cat-busca">Procurar</label>
+    <input class="cell txt cat-busca" id="cat-busca" type="search" autocomplete="off" placeholder="nome, categoria ou valor — ex.: farmácia, Mercado, 45,90" oninput="onCatBusca(this.value)">
+    <p class="note" id="cat-busca-nota"></p>
     <div class="scroll"><table class="tbl" id="tbl-cat-lanc"></table></div>
     <p class="note">As transações ficam só neste aparelho. Importe pelo Painel ou pelo botão acima: arquivo <b>OFX/CSV</b>, <b>colar texto</b> ou <b>foto</b>.</p>
   </div>
@@ -1111,29 +1119,29 @@ const CATPAL=["#E6B340","#2EB961","#EF7E40","#9E68F3","#E25151","#976436","#46B7
   "#F25CA4","#1BA99C","#5C74F2","#CC67E5","#A0D942","#F8AFC7","#C7BAF8","#2C71D1","#AD2843","#C3A280",
   "#E6E1D2","#21984D","#7D8592"];
 const CAT_KW=[
- ["Moradia",["aluguel","condominio","imobiliaria","imob ","imoveis","administradora de imoveis","energia","cemig","enel","cpfl","light","copel","celesc","sabesp","copasa","sanepar","agua","gas ","iptu","internet","fibra","vivo","claro","net ","tim ","oi ","nextel","sky","hughesnet","starlink","sindico","gas natural","ultragaz","liquigas","copagaz"]],
+ ["Moradia",["aluguel","condominio","imobiliaria","imob ","imoveis","administradora de imoveis","energia","cemig","enel","cpfl","light ","copel","celesc","sabesp","copasa","sanepar","agua","gas ","iptu","internet","fibra","vivo","claro","net ","tim ","oi ","nextel","sky ","hughesnet","starlink","sindico","gas natural","ultragaz","liquigas","copagaz"]],
  ["Bebidas",["adega","bebidas","kartel","cervej","chopp","chope","ze delivery","zedelivery","distribuidora de bebida","emporio da cerveja","destilados","vinho","wine","whisky","vodka","choperia","taberna"]],
  ["Combustível",["posto","gasolina","combustivel","etanol","alcool comb","diesel","ipiranga","shell","petrobras","texaco","raizen","ale combust","rodoil","gnv","abastecimento","auto posto","br mania","charrua","sim rede de posto"]],
  ["Seguro",["seguro ","seguros","seguradora","apolice","porto seguro","tokio marine","mapfre","allianz","sulamerica seg","sul america seg","bradesco seg","itau seguros","azul seguros","hdi seg","liberty seg","zurich","sompo","icatu","metlife","prudential","cardif","suhai","youse"]],
- ["Mercado",["mercado","supermerc","atacad","assai","carrefour","pao de acucar","angeloni","zaffari","hortifruti","sacolao","festval","festival sa","condor","muffato","super muffato","jacomar","mercadorama","atacadao","tenda","dia ","big ","fort ","comper","sonda","tenda atacado","sam s club","makro","acougue","quitanda","emporio","armazem","mercearia"]],
- ["Alimentação",["ifood","ifd*","rappi","restaurante","lanchonete","pizzaria","burger","mcdonald","bk ","subway","padaria","cafe","boteco","habib","outback","spoleto","food","doceria","sorveteria","mc donald","giraffas","madero","coco bambu","confeitaria","cafeteria","starbucks","churrascaria","espetinho","lanche","bar ","aiqfome"]],
+ ["Mercado",["mercado","supermerc","atacad","assai","carrefour","pao de acucar","angeloni","zaffari","hortifruti","agua mineral","galao de agua","sacolao","festval","festival sa","condor","muffato","super muffato","jacomar","mercadorama","atacadao","tenda","dia ","big ","fort ","comper","sonda","tenda atacado","sam s club","makro","acougue","casa de carne","casa das carne","quitanda","emporio","armazem","mercearia"]],
+ ["Alimentação",["ifood","ifd*","rappi","restaurante","lanchonete","pizzaria","burger","mcdonald","bk ","subway","padaria","panificadora","panificacao","uber eats","ubereats","cafe","boteco","habib","outback","spoleto","food","doceria","sorveteria","mc donald","giraffas","madero","coco bambu","confeitaria","cafeteria","starbucks","churrascaria","espetinho","lanche","bar ","aiqfome","acai","sobremesa"]],
  ["Manutenção do carro",["mecanic","oficina","autopecas","auto pecas","auto center","autocenter","centro auto","pneu","borracharia","lava rapido","lava jato","lavajato","troca de oleo","alinhamento","balanceamento","funilaria","retifica","revisao","concessionaria","acessorios automotivos","bosch car","car service"]],
- ["Transporte",["uber","99app","99 ","cabify","estacion","pedagio","sem parar","conectcar","veloe","onibus","metro","ipva","detran","licenciamento","autopista","99pop","99 pop","indriver","blablacar","zul digital","zona azul","cet ","ecovias","arteris","taxi","buser","clickbus","rodoviaria"]],
- ["Saúde",["farmacia","farma ","drogaria","droga ","pague menos","raia","drogasil","panvel","hospital","clinica","laboratorio","medic","dentista","psicolog","plano de saude","unimed","amil","hapvida","academia","smartfit","gympass","wellhub","odonto","sulamerica","sul america","bradesco saude","notredame","intermedica","exame","fisioterapia","psiquiatra","terapia","oftalmo","dermato","ortopedi","vacina","otica",
+ ["Transporte",["uber","99app","99 ","cabify","estacion","pedagio","sem parar","conectcar","veloe","onibus","metro ","ipva","detran","licenciamento","autopista","99pop","99 pop","indriver","blablacar","zul digital","zona azul","cet ","ecovias","arteris","taxi","buser","clickbus","rodoviaria"]],
+ ["Saúde",["farmacia","farma ","drogaria","droga ","pague menos","raia ","drogaraia","droga raia","drogasil","panvel","hospital","clinica","laboratorio","medic","dentista","psicolog","plano de saude","unimed","amil","hapvida","academia","smartfit","gympass","wellhub","odonto","sulamerica","sul america","bradesco saude","notredame","intermedica","exame","fisioterapia","psiquiatra","terapia","oftalmo","dermato","ortopedi","vacina","otica",
    "natacao","escola de natacao","hidroginastica","pilates","crossfit","musculacao","personal trainer",
    "ensino de esportes","escola de esportes","nutricion","nutri ","fonoaudiolog","quiropraxia","acupuntura",
    "fisio "]],
  ["Educação",["escola","faculdade","universidade","curso","udemy","alura","colegio","material escolar","livraria","kindle","descomplica","coursera","duolingo","kumon","wizard","ccaa","fisk","cultura inglesa"]],
- ["Assinaturas",["netflix","spotify","disney","hbo","max ","prime video","amazon prime","paramount","globoplay","youtube premium","apple.com","apple ","icloud","google ","microsoft","office","adobe","chatgpt","openai","canva","melimax","melimais","meli mais","netlify","vercel","github","cloudflare","lovable","dropbox","deezer","tidal","office 365","microsoft 365"]],
+ ["Assinaturas",["netflix","spotify","amazonprime","primevideo","disney","hbo","max ","prime video","amazon prime","paramount","globoplay","youtube premium","apple.com","apple ","icloud","google ","microsoft","office","adobe","chatgpt","openai","canva","melimax","melimais","meli mais","netlify","vercel","github","cloudflare","lovable","dropbox","deezer","tidal","office 365","microsoft 365"]],
  ["Lazer",["cinema","steam","playstation","xbox","nintendo","viagem","hotel","airbnb","booking","decolar","latam","gol ","azul ","ingresso","show ","evento","parque","clube","cinemark","cinepolis","uci ","sympla","eventim","123 milhas","hoteis","pousada","azul linhas","gol linhas","netshoes ingresso"]],
- ["Compras",["havan","amazon","mercado livre","mercadolivre","magazine","magalu","americanas","shopee","aliexpress","shein","renner","riachuelo","c&a","zara","centauro","nike","adidas","shopping","loja","marisa","leroy","kabum","casas bahia","decathlon","netshoes","dafiti","cea","pernambucanas","telha norte","ponto frio","pichau","temu"]],
- ["Empresa",["contador","contabilidade","honorarios contab","simples nacional","das mei","mei ","alvara","junta comercial","material empresa","aluguel quadra","aluguel de quadra","cnpj","nota fiscal","escritorio contab","contabil","sebrae","material esportivo",
+ ["Compras",["havan","amazon","mercado livre","mercadolivre","magazine","magalu","americanas","shopee","aliexpress","shein","renner","riachuelo","c&a","zara","centauro","nike","adidas","shopping","loja","calcados","modas","marisa","leroy","kabum","casas bahia","decathlon","netshoes","dafiti","cea ","pernambucanas","telha norte","ponto frio","pichau","temu"]],
+ ["Empresa",["contador","contabilidade","honorarios contab","simples nacional","das mei ","das sn","das simples","pagamento das","pgto das","guia das","mei ","alvara","junta comercial","material empresa","aluguel quadra","aluguel de quadra","cnpj","nota fiscal","escritorio contab","contabil","sebrae","material esportivo",
    "devolucao aluno","devolucao de aluno","devolucao aula","devolucao de aula","estorno aluno","reembolso aluno",
    "manutencao de quadra","manutencao quadra","reforma da quadra","reforma de quadra","pintura da quadra",
    "piso da quadra","tela da quadra","rede de quadra","material para a quadra","material de quadra",
    "iluminacao da quadra","limpeza da quadra"]],
  ["Serviços",["cartorio","correios","lavanderia","barbearia","salao","cabeleireiro","manicure","advogado","chaveiro","picpay","mercado pago","pagseguro","pagbank","stone","cielo","rede ","getnet","sumup","infinitepay","cartao de credito maquin","estetica","encanador","eletricista","diarista","faxina"]],
- ["Tarifas/Impostos",["parcela giro","giro ","tarifa","tar ","sefa","juros","iof","anuidade","imposto","darf","das ","inss","fgts","multa","taxa ","tributo","crefisa","emprestimo","financiamento","consignado","credito pessoal","ted ","doc ","pacote de servicos","cesta de servicos","manutencao de conta"]],
+ ["Tarifas/Impostos",["parcela giro","giro ","tarifa","tar ","sefa","juros","iof","anuidade","imposto","darf","inss","fgts","multa","taxa ","tributo","crefisa","emprestimo","financiamento","consignado","credito pessoal","ted ","doc ","pacote de servicos","cesta de servicos","manutencao de conta"]],
  ["Pets",["pet ","petshop","pet shop","veterinar","cobasi","petz","racao","petlove","veterinari","banho e tosa"]],
  ["Entradas",["salario","recebido","pix recebid","deposito","rendimento","estorno","reembolso","provento","transferencia recebid","ted recebid","credito receb","pagamento receb"]]
 ];
@@ -1729,6 +1737,7 @@ function switchTab(id,btn){
 
 /* ===================== CONTAS — render ===================== */
 function monthlyNotes(){document.querySelectorAll('section[data-tab="c-casa"] .card,section[data-tab="c-joao"] .card,section[data-tab="c-esposa"] .card,section[data-tab="c-empresa"] .card,section[data-tab="c-cartao"] .card').forEach(card=>{
+  if(card.id==='parc-card')return;   /* só leitura das faturas: não se edita mês a mês */
   if(!card.querySelector('.monthly-note')){const p=document.createElement('p');p.className='note monthly-note';p.textContent='Edições e exclusões valem do mês selecionado em diante. Os meses anteriores são preservados.';card.querySelector('h2')?.after(p);}
 });}
 
@@ -1847,6 +1856,7 @@ function renderCartao(){
     <td class="${uso>0.7?'down':(uso>0.3?'goldc':'up')}">${pct(uso)}</td>
     <td><button class="iconbtn" onclick="deleteItem('contas.cartoes',${i})">×</button></td></tr>`;});
   document.getElementById('tbl-cartao').innerHTML=h;refreshCartao();tuneInputs();
+  safeRun(renderParcelas);
 }
 function refreshCartao(){
   const fat=cartaoTotal(),lim=cartaoLimite(),uso=lim?fat/lim:0;
@@ -1855,6 +1865,123 @@ function refreshCartao(){
   set('ct-livre',brl(Math.max(0,lim-fat)));billsForMonth('cartoes').forEach((c,i)=>{const cell=document.getElementById('tbl-cartao').rows[i+1]?.cells[5];if(cell){const u=c.limite?(+c.valor||0)/c.limite:0;cell.textContent=pct(u);cell.className=u>0.7?'down':u>0.3?'goldc':'up';}});save();
 }
 function addCartao(){D.contas.cartoes.push({id:uid(),_inicio:selMonthKey(),nome:"Novo cartão",valor:0,melhorDia:"",limite:0,pago:false});renderCartao()}
+
+/* ---------- compras parceladas: o que ainda vai cair ----------
+   A fatura traz "AMAZON 2/5": a 2ª de 5 parcelas. Juntando as faturas
+   importadas, dá para saber quanto ainda vai cair nos próximos meses. Só
+   mostra: nada é lançado sozinho. */
+function parcelaDe(desc){
+  const d=norm(desc);
+  const m=d.match(/\bparc(?:ela)?s?\.?\s*(\d{1,2})\s*(?:\/|de)\s*(\d{1,2})\b/)||d.match(/(?:^|\s)(\d{1,2})\s*\/\s*(\d{1,2})\s*$/);
+  if(!m)return null;
+  const n=+m[1],t=+m[2];
+  if(!(n>=1&&t>=2&&t<=48&&n<=t))return null;
+  const base=d.slice(0,m.index).replace(/[\s\-:]+$/,'').replace(/\bparc(?:ela)?s?\.?$/,'').replace(/[\s\-:]+$/,'').trim();
+  return {n,t,base:base||d};
+}
+/* 'nov/26' + 2 = 'jan/27' */
+function mesSomar(m,k){
+  const p=String(m||'').split('/');const i=MESES.indexOf(p[0]);
+  if(i<0||!p[1])return '';
+  const tot=(+p[1])*12+i+k;
+  return MESES[((tot%12)+12)%12]+'/'+pad2(Math.floor(tot/12)%100);
+}
+function mesDeHoje(){const h=new Date();return MESES[h.getMonth()]+'/'+pad2(h.getFullYear()%100);}
+function parcelasFuturas(){
+  const compras={};
+  (D.contas.transacoes||[]).forEach(t=>{
+    /* parcela é coisa da fatura: no extrato da conta o Bradesco escreve a data
+       no fim do nome ("PIX DES: FULANO 01/11"), que pareceria "1 de 11" */
+    if(fonteDe(t)!=='cartao'||!((+t.amount||0)<0)||naoSoma(t)||!t.mes||t.mes==='—')return;
+    const p=parcelaDe(t.desc);if(!p)return;
+    const dt=dataNorm(t.date);if(dt&&+dt.slice(0,2)===p.n&&+dt.slice(3,5)===p.t)return;
+    const v=Math.round(Math.abs(+t.amount)*100)/100;
+    /* a mesma compra aparece em toda fatura com o número subindo: o mês em que
+       ela começou é o que a identifica */
+    const k=p.base+'|'+v+'|'+p.t+'|'+mesSomar(t.mes,-(p.n-1));
+    if(!compras[k]||compras[k].n<p.n)compras[k]={desc:t.desc,v,n:p.n,t:p.t,mes:t.mes};
+  });
+  const hoje=mesOrdem(mesDeHoje()),porMes={},itens=[];
+  Object.values(compras).forEach(c=>{
+    let faltam=0;
+    for(let k=1;k<=c.t-c.n;k++){
+      const m=mesSomar(c.mes,k);if(mesOrdem(m)<hoje)continue;
+      porMes[m]=(porMes[m]||0)+c.v;faltam++;
+    }
+    if(faltam)itens.push({...c,faltam,resto:Math.round(faltam*c.v*100)/100});
+  });
+  itens.sort((a,b)=>b.resto-a.resto);
+  const meses=Object.keys(porMes).sort((a,b)=>mesOrdem(a)-mesOrdem(b));
+  return {itens,meses,porMes,total:itens.reduce((s,x)=>s+x.resto,0)};
+}
+function renderParcelas(){
+  const box=document.getElementById('parc-box');if(!box)return;
+  const r=parcelasFuturas();
+  if(!r.itens.length){
+    box.innerHTML='<p class="note">Nenhuma parcela pela frente. Importe a fatura do cartão: as compras parceladas aparecem aqui com o que ainda falta pagar.</p>';
+    return;
+  }
+  let h='<div class="kpis">'+r.meses.slice(0,6).map(m=>'<div class="kpi"><div class="k">'+esc(m)+'</div><div class="v down">'+brl(r.porMes[m])+'</div></div>').join('')+'</div>';
+  h+='<p class="note"><b>Ainda falta pagar '+brl(r.total)+'</b> em '+r.itens.length+' compra(s) parcelada(s)'+(r.meses.length>6?(', até '+esc(r.meses[r.meses.length-1])):'')+'.</p>';
+  h+='<div class="scroll"><table class="tbl"><tr><th>Compra</th><th>Parcela</th><th>Faltam</th></tr>'
+    +r.itens.map(x=>'<tr><td class="name" style="white-space:normal">'+esc(String(x.desc).slice(0,40))+'<div class="mut" style="font-size:10.5px">'+brl(x.v)+' por mês</div></td>'
+      +'<td class="mut">'+x.n+'/'+x.t+'<div style="font-size:10.5px">em '+esc(x.mes)+'</div></td>'
+      +'<td class="down">'+x.faltam+'× · '+brl(x.resto)+'</td></tr>').join('')+'</table></div>';
+  box.innerHTML=h;
+  if(typeof tuneInputs==='function')tuneInputs();
+}
+/* ---------- lembrete de vencimento na agenda do celular ----------
+   O app não consegue avisar com ele fechado (não tem servidor). A agenda do
+   celular consegue: um arquivo .ics com cada conta repetindo todo mês no dia
+   do vencimento, com aviso na véspera e no dia. Vai só o nome e o dia — o
+   valor muda todo mês e não precisa sair do app. */
+function icsTexto(s){return String(s||'').replace(/\\/g,'\\\\').replace(/;/g,'\\;').replace(/,/g,'\\,').replace(/\r?\n/g,' ');}
+function icsData(d){return d.getFullYear()+pad2(d.getMonth()+1)+pad2(d.getDate());}
+function agendaVencimentos(){
+  const vistos=new Set(),out=[];
+  allBills().forEach(b=>{
+    const dia=parseDay(b.venc);if(dia==null||vistos.has(b.id))return;
+    vistos.add(b.id);out.push({id:b.id,nome:b.nome,grupo:b.grupo,dia});
+  });
+  return out;
+}
+function icsVencimentos(lista,agora){
+  agora=agora||new Date();
+  const z=d=>d.toISOString().replace(/[-:]/g,'').replace(/\.\d{3}/,'');
+  const L=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Familia JK//Vencimentos//PT','CALSCALE:GREGORIAN','METHOD:PUBLISH','X-WR-CALNAME:Família JK — vencimentos'];
+  lista.forEach(c=>{
+    /* dia 31 vira "último dia do mês"; 29 e 30 pulam fevereiro, como na conta */
+    let ini=null;
+    for(let k=0;k<3&&!ini;k++){
+      const base=new Date(agora.getFullYear(),agora.getMonth()+k,1);
+      const ult=new Date(base.getFullYear(),base.getMonth()+1,0).getDate();
+      if(c.dia>=31)ini=new Date(base.getFullYear(),base.getMonth(),ult);
+      else if(c.dia<=ult)ini=new Date(base.getFullYear(),base.getMonth(),c.dia);
+    }
+    const fim=new Date(ini.getFullYear(),ini.getMonth(),ini.getDate()+1);
+    const nome=icsTexto(c.nome+' ('+c.grupo+')');
+    L.push('BEGIN:VEVENT','UID:jk-venc-'+String(c.id).replace(/[^\w-]/g,'')+'@familiajk','DTSTAMP:'+z(agora),
+      'DTSTART;VALUE=DATE:'+icsData(ini),'DTEND;VALUE=DATE:'+icsData(fim),
+      'RRULE:FREQ=MONTHLY;BYMONTHDAY='+(c.dia>=31?'-1':c.dia),
+      'SUMMARY:Vence: '+nome,'DESCRIPTION:Abra o Família JK para conferir o valor e marcar como pago.',
+      'TRANSP:TRANSPARENT',
+      'BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:Vence amanhã: '+nome,'TRIGGER:-PT15H','END:VALARM',
+      'BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:Vence hoje: '+nome,'TRIGGER:PT9H','END:VALARM',
+      'END:VEVENT');
+  });
+  L.push('END:VCALENDAR');
+  return L.join('\r\n')+'\r\n';
+}
+function baixarAgendaVenc(){
+  const lista=agendaVencimentos();
+  if(!lista.length){alert('Nenhuma conta tem dia de vencimento preenchido. Escreva o dia na coluna “Venc.” das contas e tente de novo.');return;}
+  const b=new Blob([icsVencimentos(lista)],{type:'text/calendar;charset=utf-8'});
+  const u=URL.createObjectURL(b);const a=document.createElement('a');
+  a.href=u;a.download='familia-jk-vencimentos.ics';
+  document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000);
+  const n=document.getElementById('agenda-nota');
+  if(n)n.textContent='Arquivo com '+lista.length+' conta(s) criado. Abra o arquivo baixado e toque em “Adicionar todos” para pôr na agenda. Se mudar um dia de vencimento, gere de novo.';
+}
 
 function renderReceb(){
   let h='<tr><th>Data</th><th>Descrição</th><th>Valor (R$)</th><th></th></tr>';
@@ -3880,7 +4007,9 @@ function pickExtrato(){
 function parseBRNum(s){
   if(s==null)return null;s=(''+s).trim();if(!s)return null;
   const paren=/\(.*\)/.test(s);
-  s=s.replace(/[^\d.,-]/g,'');
+  /* o PDF e a planilha às vezes trazem o menos tipográfico (− ou –): sem
+     trocar pelo hífen, o valor perdia o sinal e o crédito virava gasto */
+  s=s.replace(/[\u2212\u2013\u2014]/g,'-').replace(/[^\d.,-]/g,'');
   if(!s||!/\d/.test(s))return null;
   /* com os dois separadores, o ÚLTIMO é o decimal: 1.234,56 (BR) e 1,234.56 (US) */
   if(s.indexOf(',')>-1&&s.indexOf('.')>-1)s=(s.lastIndexOf(',')>s.lastIndexOf('.'))?s.replace(/\./g,'').replace(',','.'):s.replace(/,/g,'');
@@ -3929,22 +4058,96 @@ function detectDelim(linha){
   else if(c[',']>c[';'])melhor=',';
   return melhor;
 }
+/* O cabeçalho nem sempre é a 1ª linha: o Inter e o Bradesco põem conta,
+   período e saldo antes da tabela. É cabeçalho a linha que nomeia uma coluna
+   de data E uma de dinheiro. */
+function acharCabecalhoCSV(lines){
+  for(let i=0;i<Math.min(lines.length,25);i++){
+    const dl=detectDelim(lines[i]);
+    const cols=splitCSVLine(lines[i],dl).map(c=>norm(c));
+    if(cols.length<2)continue;
+    const temData=cols.some(c=>/^(data|date)\b/.test(c));
+    const temValor=cols.some(c=>/(valor|amount|vlr|value|credito|debito|entrada|saida)/.test(c));
+    if(temData&&temValor)return {i,delim:dl,cols};
+  }
+  return null;
+}
+/* "01/11 10:00 MERCADO EXEMPLO" (detalhe do Banco do Brasil): a data e a hora
+   da frente não são o nome de ninguém */
+function tiraDataHora(s){return String(s||'').replace(/^\s*\d{1,2}\/\d{1,2}(?:\/\d{2,4})?\s+(?:\d{1,2}:\d{2}(?::\d{2})?\s+)?/,'').trim();}
 function parseCSV(text){
   const lines=text.split(/\r?\n/).filter(l=>l.trim());if(!lines.length)return [];
+  const cab=acharCabecalhoCSV(lines);
+  if(!cab)return parseCSVSemCabecalho(lines);
+  const {delim,cols}=cab,start=cab.i+1;
+  const acha=(re,fora)=>cols.findIndex((c,k)=>re.test(c)&&!(fora||[]).includes(k));
+  const di=acha(/^(data|date)\b/);
+  const usados=[di];
+  /* entrada e saída em colunas separadas (C6, Bradesco): o valor é uma menos a
+     outra. Antes o app pegava a última coluna com número — o SALDO — e cada
+     linha virava uma "entrada" do tamanho do saldo. */
+  const ci=acha(/(^|\b)(credito|entrada|entradas)\b/,usados);if(ci>=0)usados.push(ci);
+  const bi=acha(/(^|\b)(debito|saida|saidas)\b/,usados);if(bi>=0)usados.push(bi);
+  const vi=acha(/(valor|amount|vlr|value)/,usados.concat(cols.map((c,k)=>/saldo/.test(c)?k:-1)));if(vi>=0)usados.push(vi);
+  const ii=cols.findIndex(c=>/^(id|fitid|identificador|id da transacao|transaction id|e2e id|end to end id)$/.test(c));
+  const ai=cols.findIndex(c=>/^(conta|account|origem|banco\/conta)$/.test(c));
+  const ti=cols.findIndex(c=>/^tipo/.test(c));
+  const pi=cols.findIndex(c=>/^parcela/.test(c));
+  /* o nome: "Histórico/Lançamento/Título" diz o tipo ("Pix enviado"), e
+     "Descrição/Detalhes/Estabelecimento" diz para quem. Os dois juntos dão a
+     linha inteira — o Banco do Brasil e o Inter separam assim, e só o tipo
+     sozinho caía tudo em Outros. */
+  const livre=k=>!usados.includes(k)&&k!==ii&&k!==ai&&k!==ti&&k!==pi&&!/^(data|date)\b|saldo|docto|documento/.test(cols[k]);
+  const hi=cols.findIndex((c,k)=>livre(k)&&/(hist|lanc|^titulo)/.test(c));
+  const xi=cols.findIndex((c,k)=>livre(k)&&k!==hi&&/(descri|detalhe|estabelec|title|memo|nome|favorecido)/.test(c));
+  /* Fatura em planilha (Nubank: date,title,amount; XP: Estabelecimento,
+     Portador, Parcela): a compra vem POSITIVA e o pagamento da fatura e o
+     estorno vêm negativos. Lida como extrato, cada compra virava dinheiro
+     entrando. */
+  const cartao=ci<0&&bi<0&&ii<0&&!cols.some(c=>/saldo/.test(c))
+    &&cols.some(c=>/^(title|estabelecimento|portador|parcela|cartao|final do cartao)/.test(c));
+  const txns=[];
+  for(let i=start;i<lines.length;i++){
+    const parts=splitCSVLine(lines[i],delim);if(parts.length<2)continue;
+    const dataTxt=(di>=0?parts[di]:'')||'';
+    const date=dataNorm(dataTxt);
+    /* sem data na coluna da data é rodapé ("Total", "Últimos lançamentos") */
+    if(di>=0&&!date)continue;
+    let amt=null;
+    if(ci>=0||bi>=0){
+      const c=ci>=0?parseBRNum(parts[ci]):null,b=bi>=0?parseBRNum(parts[bi]):null;
+      if(c==null&&b==null)continue;
+      amt=Math.abs(c||0)-Math.abs(b||0);
+      if(!amt&&vi>=0)amt=parseBRNum(parts[vi]);
+    }else if(vi>=0)amt=parseBRNum(parts[vi]);
+    if(amt==null||!amt)continue;
+    if(ti>=0&&amt>0&&/(saida|debito)/.test(norm(parts[ti])))amt=-amt;
+    const pedacos=[hi>=0?parts[hi]:'',xi>=0?tiraDataHora(parts[xi]):''].map(x=>(x||'').trim()).filter(Boolean);
+    let descS=pedacos.filter((x,k)=>pedacos.findIndex(y=>norm(y)===norm(x))===k).join(' - ');
+    if(!descS)descS=parts.filter((p,k)=>livre(k)&&p.trim()&&parseBRNum(p)==null).sort((a,b)=>b.length-a.length)[0]||'—';
+    /* a parcela vem numa coluna à parte na XP ("2 de 5"): vai para o nome,
+       que é onde o app procura a parcela */
+    if(pi>=0){const m=norm(parts[pi]||'').match(/(\d{1,2})\s*(?:de|\/)\s*(\d{1,2})/);if(m&&!/\d{1,2}\s*\/\s*\d{1,2}\s*$/.test(descS))descS+=' '+(+m[1])+'/'+(+m[2]);}
+    const x={date,desc:descS,amount:amt,bankId:ii>=0?parts[ii]||'':'',bankScope:ai>=0?parts[ai]||'':''};
+    if(cartao){x.fatura=true;if(amt<0)x.cred=true;else x.amount=-amt;}
+    txns.push(x);
+  }
+  if(cartao)txns.ehFatura=true;
+  /* extrato de CONTA: tem saldo, entrada/saída ou identificador do banco.
+     Um "Pagamento de fatura" no meio dele não transforma o arquivo em fatura. */
+  else if(ci>=0||bi>=0||ii>=0||cols.some(c=>/saldo/.test(c)))txns.ehConta=true;
+  return txns;
+}
+/* sem cabeçalho (o CSV do Itaú vem assim: data;nome;valor) */
+function parseCSVSemCabecalho(lines){
   const delim=detectDelim(lines[0]);
   const first=splitCSVLine(lines[0],delim).map(s=>s.toLowerCase());
   const hasHeader=first.some(c=>/data|valor|hist|descri|amount|date|memo|lanc|lanç|t[ií]tulo|title|estabelec|value/.test(c));
-  let start=0,di=-1,vi=-1,xi=-1;
-  const ii=first.findIndex(c=>/^(id|fitid|identificador|id da transacao|transaction id|e2e id|end to end id)$/.test(norm(c)));
-  const ai=first.findIndex(c=>/^(conta|account|origem|banco\/conta)$/.test(norm(c)));
+  let start=0,vi=-1,xi=-1;
   if(hasHeader){
     start=1;
-    /* a ordem importa: data e valor primeiro, e a descrição só entre as colunas
-       que sobraram. Senão "Data Lançamento" casa com "lanç" e a coluna de data
-       vira a descrição, escondendo a "Histórico" logo ao lado. */
-    first.forEach((c,k)=>{if(/data|date/.test(c)&&di<0)di=k;});
-    first.forEach((c,k)=>{if(k!==di&&/valor|amount|vlr|value/.test(c)&&vi<0)vi=k;});
-    first.forEach((c,k)=>{if(k!==di&&k!==vi&&/descri|hist|memo|t[ií]tulo|title|estabelec|lanc|lanç/.test(c)&&xi<0)xi=k;});
+    first.forEach((c,k)=>{if(/valor|amount|vlr|value/.test(c)&&vi<0)vi=k;});
+    first.forEach((c,k)=>{if(k!==vi&&/descri|hist|memo|t[ií]tulo|title|estabelec|lanc|lanç/.test(c)&&xi<0)xi=k;});
   }
   const txns=[];
   for(let i=start;i<lines.length;i++){
@@ -3952,9 +4155,9 @@ function parseCSV(text){
     let vidx=vi;
     if(vidx<0){for(let k=parts.length-1;k>=0;k--){if(parseBRNum(parts[k])!=null&&/\d/.test(parts[k])){vidx=k;break;}}}
     const amt=parseBRNum(parts[vidx]);if(amt==null)continue;
-    let dateS=(di>=0?parts[di]:(parts.find(p=>/\d{4}[-.\/]\d{1,2}[-.\/]\d{1,2}|\d{1,2}[\/\-.]\d{1,2}/.test(p))||'')).trim();
+    let dateS=(parts.find(p=>/\d{4}[-.\/]\d{1,2}[-.\/]\d{1,2}|\d{1,2}[\/\-.]\d{1,2}/.test(p))||'').trim();
     let descS=(xi>=0?parts[xi]:parts.filter((p,k)=>k!==vidx&&p.trim()!==dateS).sort((a,b)=>b.length-a.length)[0]||'—').trim();
-    txns.push({date:dataNorm(dateS)||dateS,desc:descS||'—',amount:amt,bankId:hasHeader&&ii>=0?parts[ii]||'':'',bankScope:hasHeader&&ai>=0?parts[ai]||'':''});
+    txns.push({date:dataNorm(dateS)||dateS,desc:descS||'—',amount:amt,bankId:'',bankScope:''});
   }
   return txns;
 }
@@ -4105,6 +4308,10 @@ function catMatch(d,k){
    "Mercado Livre" e "Mercado Pago" caem em Mercado (supermercado) só por conter
    "mercado". Decididas antes da lista geral. */
 const CAT_MARCA=[
+  /* "UBER *EATS" é comida, não corrida */
+  [/uber\W*eats/,"Alimentação"],
+  /* "PAGAMENTO DAS" limpo vira só "das": é a guia do Simples, da empresa */
+  [/^das( -|$| mei\b| sn\b| simples)/,"Empresa"],
   [/mercado ?livre|mercadolivre|meli\b|mercado ?envios/,"Compras"],
   [/mercado ?pago|mercadopago|mp \*/,"Serviços"],
   [/casa ?do ?constru|constru ?mega|telha ?norte|leroy/,"Compras"],
@@ -4128,7 +4335,11 @@ const CAT_MARCA=[
 ];
 function ehPagamentoFatura(desc){
   const d=norm(desc);
-  return TX_CARTAO.some(k=>d.includes(norm(k)));
+  if(TX_CARTAO.some(k=>d.includes(norm(k))))return true;
+  /* Boleto da fatura do Nubank pago pelo Itaú: "BOLETO PAGO NU PAGAMENTOS SA".
+     No extrato da própria conta Nubank, "NU PAGAMENTOS" aparece em todo Pix
+     para quem também é do Nubank — esse é Pix, não fatura. */
+  return /\bnu pagamentos\b/.test(d)&&!/\b(pix|transf\S*|ted|doc)\b/.test(d);
 }
 /* ---------- tirar o ruído que o banco imprime ----------
    O extrato do Itaú vem assim:
@@ -4144,7 +4355,11 @@ const LIXO_EXTRATO=[
   /^pagamentos?\s+trib\s+cod\s+barras\s+/,
   /^boleto\s+pago\s+/,
   /^(pix|ted|doc)\s+(enviado|recebido)\s+/,
-  /^pagamentos?\s+/
+  /^pagamentos?\s+/,
+  /* "PAGSEGURO *ACAI", "STONE*BAR DO ZE", "MP *LOJA": a maquininha vem na
+     frente e o comércio depois do asterisco. A maquininha não diz o que foi
+     comprado — o nome depois dela, sim. */
+  /^(pagseguro|pagseg|pagbank|pag|stone|cielo|sumup|sum ?up|getnet|infinitepay|ip|mp|mercado ?pago|mercadopago|picpay|ton|rede|pagarme|ebanx)\s*\*\s*/
 ];
 function limpaComercio(desc){
   let d=norm(desc);
@@ -4208,7 +4423,6 @@ function categorize(desc,amount){
   }
   return melhor||"Outros";
 }
-function isIncomeDesc(desc){return /(recebid|salario|deposito|rendimento|estorno|reembolso|provento|pagamento receb|credito receb)/.test(norm(desc));}
 
 /* ---------- classificação dos lançamentos do extrato ----------
    Dois tipos NÃO entram nas somas, para não contar duas vezes:
@@ -4216,7 +4430,10 @@ function isIncomeDesc(desc){return /(recebid|salario|deposito|rendimento|estorno
    - invest: aplicação/resgate e transferência para você mesmo (não é gasto) */
 const TX_CARTAO=['pagamento de fatura','pagamento fatura','pagto fatura','pgto fatura','pag fatura',
   'fatura cartao','fatura do cartao','cartao de credito','pagamento cartao','pagto cartao','pgto cartao',
-  'pagamento de cartao','fatura c/c','deb fatura','debito fatura'];
+  'pagamento de cartao','fatura c/c','deb fatura','debito fatura',
+  /* boleto da fatura pago de outro banco: o nome que aparece é o do emissor */
+  'itaucard','bradescard','portoseg','porto seguro cart','porto cartoes','porto bank cart',
+  'cartao porto','fatura porto','fatura nubank','nubank fatura','fatura xp','cartao xp'];
 /* Transferência para você mesmo não é gasto: o dinheiro só mudou de bolso.
    O extrato traz o nome completo do destinatário, então basta reconhecê-lo. */
 /* Os nomes das SUAS contas de investimento entram junto: o que vai para lá
@@ -4493,6 +4710,15 @@ const TX_INVEST=['aplicacao','aplic automatica','aplic ','resgate','investimento
   'cdb','rdb','lci','lca','tesouro','poupanca','previdencia','fundo de invest',
   'mesma titularidade','mesmo titular','entre contas proprias','transf entre contas',
   'xp investimentos','xp inv','corretora'];
+/* A palavra de investimento tem de começar onde uma palavra começa, e as
+   siglas curtas (CDB, LCI, LCA, RDB) têm de ser a palavra inteira. Antes era
+   só "contém": "CALÇADOS" tem "lca", "DULCINÉIA" tem "lci", e a compra ou o
+   Pix saía da soma do mês como se fosse aplicação. */
+function invMatch(d,k){
+  const kk=norm(k).trim();if(!kk)return false;
+  const fim=(/\s$/.test(k)||kk.length<=4)?'([^a-z]|$)':'';
+  return new RegExp('(^|[^a-z0-9])'+kk.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+fim).test(d);
+}
 function tipoTx(desc,amount){
   if(ehLinhaSaldo(desc))return 'saldo';      /* saldo do dia não é movimentação */
   /* Dinheiro que anda entre você e a Kassiana (ou entre suas próprias contas)
@@ -4501,12 +4727,12 @@ function tipoTx(desc,amount){
   if(ehTransfPropria(desc))return 'invest';
   if(amount>0)return 'normal';               /* entradas nunca são fatura/aplicação */
   const d=norm(desc);
-  if(TX_CARTAO.some(k=>d.includes(norm(k))))return 'cartao';
+  if(ehPagamentoFatura(desc))return 'cartao';
   /* "HAVAN FUNDO DE INVESTIMENTO EM DIREITOS CREDITORIOS" é o nome de quem
      recebe uma compra na Havan, não uma aplicação. Quando a linha já tem um
      comércio reconhecido, ela é gasto — a palavra "investimento" só decide
      quando não há explicação melhor. */
-  if(TX_INVEST.some(k=>d.includes(norm(k)))&&categorize(desc,amount)==='Outros')return 'invest';
+  if(TX_INVEST.some(k=>invMatch(d,k))&&categorize(desc,amount)==='Outros')return 'invest';
   return 'normal';
 }
 const TX_ROTULO={cartao:'fatura do cartão',invest:'investimento / dinheiro entre vocês',
@@ -4515,7 +4741,9 @@ const TX_ROTULO={cartao:'fatura do cartão',invest:'investimento / dinheiro entr
 /* Linhas que o banco imprime no extrato mas NÃO são movimentação: saldo do dia,
    saldo anterior, totais. Elas repetem todo dia com o valor do saldo, então
    entravam como se fossem gasto e inflavam tudo. */
-const TX_SALDO=/^(saldo|s\.?\s?anterior|total\b|subtotal|limite|extrato|resumo|posi[cç][aã]o|movimenta[cç][aã]o do dia|lan[cç]amentos? do dia)/;
+/* No resumo da fatura também há valores que não são compra: o pagamento
+   mínimo, o total a pagar. Entravam como uma compra sem data. */
+const TX_SALDO=/^(saldo|s\.?\s?anterior|total\b|subtotal|limite|extrato|resumo|posi[cç][aã]o|movimenta[cç][aã]o do dia|lan[cç]amentos? do dia|pagamento m[ií]nimo|valor m[ií]nimo|fatura (atual|anterior|fechada)|pr[oó]xima fatura|melhor dia)/;
 function ehLinhaSaldo(desc){
   const d=norm(desc);
   if(!d)return true;
@@ -4653,9 +4881,13 @@ function exSetMesSemData(v){exMesSemData=v||'';applyExtrato();}
 /* A fatura do cartão se reconhece sozinha: duas colunas de dinheiro (R$ e
    US$) e a linha do pagamento com menos na frente. Marcar a caixa à mão era
    fácil de esquecer — e esquecer significa o pagamento entrar como compra. */
-const FATURA_PALAVRA=/(pagamento de fatura|pagamentos validos|pagamento minimo|total da fatura|melhor dia de compra|limite total|fatura anterior|saldo anterior da fatura)/;
+/* "pagamento de fatura" saiu daqui: ela aparece no extrato da CONTA (é o dia
+   em que a fatura foi paga), e um extrato do Nubank inteiro virava fatura —
+   o Pix recebido de aluno passava a contar como gasto. */
+const FATURA_PALAVRA=/(pagamentos validos|pagamento minimo|total da fatura|melhor dia de compra|limite total|fatura anterior|saldo anterior da fatura)/;
 function pareceFatura(t){
   if(t&&(t.ehFatura||(t.some&&t.some(x=>x&&x.fatura))))return true;
+  if(t&&t.ehConta)return false;
   /* Duas colunas de dinheiro com a SEGUNDA zerada é a assinatura da fatura:
      R$ e US$ lado a lado. O extrato do Itaú também tem duas colunas (valor e
      saldo), mas a segunda nunca é 0,00 — e "PAGAMENTOS MERCADO EXEMPLO"
@@ -4750,14 +4982,23 @@ function applyExtrato(){
   const fat=(document.getElementById('ex-fatura')||{}).checked;
   /* remove lançamentos repetidos DENTRO do próprio arquivo (extrato exportado com sobreposição de período) */
   const vistos=[];
+  /* Na fatura, a compra tem um sinal e o crédito (pagamento da fatura,
+     estorno) tem o outro. Qual é qual depende do banco: no PDF a compra vem
+     sem sinal, no OFX vem negativa, na planilha do Nubank vem positiva. O
+     sinal da MAIORIA é o da compra; o do contrário é crédito. Antes o
+     "Pagamento recebido" de R$ 2.500 do Nubank virava um gasto de R$ 2.500. */
+  const nNeg=extratoOrig.filter(x=>!x.cred&&x.amount<0).length,nPos=extratoOrig.filter(x=>!x.cred&&x.amount>0).length;
+  const sinalCompra=nPos>nNeg?1:-1;
   extratoTxns=extratoOrig.map((x,index)=>{
-    let amt=x.amount;if(fat&&amt>0&&!isIncomeDesc(x.desc))amt=-Math.abs(amt);
+    let amt=x.amount;
+    const cred=!!x.cred||(fat&&amt!==0&&Math.sign(amt)!==sinalCompra);
+    if(fat)amt=-Math.abs(amt);
     const y={date:x.date,desc:x.desc,amount:amt,cat:categorize(x.desc,amt),tipo:tipoTx(x.desc,amt),
              pes:pesDe(x.desc,D.contas.exPessoa),bankId:x.bankId||'',bankScope:x.bankScope||D.contas.exOrigem||'',previewIndex:index};
     /* Na fatura, o valor impresso com menos na frente é crédito a seu favor:
        o pagamento da fatura e os estornos. Não é gasto — e não pode virar um,
        senão o mês conta o pagamento como se fosse compra. */
-    if(fat&&x.cred){y.tipo='cartao';y.cat='Cartão de crédito';y.amount=-Math.abs(amt);}
+    if(fat&&cred){y.tipo='cartao';y.cat='Cartão de crédito';y.amount=-Math.abs(amt);}
     y.aporte=y.amount<0&&ehAporteDesc(y.desc)&&Math.abs(y.amount)<limiteAporte();
     /* de onde veio o lançamento: a fatura do cartão ou o extrato da conta.
        É o que permite depois olhar só o cartão e ver onde a fatura se
@@ -5022,7 +5263,7 @@ function exSaveTx(){
   });
   const ap=lancaAportes(novosAportes);
   if(exConta)D.contas.contaDono[exConta]=D.contas.exPessoa||'ambos';
-  save();closeExtrato();safeRun(renderCategorias);
+  save();closeExtrato();safeRun(renderCategorias);safeRun(renderParcelas);
   alert(n?('Salvei '+n+' transação(ões) já separadas por categoria.'
       +(fora?('\n'+fora+' ficaram gravadas MAS fora da soma (fatura do cartão / dinheiro seu), para não contar duas vezes.'):'')
       +(ap.n?('\n'+ap.n+' foram para a sua corretora: anotadas como APORTE de '+brl(ap.total)
@@ -5038,14 +5279,19 @@ function exSaveTx(){
    Sem guardar essa data, todas as linhas entravam sem mês e o extrato do ano
    inteiro virava uma gaveta só. A data do cabeçalho vale para as linhas
    seguintes, até vir outra. */
+/* o tipo da linha sem o nome de ninguém — "Compra no débito", "Pix recebido" */
+const DESC_GENERICA=/^(compras?( (no|com|de|em))?( cartao)?( (de|no))? ?(debito|credito)?( a vista)?|pix( (recebido|enviado|recebida|enviada))?|transferencia (recebida|enviada)( pelo pix)?|ted (recebida|enviada)|pagamento( de boleto| de conta| efetuado| recebido)?|boleto( pago)?|deposito( recebido)?|debito automatico|saque)$/;
 function parseTextExtrato(text){
-  const out=[];let ultimaData='';
-  const linhas=(text||'').split(/\r?\n/);
+  const out=[];let ultimaData='',anterior='';
+  let linhas=(text||'').split(/\r?\n/);
   /* Quando o arquivo marca as SAÍDAS com um menos na frente do valor — é o
      caso do extrato do Itaú —, a linha sem menos é ENTRADA. Sem isto, o
      recebimento cujo nome "quebrou" para a linha de baixo ("PIX RECEBIDO" numa
      linha, o nome e o valor na outra) virava gasto: 90 linhas de dinheiro
      entrando eram contadas como dinheiro saindo. */
+  /* o menos tipográfico (−) e o "-R$ 100,00" da XP e do Nubank: os dois viram
+     o hífen colado no número, que é o que o resto da leitura entende */
+  linhas=linhas.map(l=>l.replace(/[\u2212\u2013\u2014]/g,'-').replace(/-\s*R\$\s*/gi,'-'));
   let comMenos=0;
   linhas.forEach(l=>{if(/-\s?\d{1,3}(?:\.\d{3})*,\d{2}/.test(l))comMenos++;});
   const marcaSaida=comMenos>=3;
@@ -5055,7 +5301,9 @@ function parseTextExtrato(text){
     /* a data é procurada sem os valores, senão "1.234,56" vira dia 1 mês 23 */
     const dCab=dataNorm(line.replace(/\d{1,3}(?:\.\d{3})*,\d{2}/g,' '));
     if(dCab)ultimaData=dCab;
-    if(!nums)return;
+    /* linha sem valor pode ser o nome da linha de baixo (foto do app do banco:
+       "Mercado Exemplo" numa linha, "Compra no débito R$ 150,00" na outra) */
+    if(!nums){anterior=dCab?'':line;return;}
     /* Uma linha pode ter DUAS colunas de dinheiro: a fatura do cartão imprime
        "R$" e "US$" lado a lado, e muito extrato imprime valor e saldo. A que
        vale é a PRIMEIRA com valor — antes o app pegava a última e toda compra
@@ -5071,9 +5319,19 @@ function parseTextExtrato(text){
     const after=line.slice(idx+valStr.length,idx+valStr.length+3);
     /* o menos impresso na frente do valor: na fatura é pagamento/estorno */
     const cred=/-\s*$/.test(before)||/\(\s*$/.test(before);
-    const low=line.toLowerCase();
-    const neg=/[-(]/.test(before)||/^\s*-/.test(after)||/^\s*d\b/i.test(after)||/(compra|pagament|saque|d[eé]bito|pix enviad|enviad|ted enviad|doc enviad|transfer\S* enviad|tarifa|boleto|fatura|iof|anuidade)/.test(low);
-    const pos=/^\s*c\b/i.test(after)||/(recebid|cr[eé]dito|dep[óo]sito|sal[áa]rio|rendimento|estorno|pix recebid|transfer\S* recebid|entrada|provento)/.test(low);
+    /* o nome ficou na linha de cima? Junta: "Compra no débito" sozinho não diz
+       onde foi, e "PIX RECEBIDO" sozinho em cima de "ALUNO 300,00" diz o tipo */
+    const descSo=norm(line.replace(/-?\d{1,3}(?:\.\d{3})*,\d{2}/g,' ').replace(/r\$|us\$/ig,' ')
+      .replace(/\d{1,2}[\/\-.]\d{1,2}(?:[\/\-.]\d{2,4})?/g,' ')).replace(/[^a-z ]/g,' ').replace(/\s+/g,' ').trim();
+    let junto='';
+    if(anterior&&!dataNorm(anterior)){
+      if(DESC_GENERICA.test(descSo)&&!DESC_GENERICA.test(norm(anterior)))junto=anterior+' - ';
+      else if(DESC_GENERICA.test(norm(anterior))&&!DESC_GENERICA.test(descSo))junto=anterior+' ';
+    }
+    anterior='';
+    const low=(junto+line).toLowerCase();
+    const neg=/[-(]/.test(before)||/^\s*-/.test(after)||/^\s*d\b/i.test(after)||/(compra|pagament|saque|d[eé]bito|pix enviad|enviad|ted enviad|doc enviad|transfer\S* enviad|tarifa|boleto|fatura|iof|anuidade|\bdes:)/.test(low);
+    const pos=/^\s*c\b/i.test(after)||/(recebid|cr[eé]dito|dep[óo]sito|sal[áa]rio|rendimento|estorno|pix recebid|transfer\S* recebid|entrada|provento|\brem:)/.test(low);
     amt=Math.abs(amt);
     /* no arquivo que marca as saídas, quem manda é o sinal impresso */
     amt=marcaSaida?(cred?-amt:amt):((pos&&!neg)?amt:-amt);
@@ -5081,8 +5339,10 @@ function parseTextExtrato(text){
     const date=dCab||ultimaData;
     /* tira TODOS os valores do nome, não só o escolhido: senão sobrava a
        outra coluna colada na descrição ("RENATA GAS 252,00") */
-    let desc=line.replace(/-?\d{1,3}(?:\.\d{3})*,\d{2}/g,' ');
+    let desc=junto+line.replace(/-?\d{1,3}(?:\.\d{3})*,\d{2}/g,' ');
     if(dm)desc=desc.replace(dm[0],'');
+    /* a data escrita por extenso na frente ("01 NOV Ifood"), como na fatura do Nubank */
+    desc=desc.replace(/^\s*\d{1,2}\s+(?:de\s+)?(jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)[a-zç]*\.?\s+/i,'');
     /* 80, não 42: o nome do estabelecimento estava sendo cortado no meio e
        levava a categoria junto. "PAGAMENTOS PIX QR-CODE EXEMPLO CONTABILIDADE
        00.000.000/0001-00" virava "...EXEMPLO CONTABILID", e "contabilidade"
@@ -5592,6 +5852,17 @@ function onCatFonte(v){catFiltroFonte=(v==='cartao'||v==='conta')?v:'tudo';catLi
 /* "de quem": o que é só dela, o que é só dele — e o que é dos dois entra
    pela metade, igual às contas da casa */
 function onCatPes(v){catFiltroPes=(v==='preto'||v==='preta')?v:'todos';catLimite=30;renderCategorias();}
+/* procurar na lista: pelo nome, pela categoria, pela pessoa ou pelo valor */
+let catBusca='';
+function onCatBusca(v){catBusca=String(v||'');catLimite=30;renderCategorias();}
+function catBuscaOk(t){
+  const q=norm(catBusca).trim();if(!q)return true;
+  if(norm(t.desc).includes(q)||norm(t.cat||'').includes(q)||norm(pesNome(t.pes||'ambos')).includes(q))return true;
+  const qq=q.replace(/^r\$\s*/,'').replace(/\./g,'').replace(',','.');
+  if(!/^\d+(\.\d{1,2})?$/.test(qq))return false;
+  const v=Math.abs(+t.amount||0);
+  return qq.includes('.')?Math.abs(v-(+qq))<0.005:String(Math.floor(v)).startsWith(qq);
+}
 function catPesOk(t){return catFiltroPes==='todos'||t.pes===catFiltroPes||(t.pes||'ambos')==='ambos';}
 function catVal(t){return catFiltroPes==='todos'?Math.abs(+t.amount||0):valorDe(t,catFiltroPes);}
 /* lançamento sem marca é do extrato da conta: é de onde vinha tudo antes */
@@ -5619,7 +5890,7 @@ function renderCategorias(){
     ? ('<b>'+txFora.length+' lançamento(s) fora da soma</b> — '+brl(foraVal)
       +'. É a fatura do cartão e o dinheiro que você mandou para você mesmo: as compras '
       +'daquela fatura já foram contadas uma a uma, então somar o pagamento contaria o mês duas vezes. '
-      +'Para incluir algum, troque a categoria dele na lista abaixo.')
+      +'Para incluir algum, troque a categoria dele na lista abaixo.'+avisoForaPorEngano(txFora))
     : '';
   const es=document.getElementById('cat-saldo');if(es){es.textContent=brl(entrada-gasto);es.className='v '+((entrada-gasto)>=0?'up':'down');}
   /* quando você olha só o cartão, o número de cima é a própria fatura —
@@ -5651,9 +5922,20 @@ function renderCategorias(){
   renderCatResumo(cats,map,cnt,gasto,txC);
   let r='<tr><th>Data e descrição</th><th>Categoria e dono</th><th>Valor</th><th></th></tr>';
   const idxs=all.map((t,i)=>i).filter(i=>(catFiltroMes==='Todos'||all[i].mes===catFiltroMes)
-      &&(catFiltroFonte==='tudo'||fonteDe(all[i])===catFiltroFonte)&&catPesOk(all[i])).sort((a,b)=>chaveData(all[b].date).localeCompare(chaveData(all[a].date)));
+      &&(catFiltroFonte==='tudo'||fonteDe(all[i])===catFiltroFonte)&&catPesOk(all[i])&&catBuscaOk(all[i])).sort((a,b)=>chaveData(all[b].date).localeCompare(chaveData(all[a].date)));
   /* 30 por vez: 400 cartões de uma vez davam umas 270 telas de rolagem */
-  const totalLista=idxs.length;idxs.splice(catLimite);
+  const totalLista=idxs.length;
+  const bn=document.getElementById('cat-busca-nota');
+  if(bn){
+    if(!catBusca.trim())bn.textContent='';
+    else{
+      const ach=txSoma(idxs.map(i=>all[i]));
+      const g=ach.filter(t=>t.amount<0).reduce((s,t)=>s+catVal(t),0),e=ach.filter(t=>t.amount>0).reduce((s,t)=>s+catVal(t),0);
+      bn.textContent=totalLista?('Achei '+totalLista+' lançamento(s)'+(catFiltroMes==='Todos'?'':' em '+catFiltroMes)+': gastos '+brl(g)+(e?' · entradas '+brl(e):'')+'.')
+        :'Nada encontrado com “'+catBusca.trim()+'”'+(catFiltroMes==='Todos'?'.':' em '+catFiltroMes+' — escolha “Todos” no mês para procurar no histórico inteiro.');
+    }
+  }
+  idxs.splice(catLimite);
   /* data+descrição de um lado, categoria+dono do outro: quatro colunas em pé
      não cabem na tela do celular */
   idxs.forEach(i=>{const t=all[i];
@@ -5694,11 +5976,37 @@ function sitOrc(c,g){
     +'<span class="'+(r>1?'down':'mut')+'" style="font-size:10.5px;white-space:normal;display:block;line-height:1.3">'
     +pct(r)+(r>1?'<br>passou '+brl(g-teto):'')+'</span>';
 }
+/* o mesmo mês de antes, com os mesmos filtros (origem e pessoa) */
+function compMesAnterior(){
+  if(catFiltroMes==='Todos'||catFiltroMes==='—')return null;
+  const mes=mesSomar(catFiltroMes,-1);if(!mes)return null;
+  const tx=txSoma((D.contas.transacoes||[]).filter(t=>t.mes===mes&&(catFiltroFonte==='tudo'||fonteDe(t)===catFiltroFonte)&&catPesOk(t)));
+  const map={};let total=0;
+  tx.filter(t=>t.amount<0).forEach(t=>{const c=t.cat||'Outros',v=catVal(t);map[c]=(map[c]||0)+v;total+=v;});
+  return total>0?{mes,map,total}:null;
+}
+/* gastar mais é vermelho, gastar menos é verde */
+function deltaCat(g,antes){
+  if(!(antes>0))return g>0?'<div class="mut" style="font-size:10.5px">novo</div>':'';
+  const d=g-antes;if(Math.abs(d)<0.005)return '<div class="mut" style="font-size:10.5px">= mês passado</div>';
+  return '<div class="'+(d>0?'down':'up')+'" style="font-size:10.5px;white-space:nowrap">'+(d>0?'▲ ':'▼ ')+brl(Math.abs(d))+' ('+(d>0?'+':'−')+pct(Math.abs(d)/antes)+')</div>';
+}
+/* Antes de 04/12, "CALÇADOS" e "PIX DULCINÉIA" saíam da soma como se fossem
+   aplicação (LCA/LCI). O que já estava salvo continua como está — o app não
+   mexe sozinho em lançamento gravado —, mas avisa quais parecem compra comum. */
+function avisoForaPorEngano(txFora){
+  const s=(txFora||[]).filter(t=>t.nc===true&&t.cat!=='Cartão de crédito'&&(+t.amount||0)<0&&tipoTx(t.desc,t.amount)==='normal');
+  if(!s.length)return '';
+  return '<br><b>'+s.length+' deles parecem compra comum</b>, não investimento: '
+    +s.slice(0,3).map(t=>esc(String(t.desc).slice(0,30))).join(', ')+(s.length>3?'…':'')
+    +'. Confira; para voltarem à soma, troque a categoria na lista abaixo (procure pelo nome).';
+}
 function renderCatResumo(cats,map,cnt,gasto,tx){
   const mesUnico=catFiltroMes!=='Todos';
   {const tr=document.getElementById('tbl-cat-resumo');if(tr&&tr.classList)tr.classList.remove('compacta');}
   const box=document.getElementById('cat-orc-box'),nota=document.getElementById('cat-orc-nota');
   if(box)box.style.display=mesUnico?'':'none';
+  const cn=document.getElementById('cat-comp-nota');if(cn)cn.textContent='';
   let h;
   if(!mesUnico){
     if(nota)nota.textContent='O teto por categoria é mensal — escolha um mês acima para comparar previsto e gasto.';
@@ -5720,11 +6028,12 @@ function renderCatResumo(cats,map,cnt,gasto,tx){
   /* 4 colunas só: no celular a tabela precisa caber sem arrastar de lado.
      O nº de lançamentos fica na visão "Todos" — aqui o que importa é o teto. */
   h='<tr><th>Categoria</th><th>Teto (R$)</th><th>Gasto</th><th>Situação</th></tr>';
+  const comp=compMesAnterior();
   lista.forEach((c,i)=>{
     const teto=orcOf(c),g=map[c]||0,estourou=teto>0&&g>teto;
     h+='<tr><td class="name">'+esc(c)+'</td>'
       +'<td><input class="cell" type="number" step="0.01" style="min-width:82px" value="'+(teto>0?teto:'')+'" oninput="setOrcamento(\''+escJs(c)+'\',this.value,'+i+')"></td>'
-      +'<td class="'+(estourou?'down':'mut')+'">'+brl(g)+'</td>'
+      +'<td class="'+(estourou?'down':'mut')+'">'+brl(g)+(comp?deltaCat(g,comp.map[c]||0):'')+'</td>'
       +'<td id="orcsit-'+i+'" style="width:96px">'+sitOrc(c,g)+'</td></tr>';
   });
   if(lista.length){
@@ -5735,6 +6044,12 @@ function renderCatResumo(cats,map,cnt,gasto,tx){
   }else h+='<tr><td class="mut" colspan="4">Sem gastos neste mês.</td></tr>';
   /* guarda o que a tabela está mostrando, para o refresh saber onde mexer */
   orcLista=lista;orcMap=map;orcGasto=gasto;
+  if(cn&&comp){
+    const d=gasto-comp.total,sumiu=Object.keys(comp.map).filter(c=>comp.map[c]>0&&!(map[c]>0));
+    cn.textContent='Comparado com '+comp.mes+' ('+brl(comp.total)+'): '
+      +(Math.abs(d)<0.005?'gastou o mesmo.':(d>0?'gastou '+brl(d)+' a mais':'gastou '+brl(-d)+' a menos')+(comp.total>0?' ('+(d>0?'+':'−')+pct(Math.abs(d)/comp.total)+').':'.'))
+      +(sumiu.length?' Sem gasto neste mês em: '+sumiu.join(', ')+'.':'');
+  }
   document.getElementById('tbl-cat-resumo').innerHTML=h;
   if(nota){
     const estourou=lista.filter(c=>orcOf(c)>0&&(map[c]||0)>orcOf(c));

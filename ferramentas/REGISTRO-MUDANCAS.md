@@ -8,6 +8,38 @@ Sem nomes reais de alunos ou de familiares aqui (o repositório é público).
 
 ---
 
+## 2026-12-04 · Claude: Família JK — leitor de extratos, categorias, parcelas, agenda, busca e comparação (pedido do João)
+
+**Pedido explícito do João para o `app-familia/`:** "faça todas as correções sugeridas e
+complete o que está faltando". Bancos da família: Itaú, XP, Nubank, Porto Seguro, Bradesco.
+
+- **Leitor (CSV):** acha o cabeçalho mesmo com linhas antes (Inter, Bradesco); entrada e
+  saída em colunas separadas (C6, Bradesco) e nunca usa a coluna de saldo; junta tipo +
+  nome (Banco do Brasil, Inter, C6); fatura em planilha (Nubank `date,title,amount`, XP
+  `Estabelecimento/Portador/Parcela`) com compra positiva lida como gasto.
+- **Fatura:** o sinal da maioria é o da compra; o contrário (pagamento, estorno) fica fora
+  da soma. "Pagamento de fatura" no extrato da conta não transforma mais o arquivo em fatura
+  (o Pix de aluno virava gasto). Pagamento mínimo/total do resumo não entram como compra.
+- **Texto/PDF/foto:** menos tipográfico (−) e "-R$" (XP, Nubank); data por extenso no nome
+  ("01 NOV"); REM:/DES: do Bradesco; nome na linha de cima do valor (foto do app do banco).
+- **Categorias:** LCA/LCI/CDB/RDB só como palavra inteira ("CALÇADOS", "DULCINÉIA" saíam da
+  soma como aplicação); "das" e "das mei" não pegam "Casa das Carnes"/"meias"; maquininha
+  (PagSeguro, Stone, MP *…) cede ao nome do comércio; Uber Eats, AmazonPrime, praia/raia,
+  Ceará/C&A, Delight, Metrópole, água mineral, panificadora, açaí, calçados; boleto da fatura
+  pago de outro banco (Nu Pagamentos sem Pix, Portoseg, Itaucard, Bradescard) fica fora da soma.
+- **Lançamentos já salvos não mudam sozinhos.** Os que saíram da soma por engano aparecem num
+  aviso (só lista) em Categorias; o João decide trocando a categoria.
+- **Novo:** "Parcelas que ainda vão cair" na aba Cartões (só mostra, das faturas importadas);
+  "📅 Lembrar na agenda do celular" nos Próximos pagamentos (.ics, só nome e dia, aviso na
+  véspera e no dia); busca nos lançamentos (nome, categoria, pessoa ou valor); comparação de
+  cada categoria com o mês anterior.
+- `REVISAO-FUNCIONAL.md`: instalação pelo Pages (o ZIP do Netlify não vale mais) e bancos conferidos.
+- Teste novo no CI: `ferramentas/testar-extratos-familiajk.cjs` (33 verificações, só dados
+  fictícios: 154 categorias, 16 formatos de banco, parcelas, agenda, busca, comparação, aviso).
+  Base da família idêntica à versão anterior; nenhuma regra do Firebase ou app da academia.
+
+---
+
 ## 2026-12-04 · Claude Code: conferência e merge do #293; registro alinhado
 
 - Pedido do João: analisar o que foi feito pelo chat (Codex, #292 e #293), fazer o merge e deixar tudo alinhado.

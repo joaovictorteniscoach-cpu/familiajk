@@ -144,6 +144,7 @@ jobs:
           node ferramentas/testar-servidor-avisos.mjs
           node ferramentas/testar-resumo-escritorio-browser.cjs
           node ferramentas/testar-sincronizacao-familiajk.cjs
+          node ferramentas/testar-extratos-familiajk.cjs
           JV_VISUAL_LOG=1 node ferramentas/testar-seguranca-pagamentos-browser.cjs
           JV_WIDTHS=390,1280 JV_NO_SCREENSHOTS=1 node ferramentas/testar-premium-browser.cjs
           ' > "$RUNNER_TEMP/jv-browser-checks.log" 2>&1
