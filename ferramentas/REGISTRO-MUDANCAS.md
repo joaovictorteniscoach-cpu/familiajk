@@ -8,6 +8,14 @@ Sem nomes reais de alunos ou de familiares aqui (o repositório é público).
 
 ---
 
+## 2026-12-04 · Codex: retomada mais segura da sincronização
+
+- Candidata `2026-12-04-1` em branch separado, após a correção de fechamento. Na tela Início, reconexão ou retorno confere o banco principal com uma leitura por vez. Adota a revisão só quando a cópia atual corresponde à base anterior, não há formulário, edição local ou conflito e a cópia de segurança foi confirmada.
+- Ligar a conexão não equivale a confirmar o banco. Timeout de consulta secundária deixa de contaminar o estado do banco principal. Nenhum dado é enviado à nuvem pela releitura; a transação de gravação mantém a checagem de concorrência.
+- O conflito existente continua exigindo conferência. Nenhuma regra Firebase, dado de alunos ou lançamento foi alterado; otimização do peso do histórico de backups fica separada.
+
+---
+
 ## 2026-12-04 · Claude: Família JK — de quem é, repetido entre formatos e escolha na prévia (pedido do João)
 
 **Pedido explícito do João para o `app-familia/`:** ler PDF, OFX, CSV e print de todos os
