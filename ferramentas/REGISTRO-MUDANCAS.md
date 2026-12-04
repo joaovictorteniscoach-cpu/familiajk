@@ -18,8 +18,9 @@ Sem nomes reais de alunos ou de familiares aqui (o repositório é público).
   local confirmada e reconfere a nuvem antes de trocar. CI verde (WebKit e emulador); aqui, `checar-tudo` e 10
   testes (só créditos, inativo, Financeiro, barra fixa, atalhos, renovação, clareza, pagamentos, cópia da nuvem,
   fumaça). Texto do aluno: "Em dia" passa a "Pagamento confirmado" (teste do inativo ajustado pelo Codex).
-- Merge do #293 (`558b9a3`). A primeira publicação no Pages falhou no próprio GitHub ("Fetching artifact metadata
-  failed", sem erro no app); refeita uma vez.
+- Merge do #293 (`558b9a3`). O Pages falhou três vezes no próprio GitHub ("Fetching artifact metadata failed"; ao
+  refazer na mesma execução, "Multiple artifacts"), sem erro no app. Nova execução manual em 04/12 00:02 UTC deu certo.
+- **Publicado: 2026-12-03-3** (#293). Monitor confirmou a versão na Gestão Pages, Aluno Pages e Aluno Netlify.
 - Registro alinhado: publicações de 12-03-1 e 12-03-2 confirmadas abaixo (o #292 dizia "não é versão disponível",
   mas foi publicado). O branch do Codex tem o mesmo conteúdo do main (merge com squash).
 
