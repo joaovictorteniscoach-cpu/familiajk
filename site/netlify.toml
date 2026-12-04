@@ -1,9 +1,8 @@
-# Site estático — sem etapa de build.
-# No Netlify, configure "Base directory" = site para este site.
+# Site estático. Base directory do projeto Netlify: site.
 [build]
   publish = "."
-  # Só constrói se algum arquivo desta pasta mudou — os 3 projetos do Netlify
-  # saem do mesmo repositório, então isso evita builds inúteis (economiza créditos).
-  # Convenção do Netlify: exit 0 = pula o build, exit != 0 = constrói.
-  # O "if" garante que, sem referência anterior (cache limpo), ele SEMPRE constrói.
-  ignore = "if [ -z \"$CACHED_COMMIT_REF\" ]; then exit 1; fi; git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- ."
+  # Produção deve sempre conferir o checkout atual: o cache de build pode
+  # apontar para uma revisão mais recente que a que está no endereço público.
+  # Nos previews, compare a pasta SITE a partir da raiz, não a pasta corrente.
+  # Netlify: saída 0 ignora; saída 1 (inclusive sem cache) prossegue.
+  ignore = "if [ \"$CONTEXT\" = production ] || [ -z \"$CACHED_COMMIT_REF\" ] || [ -z \"$COMMIT_REF\" ]; then exit 1; fi; git diff --quiet \"$CACHED_COMMIT_REF\" \"$COMMIT_REF\" -- ':(top)site/'"
