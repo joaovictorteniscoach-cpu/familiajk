@@ -595,7 +595,7 @@ table.tbl.livre td:last-child{width:42%}
       <div class="hint">O PIX que sai da conta para <b>cá</b> não é gasto: é <b>aporte</b>. Fica anotado na aba Aportes e entra na coluna “aportado” da evolução mensal — é o que separa o que rendeu do que você pôs lá dentro. Escreva o nome como ele aparece no extrato (o seu nome completo, a corretora, o que for).</div>
       <label style="margin-top:14px">Acima de quanto é pagamento de fatura (R$)</label>
       <input id="lim-aporte" type="number" step="50" class="cell" style="max-width:160px;text-align:left" oninput="setLimiteAporte(this.value)">
-      <div class="hint" id="lim-aporte-hint">O pagamento da fatura do cartão sai da mesma conta e para o mesmo nome do aporte — o que separa os dois é o tamanho. Abaixo do corte vira aporte; acima vira <b>pagamento de fatura</b>, fora da soma (as compras já vieram da própria fatura).</div>
+      <div class="hint" id="lim-aporte-hint">A partir desse valor, uma transferência para a corretora sem identificação clara pede revisão. O valor sozinho não distingue aporte de pagamento de fatura.</div>
       <label style="margin-top:14px">Minhas regras — <i>trecho do nome</i> = <i>categoria</i> (uma por linha)</label>
       <textarea id="regras-txt" rows="6" style="width:100%;background:var(--surface2);border:1px solid var(--line);color:var(--text);font-family:inherit;font-size:12.5px;padding:8px;border-radius:9px" oninput="setMinhasRegras(this.value)"></textarea>
       <div class="hint" id="regras-hint">Para o que só você sabe o que é: <code>fulano da silva = Empresa</code>. Vale para as próximas importações também. Corrigir a categoria de um lançamento na lista abaixo cria a regra sozinho.</div>
@@ -947,7 +947,7 @@ table.tbl.livre td:last-child{width:42%}
       <select id="ex-mes-sem" class="cell txt" onchange="exSetMesSemData(this.value)"></select>
       <div class="hint" id="ex-semdata-hint"></div>
     </div>
-    <label style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);margin:2px 0 4px;cursor:pointer"><input type="checkbox" id="ex-fatura" onchange="exToggleFatura()" style="width:auto"> É fatura de cartão — tratar tudo como gasto</label>
+    <label style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);margin:2px 0 4px;cursor:pointer"><input type="checkbox" id="ex-fatura" onchange="exToggleFatura()" style="width:auto"> É fatura de cartão (para arquivos sem indicação de origem)</label>
     <label style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);margin:0 0 4px;cursor:pointer"><input type="checkbox" id="ex-cartao" checked onchange="exToggleFatura()" style="width:auto"> Não contar pagamento de fatura do cartão <span class="tag">as compras já estão em Cartões</span></label>
     <label style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);margin:0 0 8px;cursor:pointer"><input type="checkbox" id="ex-invest" checked onchange="exToggleFatura()" style="width:auto"> Não contar investimento / transferência minha <span class="tag">não é gasto</span></label>
     <div class="field" style="margin:2px 0 10px">
@@ -4649,10 +4649,7 @@ function limiteAporte(){const v=+((D.contas||{}).limiteAporte);return v>0?v:2500
 function setLimiteAporte(v){
   const n=+v;D.contas.limiteAporte=(n>0)?n:2500;save();
   const h=document.getElementById('lim-aporte-hint');
-  if(h)h.textContent='Abaixo de '+brl(limiteAporte())+' é aporte; acima é pagamento de fatura.';
-}
-function ehPagamentoFaturaValor(desc,amount){
-  return ehAporteDesc(desc)&&Math.abs(+amount||0)>=limiteAporte();
+  if(h)h.textContent='A partir de '+brl(limiteAporte())+', uma transferência sem descrição clara pede conferência.';
 }
 function ehTransfPropria(desc){
   const d=norm(desc);
@@ -4719,13 +4716,25 @@ function invMatch(d,k){
   const fim=(/\s$/.test(k)||kk.length<=4)?'([^a-z]|$)':'';
   return new RegExp('(^|[^a-z0-9])'+kk.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+fim).test(d);
 }
+function ehResgateIdentificado(desc){
+  const d=norm(desc);
+  return /\bresgate\b/.test(d)&&(/\b(?:cdb|rdb|lci|lca|tesouro|poupanca|fundo|investimentos?)\b/.test(d)||ehAporteDesc(desc));
+}
+function ehEstornoIdentificado(desc){
+  return /\b(?:estorno|reembolso|devolucao (?:de compra|de pix|pix)|cancelamento de compra)\b/.test(norm(desc));
+}
+function ehAplicacaoIdentificada(desc){
+  return /\b(?:aplicacao|aporte)\b/.test(norm(desc))&&!ehPagamentoFatura(desc);
+}
 function tipoTx(desc,amount){
   if(ehLinhaSaldo(desc))return 'saldo';      /* saldo do dia não é movimentação */
   /* Dinheiro que anda entre você e a Kassiana (ou entre suas próprias contas)
      não é gasto NEM entrada — nos DOIS sentidos. Antes só a saída era vista:
      o que ela mandava de volta entrava como receita e inflava o mês. */
+  if(amount>0&&ehResgateIdentificado(desc))return 'resgate';
+  if(amount>0&&ehEstornoIdentificado(desc))return 'estorno';
   if(ehTransfPropria(desc))return 'invest';
-  if(amount>0)return 'normal';               /* entradas nunca são fatura/aplicação */
+  if(amount>0)return 'normal';
   const d=norm(desc);
   if(ehPagamentoFatura(desc))return 'cartao';
   /* "HAVAN FUNDO DE INVESTIMENTO EM DIREITOS CREDITORIOS" é o nome de quem
@@ -4736,6 +4745,8 @@ function tipoTx(desc,amount){
   return 'normal';
 }
 const TX_ROTULO={cartao:'fatura do cartão',invest:'investimento / dinheiro entre vocês',
+  resgate:'resgate de investimento, não é renda',estorno:'estorno, não é receita; confira a compra original',
+  revisao:'transferência sem identificação suficiente',creditoCartao:'crédito do cartão a conferir',
   saldo:'linha de saldo, não é lançamento',jalancado:'já lançado antes'};
 
 /* Linhas que o banco imprime no extrato mas NÃO são movimentação: saldo do dia,
@@ -4774,6 +4785,7 @@ function pareceBinario(t){
 /* fora da SOMA, mas ainda assim gravado — você precisa ver que o pagamento
    da fatura aconteceu, só não quer ele somando duas vezes */
 function txNaoConta(x){
+  if(['resgate','estorno','revisao','creditoCartao'].includes(x.tipo))return true;
   if(x.tipo==='cartao')return !((document.getElementById('ex-cartao')||{}).checked===false);
   if(x.tipo==='invest')return !((document.getElementById('ex-invest')||{}).checked===false);
   return false;
@@ -4809,7 +4821,7 @@ function txMatch(a,b){
   if(legacy&&[30,42,80].includes(String(a.desc||a.ativo||'').length)&&other.startsWith(desc))return 'possible';
   return '';
 }
-let exDuplicateChoices={},exPreviewPage=0;
+let exDuplicateChoices={},exAporteChoices={},exPreviewPage=0;
 function exPage(delta){exPreviewPage=Math.max(0,Math.min(Math.ceil(extratoTxns.length/300)-1,exPreviewPage+delta));renderExtratoPreview();}
 function exAllowDuplicate(index,include){
   if(include)exDuplicateChoices[index]=exDuplicateChoices[index]||'v2:extra:'+uid();else delete exDuplicateChoices[index];
@@ -4949,7 +4961,7 @@ function donoDoExtrato(bruto){
 }
 function showExtratoPreview(t,bruto){
   if(!t||!t.length){alert('Não identifiquei transações. Dicas: exporte OFX (mais confiável), confira o texto colado, ou tire uma foto mais nítida. Você também pode me enviar a imagem no chat que eu transcrevo com precisão.');return;}
-  extratoOrig=t.map(x=>({...x}));exDuplicateChoices={};exPreviewPage=0;
+  extratoOrig=t.map(x=>({...x}));exDuplicateChoices={};exAporteChoices={};exPreviewPage=0;
   document.getElementById('ex-source').value=D.contas.exOrigem||'';
   const ehFat=pareceFatura(t);
   const cb=document.getElementById('ex-fatura');if(cb)cb.checked=ehFat;
@@ -4982,31 +4994,33 @@ function applyExtrato(){
   const fat=(document.getElementById('ex-fatura')||{}).checked;
   /* remove lançamentos repetidos DENTRO do próprio arquivo (extrato exportado com sobreposição de período) */
   const vistos=[];
-  /* Na fatura, a compra tem um sinal e o crédito (pagamento da fatura,
-     estorno) tem o outro. Qual é qual depende do banco: no PDF a compra vem
-     sem sinal, no OFX vem negativa, na planilha do Nubank vem positiva. O
-     sinal da MAIORIA é o da compra; o do contrário é crédito. Antes o
-     "Pagamento recebido" de R$ 2.500 do Nubank virava um gasto de R$ 2.500. */
-  const nNeg=extratoOrig.filter(x=>!x.cred&&x.amount<0).length,nPos=extratoOrig.filter(x=>!x.cred&&x.amount>0).length;
+  // OFX fornece conta/cartão por bloco e sinal por linha. A escolha global é
+  // usada somente para formatos que não identificam a fonte de cada linha.
+  const semTipo=extratoOrig.filter(x=>typeof x.fatura!=='boolean'&&!x.cred&&!ehEstornoIdentificado(x.desc)&&!ehPagamentoFatura(x.desc));
+  const nNeg=semTipo.filter(x=>x.amount<0).length,nPos=semTipo.filter(x=>x.amount>0).length;
   const sinalCompra=nPos>nNeg?1:-1;
   extratoTxns=extratoOrig.map((x,index)=>{
-    let amt=x.amount;
-    const cred=!!x.cred||(fat&&amt!==0&&Math.sign(amt)!==sinalCompra);
-    if(fat)amt=-Math.abs(amt);
+    const ofx=typeof x.fatura==='boolean',card=ofx?x.fatura:fat;
+    const estorno=ehEstornoIdentificado(x.desc)&&(card||x.amount>0);
+    const cred=card&&(estorno||!!x.cred||(ofx?x.amount>0:x.amount!==0&&Math.sign(x.amount)!==sinalCompra));
+    const amt=estorno?Math.abs(x.amount):card&&!ofx?-Math.abs(x.amount):x.amount;
     const y={date:x.date,desc:x.desc,amount:amt,cat:categorize(x.desc,amt),tipo:tipoTx(x.desc,amt),
-             pes:pesDe(x.desc,D.contas.exPessoa),bankId:x.bankId||'',bankScope:x.bankScope||D.contas.exOrigem||'',previewIndex:index};
-    /* Na fatura, o valor impresso com menos na frente é crédito a seu favor:
-       o pagamento da fatura e os estornos. Não é gasto — e não pode virar um,
-       senão o mês conta o pagamento como se fosse compra. */
-    if(fat&&cred){y.tipo='cartao';y.cat='Cartão de crédito';y.amount=-Math.abs(amt);}
-    y.aporte=y.amount<0&&ehAporteDesc(y.desc)&&Math.abs(y.amount)<limiteAporte();
-    /* de onde veio o lançamento: a fatura do cartão ou o extrato da conta.
-       É o que permite depois olhar só o cartão e ver onde a fatura se
-       desmancha, categoria por categoria. */
-    y.fonte=fat?'cartao':'conta';
-    /* acima do corte, a transferência é o pagamento da fatura: continua fora
-       da soma (as compras já vieram da própria fatura), mas com o nome certo */
-    if(y.amount<0&&ehPagamentoFaturaValor(y.desc,y.amount)){y.tipo='cartao';y.cat='Cartão de crédito';}
+             pes:pesDe(x.desc,D.contas.exPessoa),bankId:x.bankId||'',bankScope:x.bankScope||D.contas.exOrigem||'',previewIndex:index,
+             fonte:card?'cartao':'conta'};
+    if(estorno){y.tipo='estorno';y.cat=categorize(x.desc,-Math.abs(amt));}
+    else if(cred&&y.tipo!=='saldo'){
+      if(!ofx||ehPagamentoFatura(x.desc)||/\bpagamentos?\b/.test(norm(x.desc))){y.tipo='cartao';y.cat='Cartão de crédito';}
+      else{y.tipo='creditoCartao';y.cat='Outros';}
+    }
+    y.aporte=false;
+    if(!card&&amt<0&&y.tipo!=='cartao'&&y.tipo!=='saldo'&&ehAporteDesc(y.desc)){
+      const claro=ehAplicacaoIdentificada(y.desc);
+      if(!claro&&Math.abs(amt)>=limiteAporte())y.revisarAporte=true;
+      const escolha=exAporteChoices[index];
+      if(y.revisarAporte&&escolha==='cartao'){y.tipo='cartao';y.cat='Cartão de crédito';}
+      else if(y.revisarAporte&&escolha!=='invest'){y.tipo='revisao';y.cat='Outros';}
+      else{y.tipo='invest';y.aporte=true;}
+    }
     /* cada lançamento vai para o SEU mês, lido da data da linha. O que veio
        sem data só entra depois que você disser em qual mês ele cai. */
     y.mes=mesFromDate(y.date);
@@ -5021,6 +5035,9 @@ function applyExtrato(){
   renderExtratoPreview();
 }
 function exToggleFatura(){applyExtrato();}
+function exAporteEscolha(i,tipo){
+  exAporteChoices[i]=tipo==='invest'||tipo==='cartao'?tipo:'';applyExtrato();
+}
 function renderExtratoPreview(){
   const t=extratoTxns,cont=txContaveis();
   const saidas=cont.filter(x=>x.amount<0).reduce((s,x)=>s-x.amount,0);
@@ -5036,9 +5053,8 @@ function renderExtratoPreview(){
   const aps=t.filter(x=>x.aporte&&!x.jaTem);
   if(aps.length)notas.push('<b>'+aps.length+' aporte(s)</b> para a sua corretora ('
     +brl(aps.reduce((s,x)=>s+Math.abs(+x.amount||0),0))+') — vão para a aba Aportes');
-  const fats=t.filter(x=>!x.jaTem&&(+x.amount||0)<0&&ehPagamentoFaturaValor(x.desc,x.amount));
-  if(fats.length)notas.push(fats.length+' acima de '+brl(limiteAporte())+' ('
-    +brl(fats.reduce((s,x)=>s+Math.abs(+x.amount||0),0))+') — pagamento da fatura, não aporte');
+  const revisar=t.filter(x=>!x.jaTem&&x.tipo==='revisao').length;
+  if(revisar)notas.push(revisar+' transferência(s) sem confirmação: escolha aporte ou fatura na linha');
   document.getElementById('ex-sum').innerHTML=cont.length+' transações novas · <b class="down">saídas '+brl(saidas)+'</b> · <b class="up">entradas '+brl(entradas)+'</b>'
     +(notas.length?('<br><span class="mut" style="font-size:11px">'+notas.join(' · ')+'</span>'):'');
   /* Antes de salvar você vê em quantos meses o arquivo se divide. É o que
@@ -5069,7 +5085,7 @@ function renderExtratoPreview(){
   ordem.slice(exPreviewPage*300,(exPreviewPage+1)*300).forEach(x=>{
     const ig=txIgnorado(x);
     h+='<tr'+(ig?' class="linha-fora"':'')+'><td class="name" style="font-size:11px">'+esc(x.date||'—')+'</td>'
-      +'<td class="name" style="font-size:11px">'+esc(x.desc||'')+(ig?'<div class="tag">fora: '+TX_ROTULO[x.tipo]+'</div>':'')+(x.duplicate==='possible'?'<label class="duplicate-choice"><input type="checkbox" '+(x.duplicateAcceptedKey?'checked ':'')+'onchange="exAllowDuplicate('+x.previewIndex+',this.checked)"> É outro lançamento; incluir</label>':x.duplicate==='confirmed'?'<div class="tag">Mesmo identificador bancário</div>':'')+'</td>'
+      +'<td class="name" style="font-size:11px">'+esc(x.desc||'')+(ig?'<div class="tag">fora: '+TX_ROTULO[x.tipo]+'</div>':'')+(x.revisarAporte&&!x.jaTem?'<label>Tipo da transferência <select onchange="exAporteEscolha('+x.previewIndex+',this.value)"><option value="">Conferir depois</option><option value="invest"'+(x.aporte?' selected':'')+'>Aporte</option><option value="cartao"'+(x.tipo==='cartao'?' selected':'')+'>Pagamento de fatura</option></select></label>':'')+(x.duplicate==='possible'?'<label class="duplicate-choice"><input type="checkbox" '+(x.duplicateAcceptedKey?'checked ':'')+'onchange="exAllowDuplicate('+x.previewIndex+',this.checked)"> É outro lançamento; incluir</label>':x.duplicate==='confirmed'?'<div class="tag">Mesmo identificador bancário</div>':'')+'</td>'
       +'<td class="name mut" style="font-size:11px">'+esc(x.cat)+'</td>'
       +'<td class="'+(ig?'mut':(x.amount<0?'down':'up'))+'">'+brl(x.amount)+'</td></tr>';});
 
@@ -5213,29 +5229,14 @@ function limparExemplos(){
     +' ano(s) de exemplo saíram.\nDá para desfazer em Resumo → versões guardadas.');
 }
 function aportesDoExtrato(){
-  const todas=(D.contas.transacoes||[]).filter(t=>(+t.amount||0)<0&&ehAporteDesc(t.desc));
-  const achados=todas.filter(t=>Math.abs(+t.amount||0)<limiteAporte());
-  const faturas=todas.filter(t=>Math.abs(+t.amount||0)>=limiteAporte());
-  if(!nomesInvest().length){
-    alert('Antes disso, escreva o nome da sua conta de investimento em\n'
-      +'Categorias → 👤 nomes da família → "Contas de investimento".\n\n'
-      +'É o nome como ele aparece no extrato quando você manda o PIX.');
-    return;
-  }
+  if(!nomesInvest().length){alert('Cadastre o nome da sua conta de investimento em Categorias → nomes da família.');return;}
+  const todas=(D.contas.transacoes||[]).filter(t=>(+t.amount||0)<0&&fonteDe(t)!=='cartao'&&ehAporteDesc(t.desc)&&!ehPagamentoFatura(t.desc));
+  const achados=todas.filter(t=>t.tipoMovimento==='invest'||
+    (!t.tipoMovimento&&t.cat!=='Cartão de crédito'&&(ehAplicacaoIdentificada(t.desc)||Math.abs(+t.amount||0)<limiteAporte())));
   const r=lancaAportes(achados);
-  /* as altas ficam marcadas como pagamento de fatura, fora da soma */
-  let arrumadas=0;
-  faturas.forEach(t=>{if(t.cat!=='Cartão de crédito'){t.cat='Cartão de crédito';t.nc=true;arrumadas++;}});
-  if(arrumadas){save();safeRun(renderCategorias);}
-  alert(!todas.length
-    ? 'Nenhuma transferência para a sua corretora nos lançamentos importados.'
-    : ((r.n?(r.n+' aporte(s) anotado(s), somando '+brl(r.total)+'.'
-        +'\nA coluna "aportado" da evolução mensal e anual já foi atualizada.')
-      :(achados.length?('Esses '+achados.length+' aporte(s) já estavam anotados — nada repetido.')
-        :'Nenhum aporte abaixo de '+brl(limiteAporte())+'.'))
-      +(faturas.length?('\n\n'+faturas.length+' transferência(s) acima de '+brl(limiteAporte())
-        +' foram tratadas como pagamento da fatura do cartão'
-        +(arrumadas?(' ('+arrumadas+' remarcada(s) agora)'):'')+', fora da soma.'):'')));
+  const pendentes=todas.length-achados.length;
+  alert(r.n+' aporte(s) anotado(s), total '+brl(r.total)+'.'
+    +(pendentes?'\n'+pendentes+' transferência(s) não foram convertidas. Confira a finalidade antes de lançar.':''));
 }
 function exSaveTx(){
   if(!extratoTxns.length)return;let n=0,fora=0,remarcados=0;const novosAportes=[];
@@ -5249,7 +5250,7 @@ function exSaveTx(){
     const nc=txNaoConta(x);
     D.contas.transacoes.push({_k:key,date:x.date||'',mes:x.mes||mesFromDate(x.date),desc:x.desc||'',bankId:x.bankId||'',bankScope:x.bankScope||'',
       amount:x.amount,cat:x.cat||categorize(x.desc,x.amount),pes:x.pes||'ambos',nc:nc,
-      fonte:x.fonte||'conta'});
+      fonte:x.fonte||'conta',tipoMovimento:x.tipo});
     n++;if(nc)fora++;
     if(x.aporte)novosAportes.push(x);
   });

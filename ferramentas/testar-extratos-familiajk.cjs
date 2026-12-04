@@ -49,7 +49,7 @@ const CASOS=[
 ['PAG*JOSEDASILVA',-30,'Outros'],['PAGSEGURO *ACAI',-25,'Alimentação'],['SUMUP *SORVETERIA',-18,'Alimentação'],
 ['STONE*BAR DO ZE',-60,'Alimentação'],['CIELO*LANCHONETE',-30,'Alimentação'],
 ['PAGAMENTO FATURA CARTAO',-3000,'Cartão de crédito','cartao'],['PGTO FATURA NUBANK',-2500,'Cartão de crédito','cartao'],
-['APLICACAO CDB',-1000,'Outros','invest'],['RESGATE TESOURO DIRETO',1000,'Entradas'],['PIX RECEBIDO ALUNO EXEMPLO',300,'Entradas'],
+['APLICACAO CDB',-1000,'Outros','invest'],['RESGATE TESOURO DIRETO',1000,'Entradas','resgate'],['PIX RECEBIDO ALUNO EXEMPLO',300,'Entradas'],
 ['SALARIO',5000,'Entradas'],['RENDIMENTO POUPANCA',12,'Entradas'],
 ['GAS NATURAL COMPAGAS',-90,'Moradia'],['GASOLINA',-200,'Combustível'],['NET SERVICOS',-130,'Moradia'],['NETSHOES',-200,'Compras'],
 ['MC DONALDS',-40,'Alimentação'],['BURGER KING',-45,'Alimentação'],['STARBUCKS',-25,'Alimentação'],['CAFE DO PONTO',-12,'Alimentação'],
@@ -224,6 +224,32 @@ Compra no débito R$ 60,50`,
       const o={fat:document.getElementById('ex-fatura').checked,v:extratoTxns.map(x=>x.amount),fonte:extratoTxns.map(x=>x.fonte)};closeExtrato();return o;});
     ok('conta do Nubank com "Pagamento de fatura": não vira fatura e entradas continuam entradas',
       !conta.fat&&conta.v[0]===250&&conta.v[2]===180&&conta.fonte.every(f=>f==='conta'),conta);
+
+    const mixed=await p.evaluate(()=>{
+      const raw='<STMTRS><BANKID>001<ACCTID>1111<STMTTRN><DTPOSTED>20261129<TRNAMT>999<FITID>a<NAME>Crédito em conta</STMTTRN>'+
+        '<STMTTRN><DTPOSTED>20261130<TRNAMT>500<FITID>b<NAME>RESGATE CDB</STMTTRN></STMTRS>'+
+        '<CCSTMTRS><BANKID>001<ACCTID>2222<STMTTRN><DTPOSTED>20261130<TRNAMT>-123<FITID>c<NAME>SUPERMERCADO CONDOR</STMTTRN>'+
+        '<STMTTRN><DTPOSTED>20261130<TRNAMT>23<FITID>d<NAME>ESTORNO SUPERMERCADO</STMTTRN></CCSTMTRS>';
+      showExtratoPreview(parseOFX(raw),raw);
+      const out=extratoTxns.map(x=>[x.amount,x.fonte,x.tipo,txIgnorado(x)]);
+      document.getElementById('ex-fatura').checked=false;applyExtrato();
+      const after=extratoTxns.map(x=>[x.amount,x.fonte,x.tipo,txIgnorado(x)]);
+      closeExtrato();return {out,after};
+    });
+    const expected=[[999,'conta','normal',false],[500,'conta','resgate',true],[-123,'cartao','normal',false],[23,'cartao','estorno',true]];
+    ok('OFX misto preserva sinal e origem por linha; estorno e resgate não entram em receita',
+      JSON.stringify(mixed.out)===JSON.stringify(expected)&&JSON.stringify(mixed.out)===JSON.stringify(mixed.after),mixed);
+    const aporte=await p.evaluate(()=>{
+      D.contas.nomesInvest=['CORRETORA EXEMPLO'];D.contas.limiteAporte=2500;
+      const csv='Data;Descrição;Valor\n30/11/2026;PIX APLICAÇÃO CORRETORA EXEMPLO;-3000,00\n30/11/2026;PIX CORRETORA EXEMPLO;-3500,00';
+      showExtratoPreview(parseCSV(csv),csv);
+      const before=extratoTxns.map(x=>[x.tipo,x.aporte]);
+      exAporteEscolha(1,'cartao');const fatura=extratoTxns[1].tipo;
+      exAporteEscolha(1,'invest');const confirmado=extratoTxns[1].aporte;
+      D.contas.nomesInvest=[];closeExtrato();return {before,fatura,confirmado};
+    });
+    ok('Aporte explícito acima do corte é aporte; transferência sem descrição pede escolha',
+      JSON.stringify(aporte.before)==='[["invest",true],["revisao",false]]'&&aporte.fatura==='cartao'&&aporte.confirmado,aporte);
 
     /* 4. nada é gravado sem tocar em Salvar; salvar não duplica */
     const grav=await p.evaluate(()=>{
