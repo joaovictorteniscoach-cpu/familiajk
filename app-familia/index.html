@@ -605,7 +605,7 @@ table.tbl.livre td:last-child{width:42%}
       <label style="margin-top:14px">Contas de investimento (uma por linha)</label>
       <textarea id="nomes-invest" rows="3" style="width:100%;background:var(--surface2);border:1px solid var(--line);color:var(--text);font-family:inherit;font-size:12.5px;padding:8px;border-radius:9px" oninput="setNomesInvest(this.value)"></textarea>
       <div class="hint">O PIX que sai da conta para <b>cá</b> não é gasto: é <b>aporte</b>. Fica anotado na aba Aportes e entra na coluna “aportado” da evolução mensal — é o que separa o que rendeu do que você pôs lá dentro. Escreva o nome como ele aparece no extrato (o seu nome completo, a corretora, o que for).</div>
-      <label style="margin-top:14px">Acima de quanto é pagamento de fatura (R$)</label>
+      <label style="margin-top:14px">Valor a partir do qual revisar a transferência (R$)</label>
       <input id="lim-aporte" type="number" step="50" class="cell" style="max-width:160px;text-align:left" oninput="setLimiteAporte(this.value)">
       <div class="hint" id="lim-aporte-hint">A partir desse valor, uma transferência para a corretora sem identificação clara pede revisão. O valor sozinho não distingue aporte de pagamento de fatura.</div>
       <label style="margin-top:14px">Minhas regras — <i>trecho do nome</i> = <i>categoria</i> (uma por linha)</label>
@@ -4554,7 +4554,7 @@ function ehAporteDesc(desc){
 
      [ Nomes, CPF ou CNPJ da família ]
      [ Contas de investimento ]
-     [ Acima de quanto é pagamento de fatura (R$) ]
+     [ Valor a partir do qual revisar a transferência (R$) ]
      [ Minhas regras — trecho do nome = categoria ]
 
    Qualquer outra seção é ignorada — dá para deixar recados e listas de
@@ -4662,7 +4662,7 @@ function aplicaBlocoRegras(txt){
     alert('Não achei nenhuma das quatro listas nesse arquivo.\n\n'
       +'Ele precisa ter as seções entre colchetes, assim:\n'
       +'[ Nomes, CPF ou CNPJ da família ]\n[ Contas de investimento ]\n'
-      +'[ Acima de quanto é pagamento de fatura (R$) ]\n[ Minhas regras ]');
+      +'[ Valor a partir do qual revisar a transferência (R$) ]\n[ Minhas regras ]');
     return false;
   }
   const linhas=[];

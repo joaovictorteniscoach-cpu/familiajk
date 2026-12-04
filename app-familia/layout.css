@@ -184,3 +184,20 @@ body.fit .mobile-cards td:before{font-size:14px}
 .cat-busca-lbl{display:block;margin:10px 0 4px;font-size:12px;color:var(--muted)}
 input.cat-busca{width:100%;max-width:440px;text-align:left;min-height:44px;font-size:14px}
 #parc-card .kpis{margin-top:10px}
+
+/* Leitura e edição no celular sem encolher texto nem provocar zoom no campo. */
+@media(max-width:860px){
+  #cat-mes,#cat-fonte,#cat-pes,input.cat-busca,.goal .top input,
+  #meus-nomes,#nomes-invest,#regras-txt,#estorno-compra,
+  #pat-fatura-cartao,#pat-fatura-mes,#pat-fatura-valor{
+    font-size:16px!important;
+    min-height:44px;
+    max-width:100%;
+  }
+  #estorno-compra{display:block;width:100%;margin:6px 0 10px;}
+  #estorno-dialog .row{flex-wrap:wrap;}
+  #estorno-dialog button{min-height:44px;}
+  form:has(#pat-fatura-cartao){display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));align-items:end;gap:10px;}
+  form:has(#pat-fatura-cartao) label{min-width:0;display:grid;gap:4px;font-size:14px;line-height:1.35;}
+  form:has(#pat-fatura-cartao) :is(select,input){width:100%;min-width:0;}
+}
