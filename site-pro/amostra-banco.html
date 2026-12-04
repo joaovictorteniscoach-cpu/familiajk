@@ -18,13 +18,28 @@ p{margin:.4rem 0 1rem;color:var(--suave)}.lede{max-width:52ch;font-size:1.08rem}
 .btn{display:inline-flex;justify-content:center;align-items:center;min-height:48px;padding:.65rem 1.1rem;background:var(--ouro);color:#1b2019;text-align:center;line-height:1.25;font-weight:800;border-radius:12px;text-decoration:none}
 .card,.next{border:1px solid var(--linha);background:var(--painel);border-radius:18px;padding:clamp(1rem,4vw,2rem);margin-top:1rem}
 .steps{display:grid;gap:1rem;margin:1rem 0}.steps p{margin:0}.steps article{border-top:1px solid var(--linha);padding-top:.8rem}.result{border-left:3px solid var(--ouro);padding-left:.9rem;margin:.4rem 0}.small{font-size:.88rem}footer{border-top:1px solid var(--linha);padding:1rem 0}
+.hero-actions{display:flex;flex-wrap:wrap;gap:.55rem}.btn-alt{background:transparent;color:var(--ouro);border:1px solid var(--linha)}
+.board,.card{scroll-margin-top:1rem}.board-head{display:flex;align-items:flex-start;justify-content:space-between;gap:.65rem}.board-head h2{margin-bottom:.35rem}.duration{white-space:nowrap;font-size:.85rem;font-weight:800;color:var(--ouro);border:1px solid var(--linha);padding:.28rem .6rem;border-radius:2rem}
+.timeline{padding:0;margin:.7rem 0 1rem;list-style:none}.timeline li{display:grid;grid-template-columns:3.75rem minmax(0,1fr);gap:.8rem;border-top:1px solid var(--linha);padding:.85rem 0}.timeline p{margin:0}.timeline a{color:var(--ouro);font-weight:700}.time{font-size:.83rem;color:var(--ouro);font-weight:800;white-space:nowrap;padding-top:.1rem}
 @media(min-width:760px){.hero{grid-template-columns:1.2fr 1fr;gap:2.5rem}.steps{grid-template-columns:repeat(3,minmax(0,1fr))}}
 </style></head><body>
 <header><div class="wrap top"><a class="brand" href="./">JV Pro</a><a class="top-link" href="sistema.html">Ver o sistema</a></div></header>
 <main class="wrap">
 <section class="hero">
- <div><span class="eyebrow">Amostra pública · Para professores de tênis</span><h1>Veja uma ficha do banco de exercícios</h1><p class="lede">Uma ideia pronta para levar à quadra, com objetivo, montagem, progressão e um jeito de medir se deu certo.</p><a class="btn" href="#ficha">Ver a ficha demonstrativa</a></div>
+ <div><span class="eyebrow">Amostra pública · Para professores de tênis</span><h1>Veja uma ficha do banco de exercícios</h1><p class="lede">Uma ideia pronta para levar à quadra, com objetivo, montagem, progressão e um jeito de medir se deu certo.</p><div class="hero-actions"><a class="btn" href="#quadro">Ver aula montada</a> <a class="btn btn-alt" href="#ficha">Ver ficha do exercício</a></div></div>
  <figure class="visual"><img class="court" src="img/amostra-forehand-realista.webp" width="1536" height="1024" alt="Tenista executa um forehand em movimento numa quadra de saibro da JV Tênis" fetchpriority="high"><figcaption>Forehand em movimento · ilustração da metodologia JV</figcaption></figure>
+</section>
+<section id="quadro" class="card board" aria-labelledby="quadro-tit">
+ <div class="board-head"><div><span class="eyebrow">Quadro de aula · Exemplo JV Pro</span><h2 id="quadro-tit">Aula 01 · Forehand em movimento</h2></div><span class="duration">60 min</span></div>
+ <p>Objetivo da aula: chegar equilibrado, fazer o forehand com uma mão e voltar à base para a próxima bola.</p>
+ <ul class="chips"><li>Iniciantes</li><li>2 a 4 alunos</li><li>Raquetes, bolas e 4 cones</li></ul>
+ <ol class="timeline">
+  <li><span class="time">10 min</span><div><h3>Aquecimento · Deslocar e voltar</h3><p>Passos curtos até o cone lateral e retorno ao centro, primeiro sem bola.</p></div></li>
+  <li><span class="time">15 min</span><div><h3>Técnica · Preparação e contato</h3><p>Da posição de espera, gire ombros e quadril. A mão livre ajuda na preparação e solta antes da batida. Contato à frente, com a mão dominante.</p></div></li>
+  <li><span class="time">20 min</span><div><h3>Aplicação · Forehand em movimento</h3><p>Alimentação controlada para um alvo grande, com retorno à base. Alterne quem bate a cada três bolas. <a href="#ficha">Abrir ficha</a></p></div></li>
+  <li><span class="time">15 min</span><div><h3>Jogo condicionado · Acertar e recuperar</h3><p>Comece o ponto com uma bola confortável para o forehand. Vale um ponto extra quando o aluno acerta o alvo e recupera a posição.</p></div></li>
+ </ol>
+ <p class="result"><strong>Como avaliar:</strong> nas últimas 10 bolas alimentadas, conte quantas o aluno rebateu em equilíbrio e voltou à base. Meta do exemplo: 6 de 10.</p>
 </section>
 <section id="ficha" class="card" aria-labelledby="ficha-tit"><span class="eyebrow">Ficha de exemplo</span><h2 id="ficha-tit">Forehand em movimento: chegar, bater e voltar</h2>
 <ul class="chips"><li>Iniciantes</li><li>2 a 4 alunos</li><li>8 a 10 min</li><li>Raquetes, bolas e 4 cones</li></ul>
