@@ -354,24 +354,30 @@ table.tbl.livre td:last-child{width:42%}
 <section data-tab="c-painel">
 
   <div class="summary-grid">
-    <button class="summary-card highlight" onclick="document.getElementById('due-card').scrollIntoView({behavior:'smooth',block:'start'})"><span class="summary-label" id="ch-eyebrow">A pagar</span><strong class="bignum" id="ch-apagar">—</strong><small>Contas ainda em aberto</small></button>
-    <button class="summary-card" onclick="abrirComposicao()"><span class="summary-label"><span class="metric-icon" data-icon="casa"></span>Contas do mês</span><strong id="ch-total">—</strong><small>Casa + pessoais</small></button>
-    <details class="income-details"><summary>Renda e previsão de saldo</summary><div class="income-metrics">    <button class="summary-card" onclick="irPara('c-conselhos')"><span class="summary-label"><span class="metric-icon" data-icon="analise"></span>Saldo previsto</span><strong id="ch-saldo">—</strong><small id="ch-saldo-hint">Renda menos contas</small></button>
-    <button class="summary-card" onclick="irPara('c-conselhos')"><span class="summary-label"><span class="metric-icon" data-icon="recebidos"></span>Renda prevista</span><strong id="ch-renda">—</strong><small>Mensal cadastrada</small></button></div></details>
+    <button type="button" class="summary-card" onclick="abrirTotalMes('previsto')"><span class="summary-label">Previsto</span><strong id="ch-total">—</strong></button>
+    <button type="button" class="summary-card" onclick="abrirTotalMes('pago')"><span class="summary-label">Pago</span><strong id="ch-pago">—</strong></button>
+    <button type="button" class="summary-card highlight" onclick="abrirTotalMes('aberto')"><span class="summary-label" id="ch-eyebrow">A pagar</span><strong class="bignum" id="ch-apagar">—</strong></button>
+
   </div>
-  <div class="month-progress"><div class="progress-caption"><span>Mês organizado</span><b><span id="ch-percent">0%</span> pago</b></div><div class="progressbar"><i id="ch-bar" style="width:0%"></i></div><div class="paid-caption"><span>Já pago</span><span id="ch-pago">—</span></div></div>
+  <div class="month-progress"><div class="progress-caption"><span>Contas da casa e pessoais</span><b><span id="ch-percent">0%</span> pago</b></div><div class="progressbar"><i id="ch-bar" style="width:0%"></i></div><p class="note">Toque num valor para conferir os lançamentos.</p></div>
   <div class="dashboard-columns">
     <div>
       <div class="card due-card" id="due-card"><div class="section-heading"><h2>Próximos pagamentos</h2></div><p class="sub">Casa, pessoais e empresas · em ordem de vencimento</p><div id="dueList"></div><button type="button" class="text-button" onclick="baixarAgendaVenc()">📅 Lembrar na agenda do celular</button><p class="note" id="agenda-nota">Cria um arquivo de agenda com o dia de cada conta: o celular avisa na véspera e no dia, mesmo com o app fechado. Vai só o nome e o dia — nenhum valor.</p></div>
 
-      <details class="import-panel" id="import-panel"><summary>Importar extrato</summary><div class="import-options"><button class="iconbtn" onclick="pickExtrato()">Arquivo OFX / CSV</button><button class="iconbtn" onclick="openPasteExtrato()">Colar texto</button><button class="iconbtn" onclick="pickFotoExtrato()">Foto do extrato</button></div><p class="note">Confira os lançamentos antes de salvar.</p></details>
+
     </div>
     <div>
-      <details class="house-split" id="month-breakdown"><summary>Composição das contas do mês</summary><div id="month-breakdown-list"></div></details>
+      <div class="card jk-composicao" id="month-breakdown"><h2>Composição do previsto</h2><p class="note">Casa e contas pessoais. Cartões e empresas ficam separados em Despesas.</p><div id="jk-composicao-bar" class="jk-composicao-bar" aria-hidden="true"></div><div id="month-breakdown-list"></div></div>
+      <button type="button" class="summary-card jk-recebido" onclick="irPara('c-recebidos')"><span class="summary-label">Recebido no mês</span><strong id="ch-recebido">—</strong><small>Entradas registradas</small></button>
       <details class="house-split"><summary>Divisão das contas da casa</summary><div class="split"><div><div class="k" id="ch-nome-preta">Kassiana</div><div class="v goldc" id="ch-preta">—</div></div><div><div class="k" id="ch-nome-preto">João</div><div class="v goldc" id="ch-preto">—</div></div></div><button class="text-button" onclick="irPara('c-casa')">Ajustar divisão ›</button></details>
-      <div class="grid two dashboard-charts"><div class="card"><h2>Por grupo</h2><p class="sub">Inclui as empresas</p><div class="chartbox" style="height:220px"><canvas id="grupoChart"></canvas></div></div><div class="card"><h2>Pagamentos</h2><p class="sub">Casa e contas pessoais</p><div class="chartbox" style="height:220px"><canvas id="pagoChart"></canvas></div></div></div>
+
     </div>
   </div>
+  <details class="income-details"><summary>Renda e previsão de saldo</summary><div class="income-metrics">
+      <button class="summary-card" onclick="irPara('c-conselhos')"><span class="summary-label">Saldo previsto</span><strong id="ch-saldo">—</strong><small id="ch-saldo-hint">Renda menos contas</small></button>
+      <button class="summary-card" onclick="irPara('c-conselhos')"><span class="summary-label">Renda prevista</span><strong id="ch-renda">—</strong><small>Mensal cadastrada</small></button>
+    </div></details>
+  <details class="import-panel" id="import-panel"><summary>Importar extrato</summary><div class="import-options"><button class="iconbtn" onclick="pickExtrato()">Arquivo OFX / CSV</button><button class="iconbtn" onclick="openPasteExtrato()">Colar texto</button><button class="iconbtn" onclick="pickFotoExtrato()">Foto do extrato</button></div><p class="note">Confira os lançamentos antes de salvar.</p></details>
 </section>
 
 <section data-tab="c-casa">
@@ -901,6 +907,8 @@ table.tbl.livre td:last-child{width:42%}
 <nav class="mobile-nav" id="mobile-nav" aria-label="Navegação rápida"></nav>
 <dialog id="more-dialog" class="more-dialog"><div class="sheet-heading"><h2 id="more-title">Mais opções</h2><button class="iconbtn" onclick="document.getElementById('more-dialog').close()" aria-label="Fechar menu">×</button></div><div id="more-links"></div></dialog>
 
+<dialog id="despesas-dialog" class="more-dialog jk-gold-dialog" aria-labelledby="despesas-title"><div class="sheet-heading"><h2 id="despesas-title">Despesas</h2><button class="iconbtn" onclick="document.getElementById('despesas-dialog').close()" aria-label="Fechar Despesas">×</button></div><div id="despesas-links"></div></dialog>
+<dialog id="total-mes-dialog" class="more-dialog jk-gold-dialog" aria-labelledby="total-mes-title"><div class="sheet-heading"><h2 id="total-mes-title">Contas do mês</h2><button class="iconbtn" onclick="document.getElementById('total-mes-dialog').close()" aria-label="Fechar contas do mês">×</button></div><p class="note" id="total-mes-meta"></p><div id="total-mes-list"></div></dialog>
 <dialog id="entry-dialog" class="more-dialog"><div class="sheet-heading"><h2>Novo lançamento</h2><button class="iconbtn" onclick="document.getElementById('entry-dialog').close()" aria-label="Fechar lançamento">×</button></div><div class="entry-options" id="entry-options"></div></dialog>
 <div id="undo-toast" class="undo-toast" role="status" hidden><span id="undo-message"></span><button class="iconbtn" onclick="undoLatest()">Desfazer</button><button class="iconbtn" onclick="openTrash()">Ver lixeira</button><button class="iconbtn" onclick="this.parentElement.hidden=true" aria-label="Fechar aviso">×</button></div>
 <dialog id="estorno-dialog" class="more-dialog" aria-labelledby="estorno-titulo">
@@ -1702,7 +1710,8 @@ function setMode(m){
   document.getElementById('ms-invest').classList.toggle('on',m==='invest');
   buildTabs(m);
 }
-const PRIMARY_TABS={contas:['c-painel','c-casa','c-categorias'],invest:['i-painel','i-carteira','i-aportes']};
+const PRIMARY_TABS={contas:['c-painel'],invest:['i-painel','i-carteira','i-aportes']};
+const DESPESAS_TABS=['c-casa','c-joao','c-esposa','c-empresa','c-cartao','c-categorias'];
 const lastTabByMode={};
 function openMore(){document.getElementById('more-dialog').showModal();}
 function openEntry(){
@@ -1712,7 +1721,7 @@ function openEntry(){
   choices.forEach(([kind,label,hint])=>{
     const b=document.createElement('button');b.innerHTML=esc(label)+'<span>'+esc(hint)+'</span>';b.onclick=()=>startEntry(kind);box.appendChild(b);
   });
-  const spoken=document.createElement('button');spoken.innerHTML='Falar ou escrever<span>Registrar um gasto ou recebimento por frase</span>';spoken.onclick=()=>{document.getElementById('entry-dialog').close();openFalar();};box.appendChild(spoken);
+  const spoken=document.createElement('button');spoken.id='jk-voz-no-lancar';spoken.innerHTML='Falar ou escrever<span>Lançar ou consultar por voz ou texto</span>';spoken.onclick=()=>{document.getElementById('entry-dialog').close();if(window.JKVoz?.abrir)window.JKVoz.abrir(true);else openFalar();};box.appendChild(spoken);
   document.getElementById('entry-dialog').showModal();
 }
 function buildTabs(m){
@@ -1725,11 +1734,24 @@ function buildTabs(m){
       const b=document.createElement('button');b.className=target===n?'tab':'';b.dataset.id=id;b.innerHTML=navIcon(id)+'<span>'+esc(label(id))+'</span>';b.onclick=()=>switchTab(id);target.appendChild(b);
     }
   });
+  const despesas=document.getElementById('despesas-links');despesas.replaceChildren();
+  if(mode==='contas'){
+    for(const target of [n,mobile]){
+      const b=document.createElement('button');b.className=target===n?'tab jk-despesas-nav':'jk-despesas-nav';
+      b.innerHTML=navIcon('recebidos')+'<span>Despesas</span>';b.setAttribute('aria-haspopup','dialog');
+      b.onclick=()=>document.getElementById('despesas-dialog').showModal();target.appendChild(b);
+    }
+    for(const id of DESPESAS_TABS){
+      const b=document.createElement('button');b.dataset.id=id;b.className='iconbtn';
+      b.innerHTML=navIcon(id)+'<span>'+esc(id==='c-joao'?pesNome('preto'):id==='c-esposa'?pesNome('preta'):label(id))+'</span>';
+      b.onclick=()=>{document.getElementById('despesas-dialog').close();switchTab(id);};despesas.appendChild(b);
+    }
+  }
   const novo=document.createElement('button');novo.id='nav-novo';novo.className='nav-novo';novo.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Lançar</span>';novo.setAttribute('aria-label',mode==='invest'?'Lançar aporte':'Novo lançamento');if(mode==='contas')novo.setAttribute('aria-haspopup','dialog');novo.onclick=openEntry;mobile.appendChild(novo);
   for(const target of [n,mobile]){
     const b=document.createElement('button');b.id=target===n?'sidebar-more':'more-button';b.className=target===n?'tab':'';b.innerHTML=navIcon('more')+'<span>Mais</span>';b.setAttribute('aria-haspopup','dialog');b.onclick=openMore;target.appendChild(b);
   }
-  const used=new Set(primary);
+  const used=new Set(mode==='contas'?[...primary,...DESPESAS_TABS]:primary);
   const groups=GRUPOS_TABS[mode].concat([['Ajuda e conexão',TABS_SHARED.map(t=>t[0])]]);
   const addGroup=(title,items)=>{
     if(!items.length)return;
@@ -1787,7 +1809,9 @@ function switchTab(id,btn){
   document.querySelectorAll('section[data-tab]').forEach(s=>s.classList.toggle('on',s.dataset.tab===id));
   document.querySelectorAll('#tabs .tab, #mobile-nav [data-id], #more-links [data-id]').forEach(t=>{const active=t.dataset.id===id;t.classList.toggle('active',active);if(active)t.setAttribute('aria-current','page');else t.removeAttribute('aria-current');});
   lastTabByMode[D.mode==='invest'?'invest':'contas']=id;
-  ['more-button','sidebar-more'].forEach(key=>{const more=document.getElementById(key);if(more)more.classList.toggle('active',!PRIMARY_TABS[D.mode==='invest'?'invest':'contas'].includes(id));});
+  const emDespesas=D.mode==='contas'&&DESPESAS_TABS.includes(id);
+  document.querySelectorAll('.jk-despesas-nav').forEach(b=>{b.classList.toggle('active',emDespesas);if(emDespesas)b.setAttribute('aria-current','true');else b.removeAttribute('aria-current');});
+  ['more-button','sidebar-more'].forEach(key=>{const more=document.getElementById(key);if(more)more.classList.toggle('active',!emDespesas&&!PRIMARY_TABS[D.mode==='invest'?'invest':'contas'].includes(id));});
   /* a aba escolhida fica à vista na faixa de cima (só rola de lado) */
   const at=document.querySelector('#tabs .tab.active');
   if(at&&at.parentElement&&at.parentElement.scrollWidth>at.parentElement.clientWidth){
@@ -2083,8 +2107,8 @@ function allBills(){
   /* aba/emp: por onde essa conta se edita — é o que faz a lista de vencimentos
      virar atalho em vez de só aviso */
   billsForMonth('casa').forEach(b=>{const q=quemPagaCasa(b.id);arr.push({grupo:q?'Casa · '+q:'Casa',aba:'c-casa',id:b.id,nome:b.nome,valor:b.valor,venc:b.venc});});
-  billsForMonth('joao').filter(b=>!ligacaoCasa(b)).forEach(b=>arr.push({grupo:'João',aba:'c-joao',id:b.id,nome:b.nome,valor:b.valor,venc:b.venc}));
-  billsForMonth('esposa').filter(b=>!ligacaoCasa(b)).forEach(b=>arr.push({grupo:'Kassiana',aba:'c-esposa',id:b.id,nome:b.nome,valor:b.valor,venc:b.venc}));
+  billsForMonth('joao').filter(b=>!ligacaoCasa(b)).forEach(b=>arr.push({grupo:pesNome('preto'),aba:'c-joao',id:b.id,nome:b.nome,valor:b.valor,venc:b.venc}));
+  billsForMonth('esposa').filter(b=>!ligacaoCasa(b)).forEach(b=>arr.push({grupo:pesNome('preta'),aba:'c-esposa',id:b.id,nome:b.nome,valor:b.valor,venc:b.venc}));
   billsForMonth('empresa').forEach(b=>arr.push({grupo:'Empresa JV',aba:'c-empresa',emp:'jv',id:b.id,nome:b.nome,valor:b.valor,venc:b.venc}));
   billsForMonth('empresaKS').forEach(b=>arr.push({grupo:'Studio Kassiana',aba:'c-empresa',emp:'ks',id:b.id,nome:b.nome,valor:b.valor,venc:b.venc}));
   return arr;
@@ -2093,7 +2117,7 @@ function renderDue(){
   const box=document.getElementById('dueList');if(!box)return;
   let bills=allBills().filter(b=>!pagoGet(b.id)&&(+b.valor||0)>0).map(b=>({...b,d:dueInfo(parseDay(b.venc))}));
   bills.sort((a,b)=>{const x=a.d==null?999:a.d,y=b.d==null?999:b.d;return x-y;});
-  if(!bills.length){box.innerHTML='<p class="note">🎉 Tudo pago por aqui! Nenhuma conta em aberto.</p>';return;}
+  if(!bills.length){box.innerHTML='<p class="note">Nenhum vencimento em aberto nesta lista.</p>';return;}
   const lines=[];
   bills.forEach(b=>{
     let cls='',when='sem dia',wc='mut';
@@ -2135,6 +2159,24 @@ function setMonth(k){
 }
 function stepMonth(d){const x=selMonthDate();x.setMonth(x.getMonth()+d);setMonth(keyOf(x));}
 function goToday(){setMonth(curMonthKey());}
+function abrirTotalMes(tipo){
+  const labels={previsto:'Previsto',pago:'Pago',aberto:'A pagar'};
+  if(!labels[tipo])return;
+  const linhas=allBills().filter(b=>['c-casa','c-joao','c-esposa'].includes(b.aba))
+    .filter(b=>tipo==='previsto'||(tipo==='pago')===pagoGet(b.id));
+  const total=tipo==='previsto'?contasMes():tipo==='pago'?pagoMes():Math.max(0,contasMes()-pagoMes());
+  set('total-mes-title',labels[tipo]+' · '+brl(total));
+  set('total-mes-meta',fmtMonth(selMonthDate())+' · Casa e contas pessoais. Cartões e empresas não entram neste total.');
+  const wrap=document.getElementById('total-mes-list');wrap.replaceChildren();
+  for(const b of linhas){
+    const btn=document.createElement('button');btn.type='button';btn.className='breakdown-row';
+    const span=document.createElement('span');span.textContent=b.nome||b.grupo;
+    const value=document.createElement('strong');value.textContent=brl(b.valor);
+    btn.append(span,value);btn.onclick=()=>{document.getElementById('total-mes-dialog').close();abrirConta(b.aba,b.emp||'',b.id);};wrap.append(btn);
+  }
+  if(!linhas.length){const empty=document.createElement('p');empty.className='note';empty.textContent='Nenhum lançamento para este filtro.';wrap.append(empty);}
+  document.getElementById('total-mes-dialog').showModal();
+}
 function drawConPainel(){
   const atual=selMonthKey()===curMonthKey();
   set('ch-mes',fmtMonth(selMonthDate()));
@@ -2147,19 +2189,23 @@ function drawConPainel(){
   set('ch-saldo-hint',renda>0?'Renda menos contas':'Cadastre a renda mensal');
   document.getElementById('ch-saldo').classList.toggle('down',renda>0&&saldo<0);
   set('ch-nome-preta',D.nomes.preta);set('ch-nome-preto',D.nomes.preto);
-  set('ch-total',brl(tot));set('ch-pago',brl(pago));set('ch-percent',Math.round(tot?Math.min(100,pago/tot*100):0)+'%');
-  document.getElementById('ch-bar').style.width=(tot?Math.min(100,pago/tot*100):0)+'%';
+  set('ch-total',brl(tot));set('ch-pago',brl(pago));set('ch-recebido',brl(recebidoMes()));set('ch-percent',Math.round(tot>0?Math.min(100,Math.max(0,pago/tot*100)):0)+'%');
+  document.getElementById('ch-bar').style.width=(tot>0?Math.min(100,Math.max(0,pago/tot*100)):0)+'%';
   /* a conta da casa que um dos dois paga já está em "Casa": aqui só o que é só de cada um, para a soma fechar com o total */
   const parts=[['Casa','c-casa',casaTotal()], [pesNome('preto'),'c-joao',pessProprio('joao')], [pesNome('preta'),'c-esposa',pessProprio('esposa')]];
-  document.getElementById('month-breakdown-list').innerHTML=parts.map(([name,tab,value])=>'<button class="breakdown-row" onclick="irPara(\''+tab+'\')"><span>'+esc(name)+'</span><strong>'+brl(value)+'</strong></button>').join('');
+  const pal=['#d6aa60','#5ecab1','#80aef0'],bar=document.getElementById('jk-composicao-bar');
+  bar.replaceChildren();
+  const mostrarBarra=tot>0&&parts.every(p=>p[2]>=0);bar.hidden=!mostrarBarra;
+  if(mostrarBarra)parts.forEach((p,i)=>{if(p[2]>0){const el=document.createElement('i');el.style.flexGrow=p[2];el.style.backgroundColor=pal[i];bar.append(el);}});
+  const composition=document.getElementById('month-breakdown-list');composition.replaceChildren();
+  parts.forEach(([name,tab,value],i)=>{
+    const btn=document.createElement('button');btn.type='button';btn.className='breakdown-row';
+    const label=document.createElement('span'),dot=document.createElement('i');dot.style.backgroundColor=pal[i];
+    const text=document.createElement('span');text.textContent=name;label.append(dot,text);
+    const num=document.createElement('strong');num.textContent=brl(value);
+    btn.append(label,num);btn.onclick=()=>irPara(tab);composition.append(btn);
+  });
   set('ch-preta',brl(casaPretaTotal()));set('ch-preto',brl(casaPretoTotal()));
-  const gl=['Casa','João','Kassiana','Empresa JV','Studio Kassiana'],gv=[casaTotal(),pessProprio('joao'),pessProprio('esposa'),pessTotal('empresa'),pessTotal('empresaKS')];
-  destroy('grupo');charts.grupo=new Chart(document.getElementById('grupoChart'),{type:'doughnut',
-    data:{labels:gl,datasets:[{data:gv,backgroundColor:PAL,borderColor:COL.ink,borderWidth:3}]},
-    options:{cutout:'60%',plugins:{legend:{position:'bottom',labels:{boxWidth:10,padding:8}},tooltip:{callbacks:{label:c=>c.label+': '+brl(c.raw)}}}}});
-  destroy('pago');charts.pago=new Chart(document.getElementById('pagoChart'),{type:'doughnut',
-    data:{labels:['Já pago','Falta pagar'],datasets:[{data:[pago,Math.max(0,tot-pago)],backgroundColor:[COL.up,COL.gold],borderColor:COL.ink,borderWidth:3}]},
-    options:{cutout:'60%',plugins:{legend:{position:'bottom'},tooltip:{callbacks:{label:c=>c.label+': '+brl(c.raw)}}}}});
   renderDue();
 }
 
@@ -6366,7 +6412,6 @@ function irConta(aba,emp){
   return irPara(aba);
 }
 
-function abrirComposicao(){const el=document.getElementById('month-breakdown');el.open=true;el.scrollIntoView({behavior:'smooth',block:'center'});}
 function abrirConta(aba,empresa,id){
   if(!irConta(aba,empresa))return;
   const key=aba==='c-empresa'?empCur().bills:aba.replace('c-',''),table=aba==='c-empresa'?'tbl-empresa':'tbl-'+key;

@@ -85,13 +85,21 @@ const server=http.createServer((req,res)=>{
     await joao.setViewportSize({width:393,height:852});
     for(const mode of ['contas','invest']){
       await joao.evaluate(mode=>setMode(mode),mode);
-      assert.equal(await joao.locator('#mobile-nav button:visible').count(),5);
+      assert.equal(await joao.locator('#mobile-nav button:visible').count(),mode==='contas'?4:5);
       assert.equal(await joao.locator('#tabs button:visible').count(),0);
       const expected=await joao.evaluate(()=> (D.mode==='invest'?TABS_INVEST:TABS_CONTAS).concat(TABS_SHARED).map(t=>t[0]));
       const primary=await joao.locator('#mobile-nav [data-id]').evaluateAll(es=>es.map(e=>e.dataset.id));
       const secondary=await joao.locator('#more-links [data-id]').evaluateAll(es=>es.map(e=>e.dataset.id));
-      assert.equal(primary.length,3);assert.equal(new Set([...primary,...secondary]).size,expected.length);
-      assert.deepEqual([...primary,...secondary].sort(),expected.sort());
+      const despesas=await joao.locator('#despesas-links [data-id]').evaluateAll(es=>es.map(e=>e.dataset.id));
+      assert.equal(primary.length,mode==='contas'?1:3);
+      assert.deepEqual([...primary,...despesas,...secondary].sort(),expected.sort());
+      for(const id of despesas){
+        await joao.locator('#mobile-nav .jk-despesas-nav').click();
+        await joao.locator('#despesas-links [data-id="'+id+'"]').click();
+        assert.ok(await joao.locator('section[data-tab="'+id+'"].on').isVisible());
+        assert.equal(await joao.locator('#despesas-dialog').evaluate(e=>e.open),false);
+        assert.equal(await joao.locator('#mobile-nav .jk-despesas-nav').getAttribute('aria-current'),'true');
+      }
       for(const id of secondary){
         await joao.locator('#more-button').click();
         await joao.locator('#more-links [data-id="'+id+'"]').click();
@@ -104,9 +112,14 @@ const server=http.createServer((req,res)=>{
       await joao.locator('#mobile-nav [data-id="'+primary[0]+'"]').click();
       assert.equal(await joao.locator('#more-button').evaluate(e=>e.classList.contains('active')),false);
     }
-    console.log('✅ Menu móvel: 5 botões, todas as telas acessíveis e nenhum destino duplicado em Mais');
+    console.log('✅ Menu móvel: quatro atalhos em Contas; todos os destinos acessíveis e sem duplicatas');
     await joao.evaluate(()=>setMode('contas'));await joao.locator('#nav-novo').click();
     assert.ok(await joao.locator('#entry-dialog').evaluate(e=>e.open));
+    assert.equal(await joao.locator('#jk-voz-botao').isVisible(),false);
+    await joao.evaluate(()=>{window.testVoiceOpened=false;window.testOriginalVoice=JKVoz.abrir;JKVoz.abrir=()=>{window.testVoiceOpened=true;};});
+    await joao.locator('#jk-voz-no-lancar').click();
+    assert.ok(await joao.evaluate(()=>{JKVoz.abrir=window.testOriginalVoice;return window.testVoiceOpened;}));
+    await joao.locator('#nav-novo').click();
     const count=await joao.evaluate(()=>D.contas.recebidos.length);
     await joao.locator('#entry-options button').filter({hasText:/^Recebimento/}).click();
     assert.ok(await joao.locator('section[data-tab="c-recebidos"].on').isVisible());
@@ -127,9 +140,32 @@ const server=http.createServer((req,res)=>{
     await joao.locator('#sidebar-more').click();assert.ok(await joao.locator('#more-dialog').evaluate(e=>e.open));await joao.keyboard.press('Escape');
     console.log('✅ Menu de computador também reduzido, com Mais e Lançar acessíveis');
     await joao.setViewportSize({width:393,height:852});await joao.evaluate(()=>{snoozeBanner();irPara('c-painel');document.getElementById('undo-toast').hidden=true;});
-    assert.equal(await joao.locator('.summary-grid > .summary-card').count(),2);
+    assert.equal(await joao.locator('.summary-grid > .summary-card').count(),3);
     assert.ok(await joao.locator('#page-period').isVisible());
-    assert.match(await joao.locator('.summary-grid > .summary-card').first().innerText(),/A pagar/);
+    assert.match(await joao.locator('.summary-grid > .summary-card').last().innerText(),/A pagar/);
+    const calc=await joao.evaluate(()=>({p:brl(contasMes()),q:brl(pagoMes()),r:brl(Math.max(0,contasMes()-pagoMes())),n:brl(recebidoMes())}));
+    for(const [i,total] of [calc.p,calc.q,calc.r].entries()){
+      await joao.locator('.summary-grid > .summary-card').nth(i).click();
+      assert.ok(await joao.locator('#total-mes-dialog').isVisible());
+      assert.ok((await joao.locator('#total-mes-title').innerText()).includes(total));
+      await joao.getByRole('button',{name:'Fechar contas do mês'}).click();
+    }
+    assert.equal(await joao.locator('#ch-recebido').innerText(),calc.n);
+    assert.ok(await joao.locator('#month-breakdown-list .breakdown-row').count()===3);
+    assert.ok((await joao.locator('#ch-percent').innerText()).endsWith('%'));
+    for(const width of [320,375,393,430]){
+      await joao.setViewportSize({width,height:852});
+      const o=await joao.evaluate(()=>{
+        const names=[...document.querySelectorAll('#month-breakdown-list button span span')];
+        names[1].textContent='Nome de pessoa muito longo para teste';
+        const val=document.querySelector('.summary-grid > .summary-card strong');val.textContent='R$ 999.999.999,99';
+        const widgets=[...document.querySelectorAll('.summary-grid > .summary-card strong,#month-breakdown-list button span span,#mobile-nav button')];
+        return {overflow:widgets.filter(e=>e.scrollWidth>e.clientWidth+1||e.getBoundingClientRect().right>innerWidth+1).length,
+          base:document.documentElement.scrollWidth<=innerWidth+1};
+      });assert.deepEqual(o,{overflow:0,base:true},'Largura longa em '+width);
+    }
+    await joao.setViewportSize({width:393,height:852});
+    await joao.evaluate(()=>drawConPainel());
     await joao.locator('.income-details > summary').click();assert.ok(await joao.locator('#ch-renda').isVisible());
     await joao.locator('.income-details > summary').click();
     const outstanding=await joao.evaluate(()=>allBills().filter(b=>!pagoGet(b.id)&&(+b.valor||0)>0).length);
