@@ -8,6 +8,14 @@ Sem nomes reais de alunos ou de familiares aqui (o repositório é público).
 
 ---
 
+## 2026-12-04 · Codex: organização do Gestão por assunto
+
+- Opção 1 escolhida: Início e barra inferior preservados; sem acrescentar seções recolhíveis.
+- Alunos reúne cadastro, avaliações, pacotes, acessos ao App do Aluno, aviso e termo. Financeiro mantém Resumo, Caixa, Cobranças e Fechamento, com tela de preços e pagamentos. Agenda concentra as ferramentas de grade e relatórios.
+- Segurança, equipe, indicadores da academia e torneio permanecem em Mais. Esta revisão só reorganiza a interface: nenhuma regra, dado real ou automatização de cobrança foi alterada. Candidata 2026-12-04-2, validada antes da publicação.
+
+---
+
 ## 2026-12-04 · Codex: retomada mais segura da sincronização
 
 - Candidata `2026-12-04-1` em branch separado, após a correção de fechamento. Na tela Início, reconexão ou retorno confere o banco principal com uma leitura por vez. Adota a revisão só quando a cópia atual corresponde à base anterior, não há formulário, edição local ou conflito e a cópia de segurança foi confirmada.

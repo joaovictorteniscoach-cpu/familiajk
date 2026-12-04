@@ -1,5 +1,5 @@
 /* Ferramentas da agenda da Gestão numa linha (pedido do João, 17/10): eram 5
-   botões numa gaveta. Ficam "Horários" e "Divulgar livres" (texto ou imagem);
+   botões numa gaveta. Ficam "Horários", "Divulgar livres" e "Ferramentas";
    "Vincular nomes" só aparece quando há nome da agenda sem aluno; o botão de
    buscar agendamentos saiu porque a busca já é automática. Só dados
    fictícios, nuvem simulada, relógio fixo. Abrir as ferramentas não grava nada. */
@@ -35,17 +35,29 @@ let count=0;async function check(n,fn){await fn();count++;console.log('✅ '+n);
     document.querySelectorAll('.overlay.on').forEach(x=>x.classList.remove('on'));
     agDate=new Date('2026-10-21T12:00:00');go('agenda',document.querySelector(".nav button[onclick*=\"go('agenda'\"]")||document.createElement('b'));renderAll();
    });
-   await check(tema+': ferramentas numa linha — Horários e Divulgar livres, sem gaveta e sem o botão de buscar agendamentos',async()=>{
+   await check(tema+': ferramentas numa linha — Horários, Divulgar livres e Ferramentas, sem gaveta e sem o botão de buscar agendamentos',async()=>{
     await reset();
     const r=await g.evaluate(()=>{const box=document.querySelector('#pg-agenda .ag-ferr');
      const vis=[...box.querySelectorAll('button')].filter(b=>b.getClientRects().length).map(b=>b.innerText.replace(/\s+/g,' ').trim());
      const a=box.querySelectorAll('button')[0].getBoundingClientRect(),b=box.querySelectorAll('button')[1].getBoundingClientRect();
      return {vis,gaveta:!!box.querySelector('summary'),mesmaLinha:Math.abs(a.top-b.top)<2,alt:Math.min(a.height,b.height),
       busca:document.querySelector('#pg-agenda').innerText.includes('Agendamentos de alunos'),lateral:document.documentElement.scrollWidth>innerWidth+1};});
-    assert.deepEqual(r.vis,['🗓️ Horários aula · locação · fechado','📤 Divulgar livres texto ou imagem']);
+    assert.deepEqual(r.vis,['🗓️ Horários aula · locação · fechado','📤 Divulgar livres texto ou imagem','Ferramentas grade e relatórios']);
     assert.equal(r.gaveta,false,'sem gaveta: um toque abre');assert.equal(r.mesmaLinha,true,'lado a lado');
     assert.ok(r.alt>=44,'toque confortável: '+r.alt);assert.equal(r.busca,false,'busca de agendamentos é automática');assert.equal(r.lateral,false);
     if(process.env.JV_SHOTS)await g.screenshot({path:path.join(process.env.JV_SHOTS,'gestao-agenda-ferramentas-'+tema+'.png')});
+   });
+   await check(tema+': Ferramentas abre grade e relatórios uma única vez, sem gravar',async()=>{
+    const antes=await g.evaluate(()=>JSON.stringify(DB));
+    const atalhos=g.locator('#pg-agenda .agf-ajustes');
+    assert.equal(await atalhos.count(),1);
+    await atalhos.click();
+    assert.equal(await g.evaluate(()=>document.body.dataset.pagina),'agtools');
+    assert.ok(await g.getByRole('button',{name:/Exportar agenda/}).isVisible());
+    assert.ok(await g.getByRole('button',{name:/Recuperar agenda/}).isVisible());
+    await g.getByRole('button',{name:'Voltar à agenda',exact:true}).click();
+    assert.equal(await g.evaluate(()=>document.body.dataset.pagina),'agenda');
+    assert.equal(await g.evaluate(()=>JSON.stringify(DB)),antes);
    });
    await check(tema+': Divulgar livres pergunta o formato (texto no WhatsApp ou imagem) da semana aberta, sem gravar nada',async()=>{
     await reset();
