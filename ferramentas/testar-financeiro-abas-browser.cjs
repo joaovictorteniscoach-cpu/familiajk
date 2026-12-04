@@ -13,7 +13,7 @@ const server=http.createServer((req,res)=>{
 let count=0;async function check(n,fn){await fn();count++;console.log('✅ '+n);}
 (async()=>{
  await new Promise(r=>server.listen(0,'127.0.0.1',r));const base='http://127.0.0.1:'+server.address().port;
- const browser=await chromium.launch({headless:true});
+ const browser=await chromium.launch({headless:true,executablePath:process.env.JV_BROWSER||undefined,args:["--no-sandbox"]});
  try{
   for(const largura of [390,320]){
    const c=await browser.newContext({viewport:{width:largura,height:844},timezoneId:'America/Sao_Paulo',serviceWorkers:'block'});
@@ -77,7 +77,8 @@ let count=0;async function check(n,fn){await fn();count++;console.log('✅ '+n);
     const r=await g.evaluate(()=>({mais:[...document.querySelectorAll('#mais-pop button')].filter(b=>!b.hidden&&!b.classList.contains('so-dono')||MODO==='dono').map(b=>b.innerText.trim()).filter(Boolean),
      seg:[...document.querySelectorAll('#pg-seg .ferr-grid button')].map(b=>b.innerText.replace(/\s+/g,' ').trim())}));
     assert.ok(!r.mais.includes('Financeiro')&&!r.mais.includes('Fechamento'),r.mais.join(', '));
-    for(const x of ['Avaliações','Segurança e dados','Torneio','Gráficos','Pacotes','Acessos do aluno','Professores'])assert.ok(r.mais.includes(x),'falta no Mais: '+x);
+    for(const x of ['Segurança e dados','Torneio','Indicadores da academia','Professores'])assert.ok(r.mais.includes(x),'falta no Mais: '+x);
+    assert.ok(!['Avaliações','Pacotes','Acessos do aluno'].some(x=>r.mais.includes(x)));
     assert.ok(!r.seg.some(t=>/^🧾 ?Fechamento/.test(t)),'Fechamento ainda em Segurança e dados');
    });
    assert.deepEqual(erros,[]);await c.close();

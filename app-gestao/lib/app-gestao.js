@@ -19,7 +19,7 @@ const BOOKKEY='jvtenis-agendamentos';
    É o carimbo da PUBLICAÇÃO, não deste arquivo: os dois apps comparam com o
    mesmo valor na nuvem, então têm de andar iguais mesmo que só um mude.
    Ao publicar, suba os dois — ferramentas/checar-versao.py exige. */
-const VERSAO='2026-12-04-1';
+const VERSAO='2026-12-04-2';
 
 const AVATAR_GESTAO_KEY='jvt-avatar-gestao-v1';
 function carregarAvatarGestao(){
@@ -3720,15 +3720,7 @@ function fecharMais(){
   const b=document.getElementById('nav-mais');if(b)b.classList.remove('aberto');
 }
 function irDoMais(id){fecharMais();irParaAba(id);window.scrollTo({top:0});}
-function irAcessosAluno(){
-  fecharMais();irParaAba('seg');
-  setTimeout(()=>{
-    const alvo=document.getElementById('vinculos-box');
-    if(!alvo)return;
-    const titulo=alvo.previousElementSibling||alvo;
-    titulo.scrollIntoView({behavior:'smooth',block:'start'});
-  },160);
-}
+function irAcessosAluno(){irParaAba('appaluno');}
 /* ===== Porta de entrada =====
    Quando abrir direto era razoável: um dono, um aparelho, banco aberto. Hoje há
    professores e a regra do servidor decide quem lê o quê — e um link aberto no
@@ -3985,7 +3977,17 @@ function go(id,btn){
      "Financeiro" venha de onde vier (atalho do Início, voz, cartão), e a aba de
      dentro acende a tela aberta. A última aba fica guardada para o próximo toque. */
   const ehFin=ehAbaFin(id);
-  ((ehFin&&document.getElementById('nav-fin'))||btn).classList.add('on');
+  const ehAlunos=['alunos','aval','appaluno'].includes(id);
+  const ehAgenda=id==='agtools';
+  const principal=(ehFin||id==='precos')?document.getElementById('nav-fin'):ehAlunos
+    ?document.querySelector(`.nav button[onclick^="go('alunos'"]`):ehAgenda
+    ?document.querySelector(`.nav button[onclick^="go('agenda'"]`):btn;
+  (principal||btn).classList.add('on');
+  document.querySelectorAll('[data-aluno-aba]').forEach(b=>{
+    const on=b.dataset.alunoAba===id;
+    b.classList.toggle('on',on);
+    if(on)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');
+  });
   if(ehFin){
     document.querySelectorAll('.fin-abas button').forEach(b=>{const on=b.dataset.aba===id;b.classList.toggle('on',on);b.setAttribute('aria-selected',String(on));});
     try{localStorage.setItem('jv-fin-aba',id);}catch(e){}
@@ -3998,9 +4000,10 @@ function go(id,btn){
   if(id==='profs')prepararAluguel();
   if(id==='graf'){let g='dinheiro';try{g=localStorage.getItem('jv-graf-aba')||g;}catch(e){}abaGraficos(g);renderGraf();}
   if(id==='aval')renderAvaliacoes();
+  if(id==='appaluno'){renderConfigAppAluno();if(typeof carregarVinculos==='function')carregarVinculos(true);}
   if(id==='torneio'){renderTorneio();syncTorneio(true);marcarVisto('torneio');}
   if(id==='seg'){const bpu=document.querySelector('[data-box="pu-box"]');if(bpu)bpu.hidden=!pacoteUnicoAtivo();   // Pacote único só aparece se estiver ligado (13/11)
-    if(typeof renderConta==='function')renderConta();if(typeof carregarVinculos==='function')carregarVinculos(true);}
+    if(typeof renderConta==='function')renderConta();}
 }
 /* ===== Financeiro (03/12, pedido do João) =====
    Uma aba só na barra para o dinheiro, com quatro abas por dentro. As telas e as
@@ -6073,11 +6076,7 @@ function renderPacotesLista(){
   }).join('');
   box.innerHTML=h;
 }
-function irParaValores(){
-  irParaAba('fin');
-  const cfg=document.getElementById('fin-config');if(cfg)cfg.open=true;   // os preços ficam no bloco recolhido (12/11)
-  setTimeout(()=>{const el=document.getElementById('pr-avpart');if(el)el.scrollIntoView({behavior:'smooth',block:'center'});},120);
-}
+function irParaValores(){go('precos',document.getElementById('nav-fin'));}
 function excluirPacote(nome){
   const usados=DB.alunos.filter(a=>a.tipo===nome).length;
   if(usados>0){toast('Não dá para excluir: '+usados+' aluno(s) usam "'+nome+'". Mude o tipo deles primeiro.');return;}
@@ -10791,6 +10790,11 @@ function modalDe(l){
   if(l.cat==='mensalidade'){const nm=(l.desc||'').split('· ')[1];const a=nm&&DB.alunos.find(x=>x.nome===nm);if(a&&ehPersonalTipo(a.tipo))return 'personal';}
   return 'tenis';
 }
+function renderConfigAppAluno(){
+  const aviso=document.getElementById('aviso-input'),termo=document.getElementById('termo-input');
+  if(aviso&&document.activeElement!==aviso)aviso.value=DB.aviso||'';
+  if(termo&&document.activeElement!==termo)termo.value=DB.termo||'';
+}
 function renderFin(){
   const movs=DB.lancamentos.filter(l=>l.mes===monthKey());
   const recCat=c=>movs.filter(l=>l.cat===c&&l.valor>0).reduce((s,l)=>s+l.valor,0);
@@ -10830,8 +10834,7 @@ function renderFin(){
   const mi=document.getElementById('meta-input');
   if(hideVals){mi.type='text';mi.value='••••';mi.readOnly=true;}
   else{mi.type='number';mi.value=DB.meta;mi.readOnly=false;}
-  document.getElementById('aviso-input').value=DB.aviso||'';
-  if(document.getElementById('termo-input'))document.getElementById('termo-input').value=DB.termo||'';
+  renderConfigAppAluno();
   if(document.getElementById('pix-input'))document.getElementById('pix-input').value=DB.pix||'';
   if(document.getElementById('pixtipo-input'))document.getElementById('pixtipo-input').value=DB.pixTipo||'celular';
   {const _pv=document.getElementById('pix-preview');if(_pv)_pv.innerHTML=DB.pix?('✅ Chave usada no Pix: <b>'+DB.pix+'</b>'):'';}

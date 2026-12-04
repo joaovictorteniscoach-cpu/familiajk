@@ -37,7 +37,7 @@ const ESPERADO={
 
 (async()=>{
  await new Promise(rs=>server.listen(0,'127.0.0.1',rs));const base='http://127.0.0.1:'+server.address().port;
- const browser=await chromium.launch({headless:true});
+ const browser=await chromium.launch({headless:true,executablePath:process.env.JV_BROWSER||undefined,args:["--no-sandbox"]});
  try{
   /* ---------------- App do aluno ---------------- */
   {const {c,p,erros}=await contexto(browser,base,'/app-aluno/',new Date('2026-10-27T10:00:00-03:00'));
@@ -120,13 +120,14 @@ const ESPERADO={
      return {cor:getComputedStyle(t).color,icone:getComputedStyle(t,'::before').backgroundImage};});
     assert.equal(r.cor,'rgb(255, 255, 255)');assert.match(r.icone,/icones3d/);
    });
-   await check('gestão · Financeiro: configurações fechadas; "Valores" abre o bloco e mostra o preço',async()=>{
+   await check('gestão · Financeiro: "Preços e pagamentos" abre uma tela, sem misturar avisos do aluno e mostra o preço',async()=>{
     await p.evaluate(()=>go('fin',document.createElement('button')));
-    assert.equal(await p.evaluate(()=>document.getElementById('fin-config').open),false);
+    assert.equal(await p.locator('#pg-precos').isVisible(),false);
     assert.ok(!await p.locator('#pr-avpart').isVisible());assert.ok(await p.locator('#f-total').isVisible());
-    await p.evaluate(()=>irParaValores());
-    await p.waitForFunction(()=>{const r=document.getElementById('pr-avpart').getBoundingClientRect();return r.height>0&&r.top>=0&&r.bottom<=innerHeight;},null,{timeout:4000});
-    assert.equal(await p.evaluate(()=>document.getElementById('fin-config').open),true);
+    await p.getByRole('button',{name:'Preços e pagamentos',exact:true}).click();
+    assert.ok(await p.locator('#pr-avpart').isVisible());
+    assert.equal(await p.locator('#pg-precos').isVisible(),true);
+    assert.equal(await p.locator('#aviso-input').isVisible(),false);
    });
    await check('gestão · Pacote único (13/11): botão escondido quando desligado e de volta quando ligado',async()=>{
     const vis=()=>p.evaluate(()=>document.querySelector('[data-box="pu-box"]').checkVisibility());

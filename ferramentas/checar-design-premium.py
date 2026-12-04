@@ -74,7 +74,7 @@ ok('id="nav-fin"' in g and 'data-ic="navcash"' in gnav and 'irFinanceiro(this)' 
 ok(g.count('class="seg fin-abas"')==4 and all(("abaFin('"+a+"')") in g for a in ['fin','lanc','cobr','fech']),'Financeiro com Resumo, Caixa, Cobranças e Fechamento por dentro')
 ok("irDoMais('fin')" not in g and "irDoMais('fech')" not in g,'Financeiro e Fechamento não se repetem no menu Mais')
 ok('id="vinculos-box"' in g,'painel de acessos P0 continua na Gestão')
-ok('Acessos do aluno' in g and 'function irAcessosAluno()' in gj,'menu Mais abre diretamente os acessos do App Aluno')
+ok('id="pg-appaluno"' in g and "irParaAba('appaluno')" in gj,'acessos do App Aluno dentro de Alunos')
 
 print('\n== Legibilidade e proporções')
 carimbo(gc,'Legibilidade','Gestão','passe de contraste/legibilidade da Gestão presente')

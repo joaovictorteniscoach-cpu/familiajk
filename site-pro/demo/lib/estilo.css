@@ -3790,3 +3790,15 @@ html body:not(#jv)[data-pagina]:not([data-pagina="dash"]) .top .top-actions .eye
 #pg-fech .fmc-edicao input:not([type=checkbox]),#pg-fech .fmc-edicao select{width:100%;min-width:0}
 #pg-fech .fmc-confirma{display:flex;align-items:center;gap:8px;min-height:44px}
 #pg-fech .fmc-confirma input{width:18px;height:18px;flex:0 0 18px}
+
+/* Navegação por assunto, com rótulos visíveis em vez de submenus em seta. */
+.area-abas.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:13px}
+.area-abas.seg button{min-height:44px;white-space:normal;padding-inline:5px;line-height:1.2;min-width:0}
+.area-actions{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.area-actions button{min-height:44px}
+#pg-agenda .ag-ferr .agf-corpo{grid-template-columns:repeat(3,minmax(0,1fr))}
+#pg-agenda .ag-ferr button.agf-ajustes{background:#2D352C;color:#FAF3E4;border:1px solid #636D5D}
+#pg-agenda .ag-ferr .agf-corpo button{min-width:0;padding-inline:3px}
+#pg-precos .fin-config-corpo{padding:0;min-width:0}
+#pg-precos .fin-config-corpo .field{min-width:0}
+#pg-precos .fin-config-corpo input,#pg-precos .fin-config-corpo select{max-width:100%}
