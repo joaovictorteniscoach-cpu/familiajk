@@ -10,19 +10,23 @@ const server=http.createServer((req,res)=>{
 (async()=>{
   await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;
   const browser=await chromium.launch({executablePath:process.env.JV_BROWSER||(fs.existsSync('/usr/bin/chromium')?'/usr/bin/chromium':chromium.executablePath()),args:['--no-sandbox']});
-  let envelope,revision=1,puts=0;const pages=[],errors=[];
+  let envelope,revision=1,puts=0,attempts=0,hideTag=false,race=false,requests=0;const pages=[],errors=[];
   try{
     for(let i=0;i<2;i++){
       const context=await browser.newContext({viewport:{width:393,height:852},serviceWorkers:'block'});
       await context.route('**/*',async route=>{
         const req=route.request(),url=new URL(req.url());
         if(url.origin===origin)return route.continue();
-        if(url.hostname!=='familia-test.invalid')return route.abort();
+        if(url.hostname!=='familia-test.firebaseio.com')return route.abort();
+        requests++;
+        assert.ok(url.searchParams.get('auth'),'toda operação exige autenticação');
         if(req.method()==='PUT'){
+          attempts++;
+          if(race){race=false;revision++;const d=JSON.parse(envelope.data);d.nomes.preta='Mudança concorrente fictícia';envelope={...envelope,data:JSON.stringify(d)};}
           if(req.headers()['if-match']!==String(revision))return route.fulfill({status:412,body:'null'});
           envelope=JSON.parse(req.postData());revision++;puts++;
         }
-        return route.fulfill({status:200,contentType:'application/json',headers:{ETag:String(revision),'Access-Control-Allow-Origin':'*','Access-Control-Expose-Headers':'ETag'},body:JSON.stringify(envelope)});
+        return route.fulfill({status:200,contentType:'application/json',headers:{...(hideTag?{}:{ETag:String(revision)}),'Access-Control-Allow-Origin':'*','Access-Control-Expose-Headers':'ETag'},body:JSON.stringify(envelope)});
       });
       const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.dismiss());
       await page.goto(origin+'/app-familia/');pages.push(page);
@@ -33,7 +37,8 @@ const server=http.createServer((req,res)=>{
     });
     envelope={data:JSON.stringify(seed),updatedAt:1,writerUid:''};
     for(const p of pages)await p.evaluate(seed=>{
-      D=migrate(structuredClone(seed));D.cloud={url:'https://familia-test.invalid/jk.json',on:true};
+      D=migrate(structuredClone(seed));D.cloud={url:'https://familia-test.firebaseio.com/jk.json',on:true,apiKey:'fake-key'};
+      authSession={dbURL:D.cloud.url,apiKey:D.cloud.apiKey,uid:'fake-family',idToken:'fake-token',expiresAt:Date.now()+3600000};
       initFields();renderAll();clearTimeout(pushTimer);pushTimer=null;rememberCloud('1',syncFingerprint());
     },seed);
     const before=await joao.evaluate(()=>invTotal());
@@ -67,8 +72,9 @@ const server=http.createServer((req,res)=>{
     const initial=await joao.evaluate(()=>mergeFamilyData(undefined,{invest:{aportes:[{id:'a',pessoa:'João',valor:100}]}},{invest:{aportes:[{id:'b',pessoa:'Esposa',valor:200}]}}).invest.aportes.length);
     assert.equal(initial,2);console.log('✅ Primeira conexão junta os lançamentos diferentes sem escolher só um aparelho');
     const conflict=await joao.evaluate(()=>{
-      const b={contas:{joao:[{id:'same',valor:10}]}};
-      try{mergeFamilyData(b,{contas:{joao:[{id:'same',valor:20}]}},{contas:{joao:[{id:'same',valor:30}]}});return false;}catch{return true;}
+      const row={id:'same',nome:'Conta teste',valor:10},b={contas:{joao:[row]}};
+      try{mergeFamilyData(b,{contas:{joao:[{...row,valor:20}]}},{contas:{joao:[{...row,valor:30}]}});return false;}
+      catch(e){return e.familyRecord==='Conta teste'&&e.familyPath==='contas.joao[].valor';}
     });assert.ok(conflict);console.log('✅ Edição incompatível do mesmo valor fica para conferência');
     await joao.evaluate(()=>{deleteItem('invest.aportes',0);});
     assert.equal(await joao.evaluate(()=>D.invest.mensal.find(r=>r.mes==='out/26').aporte),300);
@@ -229,6 +235,59 @@ const server=http.createServer((req,res)=>{
     console.log('✅ Seis grupos de contas: edição/exclusão atual e futura preservam valores e pagos antigos; desfazer, inclusão, divisão e renda por vigência');
     console.log('✅ Alterações mensais independentes se juntam entre aparelhos; dados preservados após reabrir');
     console.log('✅ Aportes: destino desconhecido explícito, conta e ativo editáveis, descrição separada e total mantido');
+    await joao.evaluate(()=>{clearTimeout(pushTimer);pushTimer=null;});
+    await esposa.evaluate(()=>{clearTimeout(pushTimer);pushTimer=null;});
+    const initialise=async()=>{
+      const remote=JSON.parse(envelope.data);
+      await joao.evaluate(({remote,revision})=>{
+        clearTimeout(pushTimer);pushTimer=null;clearCloudConflict();
+        const cfg=D.cloud;D=migrate(remote);D.cloud=cfg;
+        rememberCloud(String(revision),syncFingerprint());
+        D.contas.joao.push({id:'saldo-pendente',nome:'Mudança local guardada',valor:550});saveLocal();
+      },{remote,revision});
+    };
+    await initialise();
+    hideTag=true;const attemptsBefore=attempts;
+    await joao.evaluate(()=>cloudPush());
+    assert.equal(attempts,attemptsBefore);
+    assert.ok(await joao.evaluate(()=>JSON.parse(localStorage.getItem(KEY)).contas.joao.some(r=>r.id==='saldo-pendente')));
+    assert.match(await joao.locator('#cl-status').textContent(),/nada foi enviado/i);
+    console.log('✅ Sem versão do servidor: nenhum PUT e alteração local persistida');
+    hideTag=false;race=true;
+    await joao.evaluate(()=>cloudPush());
+    assert.equal(attempts,attemptsBefore+1);
+    assert.equal(JSON.parse(envelope.data).nomes.preta,'Mudança concorrente fictícia');
+    assert.ok(!JSON.parse(envelope.data).contas.joao.some(r=>r.id==='saldo-pendente'));
+    await joao.evaluate(()=>{clearTimeout(pushTimer);pushTimer=null;return cloudPush();});
+    assert.ok(JSON.parse(envelope.data).contas.joao.some(r=>r.id==='saldo-pendente'));
+    assert.equal(JSON.parse(envelope.data).nomes.preta,'Mudança concorrente fictícia');
+    console.log('✅ Disputa durante gravação: servidor recusa a revisão antiga, nova tentativa conserva os dois registros');
+    await joao.evaluate(()=>{cloudLogout();irPara('nuvem');});const afterLogout=requests;
+    await joao.getByRole('button',{name:'Enviar agora'}).click();
+    await joao.getByRole('button',{name:'Buscar agora'}).click();
+    assert.equal(requests,afterLogout);
+    assert.match(await joao.locator('#cl-status').textContent(),/Entre com a conta/);
+    await joao.evaluate(()=>{history.replaceState(null,'',location.pathname+'?escopo=nao-compartilhar#local');openShare();});
+    assert.equal(await joao.locator('#shareText').inputValue(),origin+'/app-familia/');
+    await joao.evaluate(()=>closeShare());
+    console.log('✅ Logout e link sem login não acessam o banco; link do app não leva dados nem parâmetros');
+    await joao.evaluate(()=>{
+      D.contas.transacoes=[
+        {mes:'out/26',amount:-130,date:'06/10/2026',cat:'Mercado',desc:'Compra de outubro'},
+        {mes:'out/26',amount:-999,date:'06/10/2026',cat:'Cartão de crédito',desc:'Pagamento da fatura'},
+        {mes:'nov/26',amount:-900,date:'06/11/2026',cat:'Mercado',desc:'Compra de novembro'}
+      ];
+      D.contas.resumo=[{mes:'nov/26',contas:400,pago:350,recebido:600}];irPara('c-resumo');
+    });
+    const resumo=await joao.evaluate(()=>({m:charts.resumo.data.labels,d:Object.fromEntries(charts.resumo.data.datasets.map(d=>[d.label,d.data]))}));
+    assert.deepEqual(resumo.m,['out/26','nov/26']);
+    assert.deepEqual(resumo.d['Pago no fechamento'],[null,350]);
+    assert.deepEqual(resumo.d['Saídas no extrato'],[130,null]);
+    await joao.locator('#resumo-extrato-mes').selectOption('out/26');
+    await joao.getByRole('button',{name:'Ver lançamentos'}).click();
+    assert.ok(await joao.locator('section[data-tab="c-categorias"].on').isVisible());
+    assert.equal(await joao.locator('#cat-mes').inputValue(),'out/26');
+    console.log('✅ Resumo preserva meses do extrato sem duplicar faturas ou somar com o fechamento; filtro abre no mês certo');
     assert.equal(errors.length,0,errors.join('\n'));assert.ok(puts>=2);console.log('✅ Sem erros JavaScript; nenhuma conexão com banco real');
   }finally{await browser.close();server.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;server.close();});
