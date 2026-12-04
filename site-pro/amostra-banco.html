@@ -13,7 +13,7 @@ header{border-bottom:1px solid var(--linha)}.top{min-height:66px;display:flex;ju
 main{padding:clamp(2rem,7vw,5rem) 0}.eyebrow{color:var(--ouro);font-weight:750;letter-spacing:.1em;text-transform:uppercase;font-size:.78rem}
 h1{font:700 clamp(2.35rem,6vw,4.6rem)/1.02 Georgia,serif;margin:.4rem 0 1rem;max-width:13ch}h2{font-size:clamp(1.35rem,3vw,1.95rem);line-height:1.18;margin:.25rem 0 .8rem}h3{font-size:1rem;margin:0 0 .2rem}
 p{margin:.4rem 0 1rem;color:var(--suave)}.lede{max-width:52ch;font-size:1.08rem}.hero{display:grid;gap:1.35rem;align-items:center;margin-bottom:2rem}
-.court{display:block;width:100%;border-radius:18px;background:#94472d;border:1px solid #ba8066;padding:1rem}
+.visual{margin:0;min-width:0}.court{display:block;width:100%;height:auto;border-radius:18px;background:#94472d;border:1px solid #ba8066}.visual figcaption{color:var(--suave);font-size:.86rem;margin:.5rem 0 0}.seq{margin:1rem 0 1.25rem}.seq .court{border-radius:12px}.seq a{color:var(--ouro);display:inline-block;min-height:44px;padding-top:9px}
 .chips{display:flex;flex-wrap:wrap;gap:.45rem;list-style:none;padding:0;margin:.7rem 0 1.3rem}.chips li{font-size:.83rem;color:var(--verde);border:1px solid var(--linha);border-radius:2rem;padding:.28rem .65rem}
 .btn{display:inline-flex;justify-content:center;align-items:center;min-height:48px;padding:.65rem 1.1rem;background:var(--ouro);color:#1b2019;text-align:center;line-height:1.25;font-weight:800;border-radius:12px;text-decoration:none}
 .card,.next{border:1px solid var(--linha);background:var(--painel);border-radius:18px;padding:clamp(1rem,4vw,2rem);margin-top:1rem}
@@ -24,14 +24,15 @@ p{margin:.4rem 0 1rem;color:var(--suave)}.lede{max-width:52ch;font-size:1.08rem}
 <main class="wrap">
 <section class="hero">
  <div><span class="eyebrow">Amostra pública · Para professores de tênis</span><h1>Veja uma ficha do banco de exercícios</h1><p class="lede">Uma ideia pronta para levar à quadra, com objetivo, montagem, progressão e um jeito de medir se deu certo.</p><a class="btn" href="#ficha">Ver a ficha demonstrativa</a></div>
- <svg class="court" viewBox="0 0 420 246" role="img" aria-labelledby="quadra-desc"><title id="quadra-desc">Diagrama de quadra: dois alvos no lado oposto da rede</title><g fill="none" stroke="#ffead6" stroke-width="3"><path d="M44 30h332v186H44zM44 58h332M44 188h332M210 22v202M132 58v130M288 58v130M132 123h156"/></g><g fill="#ffe19a" opacity=".85"><circle cx="336" cy="86" r="12"/><circle cx="336" cy="160" r="12"/><circle cx="83" cy="123" r="7"/></g><path d="M92 123C170 106 230 94 322 86m-230 38c87 15 150 26 230 35" stroke="#fff5e7" stroke-width="2.5" stroke-dasharray="6 6" fill="none"/></svg>
+ <figure class="visual"><img class="court" src="img/amostra-forehand-realista.webp" width="1536" height="1024" alt="Tenista executa um forehand em movimento numa quadra de saibro da JV Tênis" fetchpriority="high"><figcaption>Forehand em movimento · ilustração da metodologia JV</figcaption></figure>
 </section>
-<section id="ficha" class="card" aria-labelledby="ficha-tit"><span class="eyebrow">Ficha de exemplo</span><h2 id="ficha-tit">Chegar, jogar e voltar à base</h2>
+<section id="ficha" class="card" aria-labelledby="ficha-tit"><span class="eyebrow">Ficha de exemplo</span><h2 id="ficha-tit">Forehand em movimento: chegar, bater e voltar</h2>
 <ul class="chips"><li>Iniciantes</li><li>2 a 4 alunos</li><li>8 a 10 min</li><li>Raquetes, bolas e 4 cones</li></ul>
 <p><strong>Objetivo:</strong> chegar equilibrado para rebater e recuperar a posição antes da próxima bola.</p>
+<figure class="visual seq"><img class="court" src="img/amostra-forehand-sequencia.webp" width="2172" height="724" alt="Cinco imagens da sequência: posição de espera, deslocamento, preparação, batida e retorno à base" loading="lazy" decoding="async"><figcaption>Da posição de espera ao retorno à base. <a href="img/amostra-forehand-sequencia.webp" target="_blank" rel="noopener">Ampliar sequência</a></figcaption></figure>
 <div class="steps">
  <article><h3>1. Monte</h3><p>Coloque dois alvos grandes do outro lado da rede e marque uma base para o aluno voltar após cada batida.</p></article>
- <article><h3>2. Rode a tarefa</h3><p>Alimente uma bola fácil por vez, alternando os lados. O aluno rebate na direção do alvo e retorna à base. Em grupo, faça rodízio de três bolas.</p></article>
+ <article><h3>2. Rode a tarefa</h3><p>Alimente uma bola fácil por vez, variando a distância no lado do forehand. O aluno rebate na direção do alvo e retorna à base. Em grupo, faça rodízio de três bolas.</p></article>
  <article><h3>3. Progrida</h3><p>Comece indicando o lado antes do lançamento. Depois, deixe o aluno ler a bola e escolher a direção. Se perder o equilíbrio, reduza o deslocamento.</p></article>
 </div><p class="result"><strong>Critério de sucesso:</strong> em 6 de 10 tentativas, rebater com equilíbrio e voltar à base antes da próxima alimentação. Só depois aumente a distância.</p>
 </section>
