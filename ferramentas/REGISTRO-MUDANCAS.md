@@ -8,6 +8,29 @@ Sem nomes reais de alunos ou de familiares aqui (o repositório é público).
 
 ---
 
+## 2026-12-04 · Claude: Família JK — de quem é, repetido entre formatos e escolha na prévia (pedido do João)
+
+**Pedido explícito do João para o `app-familia/`:** ler PDF, OFX, CSV e print de todos os
+bancos e dividir bem: de quem é o gasto, se já foi contado ou está repetido, e a categoria.
+
+- **Repetido entre formatos:** `txMatch(a,b,estrito)` com `nomesParecidos`/`palavrasDoNome`:
+  mesmo valor + mesma data + nome parecido = "possível repetido" (o mesmo extrato em PDF e
+  depois em OFX passava como novo). Só a mesma data. Dentro do mesmo arquivo continua estrito
+  (duas corridas iguais em dias diferentes entram). Origens diferentes não bloqueiam mais a
+  comparação. A prévia diz com qual lançamento parece repetido (`dupCom`). Novo campo
+  `formato` (pdf/ofx/csv/texto/foto) nos lançamentos novos; os antigos não mudam.
+- **De quem é:** coluna Portador/Titular da fatura em planilha (XP) e bloco de cada cartão na
+  fatura em PDF ("NOME - CARTÃO FINAL 1234", `pesDoNome`) definem o dono da linha; o que vocês
+  ensinaram continua valendo primeiro. "PIX KASSIANA" no meio do extrato da conta não troca dono.
+- **Prévia:** categoria e dono escolhidos linha a linha antes de salvar (`exSetLinha`, ensina
+  como a aba Categorias — `aprenderCat`/`aprenderPes`); resumo de quanto é de cada um; aviso
+  quando a linha é uma conta fixa do mês (`linhaEhConta`: COPEL = Luz, SANEPAR = Água, só para
+  Moradia). "✓ Marcar contas pagas" também reconhece esses apelidos (continua no botão).
+- Teste `testar-extratos-familiajk.cjs`: 46 verificações (dados fictícios). Base da família
+  idêntica; lançamentos já salvos não mudam.
+
+---
+
 ## 2026-12-04 · Claude: Família JK — leitor de extratos, categorias, parcelas, agenda, busca e comparação (pedido do João)
 
 **Pedido explícito do João para o `app-familia/`:** "faça todas as correções sugeridas e

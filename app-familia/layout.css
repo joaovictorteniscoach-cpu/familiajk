@@ -184,3 +184,9 @@ body.fit .mobile-cards td:before{font-size:14px}
 .cat-busca-lbl{display:block;margin:10px 0 4px;font-size:12px;color:var(--muted)}
 input.cat-busca{width:100%;max-width:440px;text-align:left;min-height:44px;font-size:14px}
 #parc-card .kpis{margin-top:10px}
+/* prévia da importação: categoria e dono de cada linha, um embaixo do outro */
+#extratoModal .ex-escolha{white-space:normal;min-width:118px}
+#extratoModal .ex-sel{display:flex;flex-direction:column;gap:4px;flex:1 1 170px;min-width:150px;max-width:220px;margin-left:auto}
+#extratoModal .ex-sel select{display:block;width:100%;max-width:none;font-size:12px}
+#extratoModal .ex-desc{display:block;text-align:left;white-space:normal}
+#extratoModal .ex-desc .tag,#extratoModal .ex-desc .duplicate-choice{display:block;margin-top:3px}
