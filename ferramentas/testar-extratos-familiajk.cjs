@@ -352,6 +352,115 @@ Compra no débito R$ 60,50`,
       return {nota:document.getElementById('cat-fora').textContent,igual:antes===JSON.stringify(D.contas.transacoes)};});
     ok('lançamento antigo fora da soma por engano: aparece no aviso e nada é alterado sozinho',
       /1 deles parecem compra comum/.test(av.nota)&&/CALCADOS/.test(av.nota)&&!/APLICACAO/.test(av.nota.split('compra comum')[1]||'')&&av.igual,av);
+    /* 9. repetido entre formatos (o mesmo extrato em PDF e depois em OFX) */
+    const dup=await p.evaluate(()=>{D.contas.transacoes=[];
+      const pdf='Extrato conta corrente\n01/11/2026 PIX ENVIADO MERCADO EXEMPLO -150,00\n02/11/2026 PIX RECEBIDO ALUNO EXEMPLO 300,00\n03/11/2026 ELECTRON DROGASIL TIN-000111 -60,50\n03/11/2026 UBER *TRIP -22,50\n05/11/2026 UBER *TRIP -22,50';
+      showExtratoPreview(parseTextExtrato(pdf),pdf,'pdf');exSaveTx();const n1=D.contas.transacoes.length;
+      const ofx='<OFX><STMTRS><BANKID>0341<ACCTID>12345<STMTTRN><DTPOSTED>20261101<TRNAMT>-150.00<FITID>1<MEMO>PIX TRANSF MERCADO EXEMPLO</STMTTRN><STMTTRN><DTPOSTED>20261102<TRNAMT>300.00<FITID>2<MEMO>PIX RECEB ALUNO EXEMPLO</STMTTRN><STMTTRN><DTPOSTED>20261103<TRNAMT>-60.50<FITID>3<MEMO>COMPRA CARTAO DEB DROGASIL</STMTTRN><STMTTRN><DTPOSTED>20261106<TRNAMT>-80.00<FITID>4<MEMO>POSTO EXEMPLO</STMTTRN></STMTRS></OFX>';
+      showExtratoPreview(parseOFX(ofx),ofx,'ofx');
+      const r={n1,linhas:extratoTxns.map(x=>[x.desc,x.duplicate,x.dupCom||'']),tela:document.getElementById('tbl-extrato').textContent};
+      exSaveTx();r.n2=D.contas.transacoes.length;
+      /* mesmo formato, dias diferentes: são outras corridas */
+      const csv1='Data,Valor,Identificador,Descrição\n30/10/2026,-22.50,u1,Uber Trip';showExtratoPreview(parseCSV(csv1),csv1,'csv');exSaveTx();
+      const csv2='Data,Valor,Identificador,Descrição\n01/11/2026,-22.50,u2,Uber Trip';showExtratoPreview(parseCSV(csv2),csv2,'csv');
+      r.outraCorrida=extratoTxns[0].duplicate;closeExtrato();return r;});
+    ok('mesmo arquivo: duas corridas de Uber iguais em dias diferentes entram as duas',dup.n1===5,dup.n1);
+    ok('PDF e depois OFX do mesmo extrato: as 3 linhas viram "parece repetido" e só a nova entra',
+      dup.linhas.slice(0,3).every(l=>l[1]==='possible'&&/já salvo/.test(l[2]))&&dup.linhas[3][1]===''&&dup.n2===6,dup);
+    ok('a prévia diz com qual lançamento parece repetido',/parece repetido — já salvo: PIX ENVIADO MERCADO/.test(dup.tela),dup.tela.slice(0,300));
+    ok('outro dia: não é repetido, mesmo com valor e nome iguais',dup.outraCorrida==='',dup.outraCorrida);
+
+    /* 10. de quem é: quem passou o cartão */
+    const dono=await p.evaluate(()=>{D.contas.transacoes=[];D.contas.pesMemory={};
+      const xp='Data;Estabelecimento;Portador;Valor;Parcela\n01/11/2026;IFOOD;JOAO EXEMPLO;R$ 45,90;-\n02/11/2026;POSTO SHELL;KASSIANA EXEMPLO;R$ 200,00;-';
+      showExtratoPreview(parseCSV(xp),xp,'csv');const a=extratoTxns.map(x=>x.pes);const sum=document.getElementById('ex-sum').textContent;closeExtrato();
+      const pdf='Fatura do cartão\nTotal da fatura R$ 300,00\nJOAO V EXEMPLO - CARTAO FINAL 1111\n01/11 IFOOD *RESTAURANTE 45,90\nKASSIANA S EXEMPLO - CARTAO FINAL 2222 (ADICIONAL)\n02/11 DROGASIL 60,00\n03/11 POSTO IPIRANGA 100,00';
+      showExtratoPreview(parseTextExtrato(pdf),pdf,'pdf');const b=extratoTxns.filter(x=>x.tipo!=='saldo').map(x=>x.pes);closeExtrato();
+      const conta='Extrato conta corrente\n01/11/2026 PIX ENVIADO KASSIANA EXEMPLO -100,00\n02/11/2026 MERCADO EXEMPLO -50,00';
+      D.contas.exPessoa='preto';try{localStorage.setItem('familiajk_eu','preto');}catch(e){}
+      showExtratoPreview(parseTextExtrato(conta),conta,'pdf');const c=extratoTxns.map(x=>x.pes);closeExtrato();
+      return {a,b,c,sum};});
+    ok('fatura da XP: cada compra fica com quem passou o cartão (Portador)',dono.a.join()==='preto,preta',dono.a);
+    ok('a prévia mostra quanto é de cada um',/de João.*R\$\s?45,90.*de Kassiana.*R\$\s?200,00/.test(dono.sum),dono.sum);
+    ok('fatura em PDF com um bloco por cartão: cada bloco fica com o dono do cartão',dono.b.join()==='preto,preta,preta',dono.b);
+    ok('extrato da conta: "PIX KASSIANA" no meio não troca o dono das outras linhas',dono.c.join()==='preto,preto',dono.c);
+
+    /* 11. escolher categoria e dono na própria prévia */
+    const esc=await p.evaluate(()=>{D.contas.transacoes=[];D.contas.catMemory={};D.contas.pesMemory={};
+      const csv='Data,Valor,Identificador,Descrição\n01/11/2026,-1500.00,a1,Pix - IMOVEIS FULANO\n02/11/2026,-90.00,a2,Pix - FULANO CABELEIREIRO';
+      showExtratoPreview(parseCSV(csv),csv,'csv');
+      exSetLinha(1,'cat','Serviços');exSetLinha(1,'pes','preta');
+      const prev=extratoTxns.map(x=>[x.cat,x.pes]);exSaveTx();
+      const salvo=D.contas.transacoes.map(x=>[x.cat,x.pes]);
+      const csv2='Data,Valor,Identificador,Descrição\n01/12/2026,-90.00,a3,Pix - FULANO CABELEIREIRO';
+      showExtratoPreview(parseCSV(csv2),csv2,'csv');const prox=[extratoTxns[0].cat,extratoTxns[0].pes];closeExtrato();
+      return {prev,salvo,prox,cat0:prev[0][0]};});
+    ok('prévia: trocar categoria e dono de uma linha vale para ela e é salvo assim',esc.prev[1].join()==='Serviços,preta'&&esc.salvo[1].join()==='Serviços,preta',esc);
+    ok('prévia: a próxima importação com o mesmo nome já vem com a escolha',esc.prox.join()==='Serviços,preta',esc.prox);
+    ok('aluguel (imóveis) cai em Moradia sozinho',esc.cat0==='Moradia',esc);
+
+    /* 12. conta fixa do mês: COPEL é a Luz da casa */
+    const fixa=await p.evaluate(()=>{D.contas.transacoes=[];
+      const luz=billsForMonth('casa').find(b=>norm(b.nome)==='luz');if(luz)pagoSet(luz.id,false);
+      const txt='Extrato conta corrente\n10/11/2026 COPEL DISTRIBUICAO -180,00\n11/11/2026 POSTO GASOLINA EXEMPLO -200,00';
+      showExtratoPreview(parseTextExtrato(txt),txt,'pdf');const tags=extratoTxns.map(x=>x.contaFixa||'');
+      exApplyPago();return {tags,paga:luz?pagoGet(luz.id):null};});
+    ok('"COPEL" no extrato é reconhecida como a conta de Luz; gasolina não vira a conta do gás',/^Luz/.test(fixa.tags[0])&&fixa.tags[1]==='',fixa);
+    ok('"✓ Marcar contas pagas" marca a Luz pela COPEL',fixa.paga===true,fixa);
+    const combinado=await p.evaluate(()=>{
+      D.contas.transacoes=[];D.contas.catMemory={};D.contas.pesMemory={};
+      const csv='Data;Estabelecimento;Portador;Valor;Parcela\n30/11/2026;SUPERMERCADO CONDOR;KASSIANA EXEMPLO;R$ 123,00;-';
+      showExtratoPreview(parseCSV(csv),csv,'csv');
+      const reconhecido=extratoTxns[0].pes;
+      exSetLinha(0,'cat','Serviços');exSetLinha(0,'pes','preto');exSaveTx();
+      const raw='<STMTRS><BANKID>001<ACCTID>1111<STMTTRN><DTPOSTED>20261130<TRNAMT>-123<FITID>c<NAME>SUPERMERCADO CONDOR</STMTTRN></STMTRS>'+
+        '<CCSTMTRS><BANKID>001<ACCTID>2222<STMTTRN><DTPOSTED>20261130<TRNAMT>-123<FITID>c<NAME>SUPERMERCADO CONDOR</STMTTRN>'+
+        '<STMTTRN><DTPOSTED>20261130<TRNAMT>-123<FITID>c2<NAME>SUPERMERCADO CONDOR</STMTTRN>'+
+        '<STMTTRN><DTPOSTED>20261201<TRNAMT>23<FITID>d<NAME>ESTORNO SUPERMERCADO</STMTTRN></CCSTMTRS>';
+      showExtratoPreview(parseOFX(raw),raw,'ofx');
+      exAllowDuplicate(2,true);exSetLinha(3,'cat','Serviços');exSetLinha(3,'pes','preta');
+      const prev=extratoTxns.map(x=>[x.tipo,x.fonte,x.duplicate,!!x.jaTem,x.amount]);
+      exSaveTx();const salvos=D.contas.transacoes.map(t=>[t.formato,t.portador,t.pes,t.cat,t.tipoMovimento]);
+      abrirVinculoEstorno(3);
+      const alvo=Array.from(document.getElementById('estorno-compra').options).find(o=>o.value==='2');
+      if(alvo){document.getElementById('estorno-compra').value=alvo.value;vincularEstorno();}
+      const liquidos=txSoma(D.contas.transacoes).map(t=>[t.mes,t.amount]);
+      return {reconhecido,prev,salvos,liquidos};
+    });
+    ok('Integração: portador e edição sobrevivem, OFX misto não confunde débito com compra de cartão, duplicata é revisável e estorno abate no mês original',
+      combinado.reconhecido==='preta'&&combinado.prev[0][2]===''&&combinado.prev[1][2]==='possible'&&combinado.prev[1][3]&&
+      !combinado.prev[2][3]&&combinado.prev[3][0]==='estorno'&&combinado.salvos[0].join()==='csv,preta,preto,Serviços,normal'&&
+      combinado.salvos[3][0]==='ofx'&&combinado.salvos[3][2]==='preta'&&combinado.liquidos.length===3&&combinado.liquidos.some(r=>r[0]==='nov/26'&&r[1]===-100),combinado);
+    const homonimos=await p.evaluate(()=>{
+      D.contas.transacoes=[];D.contas.catMemory={};D.contas.pesMemory={};
+      const csv='Data;Estabelecimento;Portador;Valor;Parcela\n30/11/2026;SUPERMERCADO CONDOR;KASSIANA EXEMPLO;R$ 123,00;-\n30/11/2026;SUPERMERCADO CONDOR;JOAO EXEMPLO;R$ 123,00;-';
+      showExtratoPreview(parseCSV(csv),csv,'csv');
+      const prev=extratoTxns.map(x=>x.jaTem);
+      exSaveTx();return {prev,gravados:D.contas.transacoes.map(x=>x.portador)};
+    });
+    ok('Cartões de titulares diferentes: mesmo nome, dia e valor não escondem nenhuma compra',
+      !homonimos.prev.some(Boolean)&&homonimos.gravados.join()==='preta,preto',homonimos);
+    await p.evaluate(()=>{
+      D.contas.transacoes=[];D.contas.nomesInvest=['CORRETORA EXEMPLO'];
+      showExtratoPreview([
+        {date:'01/12/2026',desc:'DESCRIÇÃO EXTENSA COM NOMEDEESTABELECIMENTOEXCEPCIONALMENTELONGO',amount:-999999999.99},
+        {date:'02/12/2026',desc:'PIX CORRETORA EXEMPLO',amount:-3500}
+      ],'Extrato da conta','csv');
+    });
+    for(const width of [320,375,390,430]){
+      await p.setViewportSize({width,height:844});
+      const layout=await p.evaluate(()=>{
+        const table=document.getElementById('tbl-extrato'),clip=table.parentElement;
+        const elems=[...table.querySelectorAll('.ex-sel select,.ex-transfer select,.ex-desc,td:last-child')];
+        const cells=elems.filter(e=>{const b=e.getBoundingClientRect();return b.width>0&&
+          (b.left<-1||b.right>innerWidth+1||e.scrollWidth>e.clientWidth+2||
+          (e.tagName==='SELECT'&&parseFloat(getComputedStyle(e).fontSize)<16));})
+          .map(e=>[e.tagName,e.className,e.textContent.slice(0,55),e.clientWidth,e.scrollWidth]);
+        return {cells,overflow:clip.scrollWidth>clip.clientWidth+2,controlCount:table.querySelectorAll('select').length};
+      });
+      ok('Prévia de importação a '+width+' px: rótulos, valor longo e campos sem corte',!layout.cells.length&&!layout.overflow&&layout.controlCount>=5,layout);
+    }
+    await p.evaluate(()=>closeExtrato());
     ok('sem erros de JavaScript',!errors.length,errors);
   }finally{await browser.close();server.close();}
   console.log('\n'+pass+' verificações de extratos e categorias · '+fail+' falha(s)');

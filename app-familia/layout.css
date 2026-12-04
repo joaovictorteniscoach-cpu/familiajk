@@ -247,3 +247,18 @@ section[data-tab="c-painel"] .month-progress .note{margin:7px 0 0}
 }
 section[data-tab="c-painel"]>.income-details{margin-bottom:14px}
 section[data-tab="c-painel"]>.income-details .income-metrics{margin-top:8px}
+/* prévia da importação: categoria e dono de cada linha, um embaixo do outro */
+#extratoModal .ex-escolha{white-space:normal;min-width:118px}
+#extratoModal .ex-sel{display:flex;flex-direction:column;gap:4px;flex:1 1 170px;min-width:150px;max-width:220px;margin-left:auto}
+#extratoModal .ex-sel select{display:block;width:100%;max-width:none;font-size:16px}
+#extratoModal .ex-desc{display:block;text-align:left;white-space:normal}
+#extratoModal .ex-desc .tag,#extratoModal .ex-desc .duplicate-choice{display:block;margin-top:3px}
+
+#extratoModal .ex-transfer{display:grid;gap:4px;margin-top:6px;min-width:0}
+#extratoModal .ex-transfer select{width:100%;max-width:100%;font-size:16px}
+@media(max-width:640px){
+  #extratoModal .ex-desc{width:100%;overflow-wrap:anywhere}
+  #extratoModal .ex-escolha{min-width:0;flex-wrap:wrap;gap:4px}
+  #extratoModal .ex-sel{margin:0;min-width:0;max-width:none;flex:1 0 100%}
+  #extratoModal .ex-sel select{min-height:36px}
+}
