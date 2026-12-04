@@ -507,7 +507,7 @@ function enviar(){
 
 /* ---- tela ---- */
 function abrir(){
- if(st.aberto)return;st.aberto=true;st.pend=null;vozGuardada=null;
+ if(st.aberto)return;st.aberto=true;st.pend=null;
  const p=porId('va-painel');p.hidden=false;document.body.classList.add('va-aberto');
  porId('va-conversa').replaceChildren();porId('va-texto').value='';
  const nome=String((eu()&&eu().nome)||'').split(' ')[0];
