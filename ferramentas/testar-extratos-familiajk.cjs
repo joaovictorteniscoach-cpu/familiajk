@@ -1,0 +1,292 @@
+/* Família JK — leitor de extratos, categorias, parcelas, agenda, busca e
+   comparação com o mês anterior. Só dados fictícios, no formato de cada banco;
+   nenhuma conexão com a nuvem da família. */
+const {chromium}=require('playwright');
+const fs=require('node:fs'),path=require('node:path'),http=require('node:http');
+const root=path.resolve(__dirname,'..');
+const server=http.createServer((req,res)=>{
+  let f=path.join(root,new URL(req.url,'http://localhost').pathname);if(f.endsWith('/'))f+='index.html';
+  if(!f.startsWith(root+path.sep))return res.writeHead(403).end();
+  try{res.setHeader('Content-Type',f.endsWith('.js')?'text/javascript':f.endsWith('.css')?'text/css':'text/html');res.end(fs.readFileSync(f));}catch{res.writeHead(404).end();}
+});
+let pass=0,fail=0;
+const ok=(n,c,x)=>{if(c){pass++;console.log('✅ '+n);}else{fail++;console.log('❌ '+n+(x!==undefined?' → '+JSON.stringify(x).slice(0,600):''));}};
+/* [descrição, valor, categoria esperada, tipo esperado (opcional)] */
+const CASOS=[
+// [descrição, valor, categoria esperada, tipo esperado (opcional)]
+['IFOOD *IFOOD',-45.9,'Alimentação'],['IFD*RESTAURANTE EXEMPLO',-38,'Alimentação'],['UBER *TRIP',-22.5,'Transporte'],
+['UBER *EATS',-41,'Alimentação'],['99APP *99POP',-18,'Transporte'],['99FOOD',-33,'Alimentação'],
+['NETFLIX.COM',-55.9,'Assinaturas'],['SPOTIFY',-21.9,'Assinaturas'],['AMAZON PRIME CANAIS',-14.9,'Assinaturas'],
+['AMAZONPRIMEBR',-19.9,'Assinaturas'],['AMAZON MKTPLACE',-120,'Compras'],['APPLE.COM/BILL',-9.9,'Assinaturas'],
+['GOOGLE *YOUTUBEPREMIUM',-24.9,'Assinaturas'],['MERCADOLIVRE*VENDEDOR',-89,'Compras'],['MERCADO PAGO *LOJA',-50,'Compras'],['MERCADO PAGO',-50,'Serviços'],
+['SUPERMERCADO CONDOR',-310,'Mercado'],['ATACADAO SA',-450,'Mercado'],['ASSAI ATACADISTA',-280,'Mercado'],
+['FESTVAL TIN-001073',-150,'Mercado'],['ELECTRON FESTVAL TIN-001073',-150,'Mercado'],['MUFFATO',-200,'Mercado'],
+['POSTO IPIRANGA',-200,'Combustível'],['AUTO POSTO EXEMPLO',-180,'Combustível'],['SHELL SELECT',-25,'Combustível'],
+['PETROBRAS DISTRIBUIDORA',-220,'Combustível'],['DISTRIBUIDORA EXEMPLO',-95,'Bebidas'],['ZE DELIVERY',-80,'Bebidas'],
+['ADEGA DO BAIRRO',-60,'Bebidas'],['CHOPP BRAHMA EXPRESS',-120,'Bebidas'],
+['DROGASIL',-60,'Saúde'],['DROGARIA SAO PAULO',-45,'Saúde'],['RAIA DROGASIL',-70,'Saúde'],['FARMACIA EXEMPLO',-30,'Saúde'],
+['UNIMED CURITIBA',-650,'Saúde'],['SMARTFIT',-119,'Saúde'],['CLINICA ODONTO',-300,'Saúde'],['LABORATORIO EXEMPLO',-90,'Saúde'],
+['COPEL DISTRIBUICAO',-180,'Moradia'],['SANEPAR',-120,'Moradia'],['CONDOMINIO RESIDENCIAL',-600,'Moradia'],
+['ALUGUEL APTO',-2000,'Moradia'],['VIVO FIBRA',-120,'Moradia'],['CLARO NET VIRTUA',-150,'Moradia'],['ULTRAGAZ',-130,'Moradia'],
+['IPTU 2026 PARCELA 3',-150,'Moradia'],
+['OFICINA MECANICA DO ZE',-450,'Manutenção do carro'],['BORRACHARIA',-40,'Manutenção do carro'],['LAVA JATO EXEMPLO',-50,'Manutenção do carro'],
+['ESTACIONAMENTO SHOPPING',-15,'Transporte'],['SEM PARAR',-60,'Transporte'],['DETRAN PR LICENCIAMENTO',-180,'Transporte'],['IPVA 2026',-900,'Transporte'],
+['PORTO SEGURO AUTO',-250,'Seguro'],['SEGURO DE VIDA',-80,'Seguro'],
+['ESCOLA EXEMPLO MENSALIDADE',-900,'Educação'],['UDEMY',-30,'Educação'],['LIVRARIA CULTURA',-80,'Educação'],
+['CINEMARK',-60,'Lazer'],['HOTEL PRAIA',-500,'Lazer'],['AIRBNB',-800,'Lazer'],['LATAM AIRLINES',-1200,'Lazer'],['STEAM PURCHASE',-50,'Lazer'],
+['HAVAN',-200,'Compras'],['SHOPEE',-60,'Compras'],['RENNER',-180,'Compras'],['CENTAURO',-250,'Compras'],['CALCADOS BEIRA RIO',-150,'Compras','normal'],
+['LOJAS AMERICANAS',-80,'Compras'],['MAGAZINE LUIZA',-300,'Compras'],['KABUM',-400,'Compras'],
+['CONTABILIDADE EXEMPLO',-350,'Empresa'],['DAS SIMPLES NACIONAL',-180,'Empresa'],['ALUGUEL DE QUADRA',-400,'Empresa'],['MATERIAL ESPORTIVO',-200,'Empresa'],
+['BARBEARIA DO JOAO',-50,'Serviços'],['SALAO DE BELEZA',-120,'Serviços'],['CORREIOS',-30,'Serviços'],['CARTORIO 2 OFICIO',-60,'Serviços'],
+['TARIFA PACOTE SERVICOS',-35,'Tarifas/Impostos'],['IOF COMPRA EXTERIOR',-3.5,'Tarifas/Impostos'],['JUROS CHEQUE ESPECIAL',-20,'Tarifas/Impostos'],
+['ANUIDADE CARTAO',-30,'Tarifas/Impostos'],['DARF IRPF',-500,'Tarifas/Impostos'],
+['PETZ',-180,'Pets'],['COBASI',-150,'Pets'],['CLINICA VETERINARIA',-200,'Pets'],
+['PADARIA DAS FLORES',-25,'Alimentação'],['CASA DAS CARNES',-120,'Mercado'],['LOJA DAS MEIAS',-40,'Compras'],
+['PANIFICADORA CEARA',-20,'Alimentação'],['RESTAURANTE OCEANO',-90,'Alimentação'],['BARRACA DA PRAIA',-40,'Outros'],['C&A MODAS',-90,'Compras'],['CEA LOJA 123',-90,'Compras'],
+['PIX ENVIADO DULCINEIA SILVA',-100,'Outros','normal'],['PIX ENVIADO MARIA EXEMPLO',-100,'Outros','normal'],
+['PIX ENVIADO ALCANTARA SERVICOS',-100,'Outros','normal'],['BALCAO DO CHOPP',-50,'Bebidas'],
+['CONCURSO PUBLICO INSCRICAO',-120,'Educação'],['CURSO DE INGLES',-300,'Educação'],
+['PAG*JOSEDASILVA',-30,'Outros'],['PAGSEGURO *ACAI',-25,'Alimentação'],['SUMUP *SORVETERIA',-18,'Alimentação'],
+['STONE*BAR DO ZE',-60,'Alimentação'],['CIELO*LANCHONETE',-30,'Alimentação'],
+['PAGAMENTO FATURA CARTAO',-3000,'Cartão de crédito','cartao'],['PGTO FATURA NUBANK',-2500,'Cartão de crédito','cartao'],
+['APLICACAO CDB',-1000,'Outros','invest'],['RESGATE TESOURO DIRETO',1000,'Entradas'],['PIX RECEBIDO ALUNO EXEMPLO',300,'Entradas'],
+['SALARIO',5000,'Entradas'],['RENDIMENTO POUPANCA',12,'Entradas'],
+['GAS NATURAL COMPAGAS',-90,'Moradia'],['GASOLINA',-200,'Combustível'],['NET SERVICOS',-130,'Moradia'],['NETSHOES',-200,'Compras'],
+['MC DONALDS',-40,'Alimentação'],['BURGER KING',-45,'Alimentação'],['STARBUCKS',-25,'Alimentação'],['CAFE DO PONTO',-12,'Alimentação'],
+['OTICA EXEMPLO',-400,'Saúde'],['ACADEMIA DE TENIS EXEMPLO',-200,'Saúde'],['NATACAO INFANTIL',-250,'Saúde'],
+['LIGHT ENERGIA',-200,'Moradia'],['DELIGHT SOBREMESAS',-30,'Alimentação'],['METROPOLE MODAS',-150,'Compras'],
+['PARQUE DAS AGUAS ESTACIONAMENTO',-20,'Transporte'],['AGUA MINERAL EXEMPLO',-15,'Mercado'],
+['HORTIFRUTI EXEMPLO',-60,'Mercado'],['ACOUGUE BOI',-90,'Mercado'],
+['RECARGA CELULAR TIM',-30,'Moradia'],['CLARO RECARGA',-20,'Moradia'],
+['WELLHUB',-80,'Saúde'],['CHATGPT SUBSCRIPTION',-110,'Assinaturas'],['OPENAI *CHATGPT',-110,'Assinaturas'],
+['PAGAMENTO DE BOLETO EXEMPLO LTDA',-300,'Outros'],['TRANSFERENCIA ENVIADA',-500,'Outros'],['SAQUE 24H',-200,'Outros'],
+['BOLETO PAGO NU PAGAMENTOS SA',-2500,'Cartão de crédito','cartao'],['Transferência enviada pelo Pix - FULANO - NU PAGAMENTOS - IP',-100,'Outros','normal'],
+['BOLETO PAGO PORTOSEG S A CFI',-1800,'Cartão de crédito','cartao'],['PORTO SEGURO CIA DE SEGUROS GERAIS',-250,'Seguro','normal'],
+['PAGAMENTO FATURA CARTAO XP',-3000,'Cartão de crédito','cartao'],['ITAUCARD PAGAMENTO',-900,'Cartão de crédito','cartao'],
+['RESGATE RDB',-1,'Outros','invest'],['APLIC AUTOMATICA',-500,'Outros','invest'],['LCI BANCO EXEMPLO',-1000,'Outros','invest'],
+['DAS - SIMPLES NACIONAL',-180,'Empresa'],['PAGAMENTO DAS',-80,'Empresa'],['DAS MEI',-75,'Empresa'],
+['DROGA RAIA',-50,'Saúde'],['METRO SP',-5,'Transporte'],['BILHETE METRO',-5,'Transporte'],
+];
+const ARQ={
+nubank_conta:{csv:`Data,Valor,Identificador,Descrição
+01/11/2026,-45.90,a1b2-0001,Compra no débito - IFOOD
+02/11/2026,300.00,a1b2-0002,Transferência recebida pelo Pix - ALUNO EXEMPLO - •••.000.000-•• - BANCO EXEMPLO
+03/11/2026,-1200.00,a1b2-0003,Pagamento de fatura
+04/11/2026,-80.00,a1b2-0004,Transferência enviada pelo Pix - POSTO EXEMPLO LTDA - 00.000.000/0001-00`,
+  esp:[[-45.9,'01/11/2026','Alimentação'],[300,'02/11/2026','Entradas'],["fora","03/11/2026","Cartão de crédito"],[-80,'04/11/2026','Combustível']]},
+nubank_cartao:{csv:`date,title,amount
+2026-11-01,Ifood *Restaurante,45.90
+2026-11-03,Posto Ipiranga,200.00
+2026-11-05,Pagamento recebido,-2500.00
+2026-11-06,Netflix.Com,55.90`,
+  esp:[[-45.9,'01/11/2026','Alimentação'],[-200,'03/11/2026','Combustível'],['fora','05/11/2026','Cartão de crédito'],[-55.9,'06/11/2026','Assinaturas']]},
+inter:{csv:`Extrato Conta Corrente
+Conta ;00000000
+Período ;01/11/2026 a 30/11/2026
+Saldo ;1.000,00
+
+Data Lançamento;Histórico;Descrição;Valor;Saldo
+01/11/2026;Pix enviado ;Mercado Exemplo;-150,00;850,00
+02/11/2026;Pix recebido;Aluno Exemplo;300,00;1.150,00
+03/11/2026;Compra no debito;Drogasil;-60,50;1.089,50`,
+  esp:[[-150,'01/11/2026','Mercado'],[300,'02/11/2026','Entradas'],[-60.5,'03/11/2026','Saúde']]},
+c6:{csv:`Data Lançamento,Data Contábil,Título,Descrição,Entrada(R$),Saída(R$),Saldo do Dia(R$)
+01/11/2026,01/11/2026,Pix enviado,Mercado Exemplo,0.00,150.00,850.00
+02/11/2026,02/11/2026,Pix recebido,Aluno Exemplo,300.00,0.00,1150.00
+03/11/2026,03/11/2026,Débito de Cartão,Drogasil,0.00,60.50,1089.50`,
+  esp:[[-150,'01/11/2026','Mercado'],[300,'02/11/2026','Entradas'],[-60.5,'03/11/2026','Saúde']]},
+itau_csv:{csv:`01/11/2026;PIX ENVIADO MERCADO EXEMPLO;-150,00
+02/11/2026;PIX RECEBIDO ALUNO EXEMPLO;300,00
+03/11/2026;ELECTRON DROGASIL TIN-000111;-60,50`,
+  esp:[[-150,'01/11/2026','Mercado'],[300,'02/11/2026','Entradas'],[-60.5,'03/11/2026','Saúde']]},
+bradesco:{csv:`Extrato de: Agência: 0000 | Conta: 00000-0
+Data;Histórico;Docto.;Crédito (R$);Débito (R$);Saldo (R$)
+01/11/2026;SALDO ANTERIOR;;;;1.000,00
+01/11/2026;PIX ENVIADO MERCADO EXEMPLO;0001;;150,00;850,00
+02/11/2026;PIX RECEBIDO ALUNO EXEMPLO;0002;300,00;;1.150,00
+03/11/2026;COMPRA DEBITO DROGASIL;0003;;60,50;1.089,50`,
+  esp:[[-150,'01/11/2026','Mercado'],[300,'02/11/2026','Entradas'],[-60.5,'03/11/2026','Saúde']]},
+bb:{csv:`"Data","Lançamento","Detalhes","N° documento","Valor","Tipo Lançamento"
+"31/10/2026","Saldo Anterior","","","1000,00",""
+"01/11/2026","Pix - Enviado","01/11 10:00 Mercado Exemplo","0001","-150,00","Saída"
+"02/11/2026","Pix - Recebido","02/11 11:00 Aluno Exemplo","0002","300,00","Entrada"
+"03/11/2026","Compra com Cartão","03/11 12:00 DROGASIL","0003","-60,50","Saída"`,
+  esp:[[-150,'01/11/2026','Mercado'],[300,'02/11/2026','Entradas'],[-60.5,'03/11/2026','Saúde']]},
+xp_cartao:{csv:`Data;Estabelecimento;Portador;Valor;Parcela
+01/11/2026;IFOOD *RESTAURANTE;JOAO EXEMPLO;R$ 45,90;-
+03/11/2026;AMAZON MKTPLACE;JOAO EXEMPLO;R$ 120,00;2 de 5
+05/11/2026;Pagamentos Validos Normais;JOAO EXEMPLO;-R$ 2.500,00;-`,
+  esp:[[-45.9,'01/11/2026','Alimentação'],[-120,'03/11/2026','Compras'],['fora','05/11/2026','Cartão de crédito']]},
+xp_conta_pdf:{txt:`Extrato XP
+Data Descrição Valor Saldo
+01/11/2026 PIX ENVIADO MERCADO EXEMPLO -R$ 150,00 R$ 850,00
+02/11/2026 PIX RECEBIDO ALUNO EXEMPLO R$ 300,00 R$ 1.150,00
+03/11/2026 PAGAMENTO FATURA CARTAO XP -R$ 1.000,00 R$ 150,00
+04/11/2026 TED ENVIADA CONTABILIDADE EXEMPLO -R$ 350,00 R$ -200,00`,
+  esp:[[-150,'01/11/2026','Mercado'],[300,'02/11/2026','Entradas'],['fora','03/11/2026','Cartão de crédito'],[-350,'04/11/2026','Empresa']]},
+nubank_fatura_pdf:{txt:`Nubank
+Resumo da fatura atual
+Pagamento mínimo R$ 300,00
+TRANSAÇÕES DE 01 NOV A 30 NOV
+01 NOV Ifood *Restaurante R$ 45,90
+05 NOV Pagamento em 05 NOV −R$ 2.500,00
+07 NOV Amazon - Parcela 2/5 R$ 120,00
+08 NOV Uber *Trip R$ 22,50`,
+  esp:[[-45.9,'01/11/2026','Alimentação'],['fora','05/11/2026','Cartão de crédito'],[-120,'07/11/2026','Compras'],[-22.5,'08/11/2026','Transporte']]},
+porto_fatura_pdf:{txt:`Porto Bank
+Total da fatura R$ 1.000,00
+Data Descrição Valor
+01/11 IFOOD *RESTAURANTE 45,90
+02/11 POSTO SHELL 200,00
+05/11 PAGAMENTO -2.500,00
+06/11 DROGASIL 3/6 60,00`,
+  esp:[[-45.9,'01/11/2026','Alimentação'],[-200,'02/11/2026','Combustível'],['fora','05/11/2026','Cartão de crédito'],[-60,'06/11/2026','Saúde']]},
+bradesco_pdf:{txt:`Bradesco Extrato
+Data Histórico Docto. Crédito (R$) Débito (R$) Saldo (R$)
+01/11/2026 TRANSFERENCIA PIX DES: MERCADO EXEMPLO 0001 150,00 850,00
+02/11/2026 TRANSFERENCIA PIX REM: ALUNO EXEMPLO 0002 300,00 1.150,00
+03/11/2026 VISA ELECTRON DROGASIL 0003 60,50 1.089,50`,
+  esp:[[-150,'01/11/2026','Mercado'],[300,'02/11/2026','Entradas'],[-60.5,'03/11/2026','Saúde']]},
+ofx:{ofx:`OFXHEADER:100
+<OFX><BANKMSGSRSV1><STMTTRNRS><STMTRS><BANKACCTFROM><BANKID>0001<ACCTID>12345<ACCTTYPE>CHECKING</BANKACCTFROM><BANKTRANLIST>
+<STMTTRN><TRNTYPE>DEBIT<DTPOSTED>20261101120000[-3:BRT]<TRNAMT>-150.00<FITID>1<MEMO>PIX ENVIADO MERCADO EXEMPLO</STMTTRN>
+<STMTTRN><TRNTYPE>CREDIT<DTPOSTED>20261102<TRNAMT>300.00<FITID>2<MEMO>PIX RECEBIDO ALUNO EXEMPLO</STMTTRN>
+<STMTTRN><TRNTYPE>DEBIT<DTPOSTED>20261103<TRNAMT>-60.50<FITID>3<MEMO>COMPRA DROGASIL</STMTTRN>
+</BANKTRANLIST></STMTRS></STMTTRNRS></BANKMSGSRSV1></OFX>`,
+  esp:[[-150,'01/11/2026','Mercado'],[300,'02/11/2026','Entradas'],[-60.5,'03/11/2026','Saúde']]},
+pdf_itau:{txt:`Extrato conta corrente
+Agência 0000 Conta 00000-0
+data lançamentos valor (R$) saldo (R$)
+31/10/2026 SALDO ANTERIOR 1.000,00
+01/11/2026 PIX ENVIADO MERCADO EXEMPLO -150,00
+01/11/2026 SALDO DO DIA 850,00
+02/11/2026 PIX RECEBIDO ALUNO EXEMPLO 300,00
+03/11/2026 ELECTRON DROGASIL TIN-000111 -60,50
+04/11/2026 TAR PACOTE SERVICOS -35,00`,
+  esp:[[-150,'01/11/2026','Mercado'],[300,'02/11/2026','Entradas'],[-60.5,'03/11/2026','Saúde'],[-35,'04/11/2026','Tarifas/Impostos']]},
+pdf_fatura:{txt:`Resumo da fatura
+Total da fatura R$ 1.234,56
+Lançamentos: compras e saques
+01/11 IFOOD *RESTAURANTE 45,90 0,00
+03/11 POSTO IPIRANGA 200,00 0,00
+05/11 PAGAMENTO EFETUADO -2.500,00 0,00
+06/11 NETFLIX.COM 55,90 0,00
+07/11 AMAZON MKTPLACE 2/5 120,00 0,00`,
+  esp:[[-45.9,'01/11/2026','Alimentação'],[-200,'03/11/2026','Combustível'],['fora','05/11/2026','Cartão de crédito'],[-55.9,'06/11/2026','Assinaturas'],[-120,'07/11/2026','Compras']]},
+foto_app:{txt:`Hoje, 2 de novembro
+Mercado Exemplo
+Compra no débito R$ 150,00
+Aluno Exemplo
+Pix recebido R$ 300,00
+1 de novembro
+Drogasil
+Compra no débito R$ 60,50`,
+  esp:[[-150,'02/11/2026','Mercado'],[300,'02/11/2026','Entradas'],[-60.5,'01/11/2026','Saúde']]},
+};
+(async()=>{
+  await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;
+  const browser=await chromium.launch({executablePath:process.env.JV_BROWSER||(fs.existsSync('/usr/bin/chromium')?'/usr/bin/chromium':chromium.executablePath()),args:['--no-sandbox']});
+  const errors=[];
+  try{
+    const ctx=await browser.newContext({viewport:{width:393,height:852},serviceWorkers:'block'});
+    await ctx.route('**/*',route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
+    const p=await ctx.newPage();p.on('pageerror',e=>errors.push(e.message));p.on('dialog',d=>d.dismiss());
+    await p.clock.install({time:new Date('2026-12-04T10:00:00')});
+    await p.goto(origin+'/app-familia/');await p.clock.runFor(800);
+    await p.evaluate(()=>{D.contas.transacoes=[];D.contas.catMemory={};D.contas.meusNomes=[];D.contas.nomesInvest=[];});
+
+    /* 1. categorias */
+    const r=await p.evaluate(C=>C.map(([d,v,e,t])=>({d,v,e,t,c:categorize(d,v),tp:tipoTx(d,v)})),CASOS);
+    const erradas=r.filter(x=>x.c!==x.e||(x.t&&x.t!==x.tp));
+    ok('categorias: '+(r.length-erradas.length)+' de '+r.length+' certas',!erradas.length,erradas.map(x=>[x.d,x.e,x.t,x.c,x.tp]));
+    ok('"CALÇADOS" e "DULCINÉIA" não saem da soma como se fossem LCA/LCI',
+      r.filter(x=>/CALCADOS|DULCINEIA|ALCANTARA/.test(x.d)).every(x=>x.tp==='normal'));
+
+    /* 2. cada banco */
+    for(const [nome,a] of Object.entries(ARQ)){
+      const res=await p.evaluate(a=>{
+        const t=a.ofx?parseOFX(a.ofx):a.csv!=null?parseCSV(a.csv):parseTextExtrato(a.txt);
+        showExtratoPreview(t,a.ofx||a.csv||a.txt);
+        const out=extratoTxns.filter(x=>x.tipo!=='saldo').map(x=>({d:x.date,desc:x.desc,v:x.amount,c:x.cat,fora:txIgnorado(x)}));
+        closeExtrato();return out;},a);
+      const prob=[];
+      a.esp.forEach((e,i)=>{const x=res[i];if(!x){prob.push('falta '+JSON.stringify(e));return;}
+        const vOk=e[0]==='fora'?x.fora:(Math.abs(x.v-e[0])<0.01&&!x.fora);
+        if(!(vOk&&x.d===e[1]&&x.c===e[2]))prob.push({veio:[x.desc,x.v,x.d,x.c,x.fora?'fora':''],esperado:e});});
+      if(res.length>a.esp.length)prob.push({sobrou:res.slice(a.esp.length).map(x=>[x.desc,x.v])});
+      ok('extrato '+nome+': '+a.esp.length+' linha(s) com valor, data e categoria certos',!prob.length,prob);
+    }
+
+    /* 3. conta do Nubank com "Pagamento de fatura" continua sendo conta */
+    const conta=await p.evaluate(()=>{
+      const csv='Data,Valor,Identificador,Descrição\n01/11/2026,250.00,x1,Crédito em conta\n03/11/2026,-1200.00,x3,Pagamento de fatura\n04/11/2026,180.00,x4,Pix - ALUNO EXEMPLO';
+      showExtratoPreview(parseCSV(csv),csv);
+      const o={fat:document.getElementById('ex-fatura').checked,v:extratoTxns.map(x=>x.amount),fonte:extratoTxns.map(x=>x.fonte)};closeExtrato();return o;});
+    ok('conta do Nubank com "Pagamento de fatura": não vira fatura e entradas continuam entradas',
+      !conta.fat&&conta.v[0]===250&&conta.v[2]===180&&conta.fonte.every(f=>f==='conta'),conta);
+
+    /* 4. nada é gravado sem tocar em Salvar; salvar não duplica */
+    const grav=await p.evaluate(()=>{
+      const csv='date,title,amount\n2026-10-03,Loja Exemplo - Parcela 1/4,100.00\n2026-10-05,Ifood,40.00';
+      showExtratoPreview(parseCSV(csv),csv);const antes=D.contas.transacoes.length;closeExtrato();
+      const sem=D.contas.transacoes.length===antes;
+      showExtratoPreview(parseCSV(csv),csv);exSaveTx();const n1=D.contas.transacoes.length;
+      showExtratoPreview(parseCSV(csv),csv);exSaveTx();const n2=D.contas.transacoes.length;
+      return {sem,n1,n2};});
+    ok('prévia não grava nada; salvar grava uma vez e reimportar não duplica',grav.sem&&grav.n1===2&&grav.n2===2,grav);
+
+    /* 5. parcelas que ainda vão cair */
+    const parc=await p.evaluate(()=>{
+      const csv='date,title,amount\n2026-11-03,Loja Exemplo - Parcela 2/4,100.00\n2026-11-08,Curso Exemplo 3/3,50.00';
+      showExtratoPreview(parseCSV(csv),csv);exSaveTx();
+      D.contas.transacoes.push({_k:'t-conta',date:'01/11/2026',mes:'nov/26',desc:'PIX DES: FULANO 01/11',amount:-80,cat:'Outros',pes:'ambos',nc:false,fonte:'conta'});
+      const r=parcelasFuturas();renderParcelas();
+      return {itens:r.itens.map(x=>[x.n,x.t,x.faltam,x.resto]),meses:r.meses,porMes:r.porMes,total:r.total,
+        tela:document.getElementById('parc-box').textContent};});
+    ok('parcelas: a 2/4 de outubro e novembro conta uma vez só e faltam 2 (dez e jan)',
+      parc.itens.length===1&&parc.itens[0][0]===2&&parc.itens[0][2]===2&&parc.total===200&&parc.meses.join()==='dez/26,jan/27',parc);
+    ok('parcelas: data no fim do nome no extrato da conta não vira parcela',!parc.itens.some(x=>x[1]===11),parc.itens);
+    ok('parcelas aparecem na aba Cartões',/Ainda falta pagar/.test(parc.tela),parc.tela);
+    ok('parcelaDe entende "2 de 5", "Parcela 2/5" e "2/5" no fim',await p.evaluate(()=>
+      ['AMAZON 2 de 5'.replace(' 2 de',' parc 2 de'),'Amazon - Parcela 2/5','AMAZON MKTPLACE 2/5'].every(d=>{const x=parcelaDe(d);return x&&x.n===2&&x.t===5;})
+      &&parcelaDe('RESTAURANTE 1 DE MAIO')===null&&parcelaDe('PADARIA 10/05 EXEMPLO')===null));
+
+    /* 6. agenda dos vencimentos */
+    const ics=await p.evaluate(()=>{
+      const t=icsVencimentos([{id:'a1',nome:'Luz',grupo:'Casa',dia:10},{id:'a2',nome:'Aluguel, apto',grupo:'Casa',dia:31},{id:'a3',nome:'Escola',grupo:'João',dia:30}],new Date(2027,1,3));
+      return {t,lista:agendaVencimentos().length};});
+    ok('agenda: um evento por conta, todo mês, com aviso na véspera e no dia',
+      (ics.t.match(/BEGIN:VEVENT/g)||[]).length===3&&/RRULE:FREQ=MONTHLY;BYMONTHDAY=10/.test(ics.t)&&(ics.t.match(/TRIGGER:-PT15H/g)||[]).length===3&&(ics.t.match(/TRIGGER:PT9H/g)||[]).length===3,ics.t);
+    ok('agenda: dia 31 vira último dia do mês; dia 30 em fevereiro começa em março',
+      /BYMONTHDAY=-1/.test(ics.t)&&/DTSTART;VALUE=DATE:20270228/.test(ics.t)&&/DTSTART;VALUE=DATE:20270330/.test(ics.t),ics.t);
+    ok('agenda: nenhum valor em reais e vírgula escapada',!/R\$|\d+,\d{2}/.test(ics.t)&&/Aluguel\\, apto/.test(ics.t));
+    ok('agenda: usa as contas com dia de vencimento',ics.lista>0,ics.lista);
+
+    /* 7. busca e comparação com o mês anterior */
+    const cat=await p.evaluate(()=>{
+      D.contas.transacoes=[
+        {_k:'a',date:'05/10/2026',mes:'out/26',desc:'FARMACIA EXEMPLO',amount:-100,cat:'Saúde',pes:'ambos',fonte:'conta'},
+        {_k:'b',date:'06/10/2026',mes:'out/26',desc:'MERCADO EXEMPLO',amount:-200,cat:'Mercado',pes:'ambos',fonte:'conta'},
+        {_k:'c',date:'05/11/2026',mes:'nov/26',desc:'FARMACIA EXEMPLO',amount:-150,cat:'Saúde',pes:'ambos',fonte:'conta'},
+        {_k:'d',date:'07/11/2026',mes:'nov/26',desc:'POSTO EXEMPLO',amount:-45.9,cat:'Combustível',pes:'ambos',fonte:'conta'}];
+      irPara('c-categorias');onCatMes('Todos');onCatBusca('farmácia');
+      const linhas=document.querySelectorAll('#tbl-cat-lanc tr').length-1,nota1=document.getElementById('cat-busca-nota').textContent;
+      onCatBusca('45,90');const l2=document.querySelectorAll('#tbl-cat-lanc tr').length-1;
+      onCatBusca('');onCatMes('nov/26');
+      return {linhas,nota1,l2,comp:document.getElementById('cat-comp-nota').textContent,resumo:document.getElementById('tbl-cat-resumo').textContent};});
+    ok('busca por nome acha as 2 farmácias e soma o gasto',cat.linhas===2&&/Achei 2/.test(cat.nota1)&&/250,00/.test(cat.nota1),cat);
+    ok('busca por valor ("45,90") acha o posto',cat.l2===1,cat);
+    ok('comparação com out/26: total, a mais em Saúde e Mercado sem gasto',/Comparado com out\/26/.test(cat.comp)&&/gastou R\$\s?104,10 a menos/.test(cat.comp)&&/Mercado/.test(cat.comp)&&/▲/.test(cat.resumo),cat);
+    /* 8. o que já estava salvo fora da soma por engano: só avisa, não mexe */
+    const av=await p.evaluate(()=>{D.contas.transacoes=[
+      {_k:'1',date:'03/11/2026',mes:'nov/26',desc:'CALCADOS EXEMPLO',amount:-150,cat:'Outros',pes:'ambos',nc:true,fonte:'conta'},
+      {_k:'2',date:'03/11/2026',mes:'nov/26',desc:'APLICACAO CDB',amount:-500,cat:'Outros',pes:'ambos',nc:true,fonte:'conta'}];
+      const antes=JSON.stringify(D.contas.transacoes);onCatMes('Todos');
+      return {nota:document.getElementById('cat-fora').textContent,igual:antes===JSON.stringify(D.contas.transacoes)};});
+    ok('lançamento antigo fora da soma por engano: aparece no aviso e nada é alterado sozinho',
+      /1 deles parecem compra comum/.test(av.nota)&&/CALCADOS/.test(av.nota)&&!/APLICACAO/.test(av.nota.split('compra comum')[1]||'')&&av.igual,av);
+    ok('sem erros de JavaScript',!errors.length,errors);
+  }finally{await browser.close();server.close();}
+  console.log('\n'+pass+' verificações de extratos e categorias · '+fail+' falha(s)');
+  process.exit(fail?1:0);
+})().catch(e=>{console.error(e);server.close();process.exit(1);});

@@ -47,4 +47,18 @@ Backups e links completos podem conter a lixeira e seus registros recuperáveis.
 
 ## Instalação
 
-Faça um backup no aplicativo atual. Extraia o ZIP e envie todo o conteúdo ao mesmo site do Netlify. Mantenha o endereço para preservar a memória local do navegador. Nenhuma publicação no GitHub ou alteração do site em produção foi feita nesta revisão.
+Esta seção valia para a época do ZIP no Netlify e não vale mais. Desde outubro de 2026 o app é publicado sozinho no GitHub Pages: a mudança entra no repositório, passa pela conferência automática (`validar-pr`) e vai ao ar no endereço https://joaovictorteniscoach-cpu.github.io/familiajk/app-familia/. Para receber uma versão nova, basta fechar e abrir o app. Não há ZIP para enviar.
+
+## Leitura de extratos (revisão de 04/12/2026)
+
+Conferido com arquivos fictícios no formato de cada banco:
+
+- Itaú (CSV e PDF), OFX de qualquer banco, fatura em PDF (com coluna em dólar).
+- Nubank: conta (CSV) e fatura (CSV e PDF).
+- XP: fatura (CSV) e conta (PDF com "-R$").
+- Porto Seguro: fatura (PDF).
+- Bradesco: conta (CSV com crédito e débito separados, e PDF).
+- Inter, C6 e Banco do Brasil (CSV).
+- Foto da tela do app do banco.
+
+Ninguém vê os arquivos reais nesse teste. Se algum banco mudar o formato, a prévia da importação mostra a lista antes de salvar.
