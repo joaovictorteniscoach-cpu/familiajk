@@ -3805,6 +3805,49 @@ html body:not(#jv)[data-pagina]:not([data-pagina="dash"]) .top .top-actions .eye
 #pg-precos .fin-config-corpo .field{min-width:0}
 #pg-precos .fin-config-corpo input,#pg-precos .fin-config-corpo select{max-width:100%}
 
+/* Ficha do aluno: seções comuns não são cartões. Só os alertas mantêm destaque. */
+html body .ficha .fic-sec:not(.fic-sec-pend){
+  box-shadow:none!important;
+  border-color:transparent!important;
+  background:none;
+  margin-top:16px;
+}
+html body .ficha .fic-sec:not(.fic-sec-pend)>.fic-sec-t{
+  font-size:14px;
+  font-weight:750;
+  line-height:1.35;
+  letter-spacing:0;
+  text-transform:none;
+  margin-bottom:7px;
+}
+html body .ficha #fic-mais-acoes>summary{
+  display:flex!important;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  min-height:44px;
+  box-sizing:border-box;
+  margin:0;
+  padding:8px 12px!important;
+  list-style:none;
+  border:1px solid var(--jv-line,rgba(232,214,190,.25));
+  border-radius:12px;
+  background:var(--jv-control,rgba(43,59,52,0.42));
+  color:var(--jv-cream,#F6F2EA)!important;
+  -webkit-text-fill-color:var(--jv-cream,#F6F2EA)!important;
+}
+.ficha #fic-mais-acoes>summary::-webkit-details-marker{display:none}
+.ficha #fic-mais-acoes>summary::marker{content:''}
+.ficha #fic-mais-acoes>summary::after{
+  content:'';
+  width:16px;height:16px;
+  flex:none;
+  background:linear-gradient(currentColor,currentColor) center/12px 2px no-repeat,
+    linear-gradient(currentColor,currentColor) center/2px 12px no-repeat;
+}
+.ficha #fic-mais-acoes[open]>summary::after{background-size:12px 2px,0 0}
+.ficha #fic-mais-acoes>summary:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+
 /* ===== Toques do tema Saibro ===== */
 .nav,.nav:after{background:#0B1B14!important;border-top:1px solid rgba(194,88,46,.35)!important}
 .nav button.on,.nav button.aberto,.jv-nav-3d button.on,.jv-nav-3d button.aberto{background:rgba(194,88,46,.16)!important;color:#EE9A6E!important;-webkit-text-fill-color:#EE9A6E!important}

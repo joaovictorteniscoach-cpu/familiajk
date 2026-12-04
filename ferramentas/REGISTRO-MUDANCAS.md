@@ -8,6 +8,19 @@ Sem nomes reais de alunos ou de familiares aqui (o repositório é público).
 
 ---
 
+## 2026-12-04 · Codex: bases realistas na apostila e ficha da Gestão
+
+- Candidata `codex/jv-visuais-aprovados-20261204`, sobre a amostra pública JV Pro.
+- Compara a orientação do atleta parado a 0°, 45° e 90°, com a rede
+  como referência; diferencia a demonstração de base da imagem de um golpe.
+  As fichas usam ilustrações por exercício identificado, evitando imagem de
+  forehand em ficha de backhand. Atualiza o cache da apostila.
+- Na Gestão, suaviza a separação das seções da ficha e preserva a cor do tema.
+  Não muda agenda, créditos, valores, permissões ou o conteúdo da amostra pública.
+- Candidata Gestão/Aluno: versão 2026-12-04-3; publicação sujeita à validação.
+
+---
+
 ## 2026-12-04 · Codex: site da JV Tênis alinhado ao saldo de créditos
 
 - Página pública, perguntas frequentes, metadados e configuração: mensalidade ativa obrigatória para usar o saldo, mínimo de 3 aulas, validade de 6 meses a partir do mês de entrada. Aula cancelada dentro da regra deixa o crédito no saldo. Sem alteração de valores, registros ou aplicativos.

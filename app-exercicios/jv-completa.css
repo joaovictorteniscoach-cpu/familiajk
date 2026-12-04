@@ -86,3 +86,37 @@
 .ft:not(.ft-complemento) .ft-tres ul{gap:1.2mm}
 .jv-editorial .ficha-dado>div{min-width:0;overflow-wrap:anywhere}
 .jv-editorial .jv-painel-conteudo{overflow-wrap:anywhere}
+
+/* Referência de golpe: imagem e legenda ficam juntas, sem cortar pés ou raquete. */
+.jv-imagem-principal .ficha-foto{margin:0}
+.jv-imagem-principal .ficha-foto img{display:block;width:100%;height:auto;max-height:480px;object-fit:contain;background:#111813}
+.jv-imagem-principal .ficha-foto figcaption{padding:.7rem .8rem}
+.jv-imagem-principal .ficha-foto figcaption p{margin:.35rem 0}
+.jv-sequencia>p{margin:.6rem 0;color:inherit}
+
+/* Guia em vista de cima, separado da montagem do exercício e da fotografia. */
+.jv-guia-bases{padding:.85rem;background:#18221a;color:#f5f3e8;border:1px solid #627255;border-radius:12px}
+.jv-guia-bases h3{margin:0 0 .35rem;color:#d6f957;font-size:1.12rem}
+.jv-guia-bases p{margin:.45rem 0;line-height:1.45}
+.jv-base-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.6rem;margin-top:.65rem}
+.jv-base-card{min-width:0;background:#223128;border:1px solid #61755f;border-radius:10px;padding:.55rem}
+.jv-base-card svg{display:block;width:100%;max-width:320px;margin:auto;height:auto}
+.jv-base-card h4{margin:0;color:#f7f2df;font-size:1rem}
+.jv-base-card h4 span{display:block;font-size:.78em;font-weight:650;color:#d6f957}
+.jv-base-card p,.jv-guia-bases .jv-base-legenda{font-size:.83rem}
+@media(max-width:460px){.jv-base-grid{grid-template-columns:1fr}}
+
+/* Base do atleta antes do golpe: mesma projeção, pés e rede sempre visíveis. */
+.jv-pose-guia{padding:.85rem;background:#18221a;color:#f5f3e8;border:1px solid #627255;border-radius:12px}
+.jv-pose-guia h3{margin:0 0 .35rem;color:#d6f957;font-size:1.12rem}
+.jv-pose-guia p{margin:.5rem 0;line-height:1.4}
+.jv-pose-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.65rem}
+.jv-pose-card{min-width:0;border:1px solid #627258;border-radius:10px;overflow:hidden;background:#242f24}
+.jv-pose-card h4{font-size:1rem;margin:0;padding:.55rem .6rem;color:#f7f1dc}
+.jv-pose-card h4 b{color:#e7f373}
+.jv-pose-card figure{margin:0}
+.jv-pose-card img{display:block;width:100%;height:auto;object-fit:contain;background:#503326}
+.jv-pose-nota{display:grid;grid-template-columns:62px minmax(0,1fr);gap:.45rem;align-items:center;padding:.35rem .55rem}
+.jv-pose-nota svg{width:100%;height:auto}
+.jv-pose-nota p{font-size:.86rem;margin:.25rem 0}
+@media(max-width:700px){.jv-pose-grid{grid-template-columns:1fr}}
