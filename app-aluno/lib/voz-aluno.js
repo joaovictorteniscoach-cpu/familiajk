@@ -376,23 +376,32 @@ function executar(frase){
 }
 
 /* ---- fala ---- */
-/* Voz masculina em português, para soar parecida com a do João. O app usa as
-   vozes que o próprio celular tem (não grava nem copia a voz de ninguém):
-   procura uma masculina pelo nome (iPhone: Eddy, Reed, Rocko; Windows/Edge:
-   Antonio, Daniel; Android: as variantes "ptd"); sem nenhuma, a padrão mais grave.
-   A lista de vozes chega depois no iPhone e no Chrome: fica guardada quando chega. */
-const VOZES_MASC=['antonio','daniel','felipe','fabio','humberto','donato','julio','valerio','nicolau','thiago','eddy','reed','rocko','grandpa','ptd','male','masculin'];
-const VOZES_FEM=/luciana|francisca|fernanda|maria|heloisa|leticia|yara|camila|vitoria|thalita|brenda|elza|manuela|giovanna|leila|joana|catarina|flo\b|grandma|sandy|shelley|female|feminin|afs/;
-let vozGuardada=null;
+/* A qualidade da voz instalada vem antes do gênero; sem mexer no tom
+   natural para imitar outra pessoa. Não seleciona vozes remotas da lista. */
+const VOZES_MASC=/\b(?:antonio|daniel|felipe|fabio|humberto|donato|julio|valerio|nicolau|thiago|eddy|reed|rocko|grandpa|ptd|male|masculin[oa])\b/;
+const VOZ_NATURAL=/\b(?:premium|enhanced|natural|aprimorad[ao]|melhorad[ao]|neural|high[\s._-]*quality)\b/;
 function escolherVoz(){
  let vs=[];try{vs=w.speechSynthesis.getVoices()||[];}catch(e){}
- const pt=vs.filter(v=>/^pt/i.test(v.lang||'')),br=pt.filter(v=>/br/i.test(v.lang||''));
- const nome=v=>norm(v.name)+' '+norm(v.voiceURI||'');
- for(const lista of [br,pt])for(const m of VOZES_MASC){const v=lista.find(x=>nome(x).includes(m)&&!VOZES_FEM.test(nome(x)));if(v)return {voz:v,grave:false};}
- const neutra=br.find(v=>!VOZES_FEM.test(nome(v))&&!/google/.test(nome(v)))||null;
- return {voz:neutra||br[0]||pt[0]||null,grave:!neutra};
+ let voz=null,melhor=-1;
+ for(const v of vs){
+  const idioma=String(v.lang||'').toLowerCase().replace(/_/g,'-');
+  const nome=String(v.name||'')+' '+String(v.voiceURI||'');
+  const chave=norm(nome);
+  if(!/^pt(?:-|$)/.test(idioma)||v.localService===false||/\bonline\b/.test(chave))continue;
+  const pontos=(idioma==='pt-br'?100:0)+(v.localService===true?20:0)
+    +(VOZ_NATURAL.test(chave)?10:0)+(VOZES_MASC.test(chave)?2:0)+(v.default?1:0);
+  if(pontos>melhor){melhor=pontos;voz=v;}
+ }
+ return {voz};
 }
-function vozDaResposta(){if(!vozGuardada||!vozGuardada.voz)vozGuardada=escolherVoz();return vozGuardada;}
+function ajustarVoz(u){
+ const {voz}=escolherVoz();
+ u.lang=voz?(voz.lang||'pt-BR').replace(/_/g,'-'):'pt-BR';
+ if(voz)try{u.voice=voz;}catch(e){u.lang='pt-BR';}
+ u.pitch=1;
+ u.rate=0.94;
+ return u;
+}
 /* O iPhone trava se a fala e o microfone disputam o som ao mesmo tempo:
    não fala enquanto o microfone está ligado, espera o microfone soltar antes
    de responder e espera a fala parar antes de ligar o microfone. */
@@ -405,9 +414,7 @@ function falarResposta(texto){
  const dizer=()=>{
   filaFala=null;if(!st.aberto||!st.ouvir||st.rec)return;
   try{
-   const u=new w.SpeechSynthesisUtterance(fala);
-   const e=vozDaResposta();u.lang='pt-BR';try{if(e.voz)u.voice=e.voz;}catch(x){}
-   u.pitch=e.grave?0.7:0.95;u.rate=1;
+   const u=ajustarVoz(new w.SpeechSynthesisUtterance(fala));
    w.speechSynthesis.speak(u);
   }catch(e){}
  };
@@ -500,7 +507,7 @@ function enviar(){
 
 /* ---- tela ---- */
 function abrir(){
- if(st.aberto)return;st.aberto=true;st.pend=null;vozGuardada=null;
+ if(st.aberto)return;st.aberto=true;st.pend=null;
  const p=porId('va-painel');p.hidden=false;document.body.classList.add('va-aberto');
  porId('va-conversa').replaceChildren();porId('va-texto').value='';
  const nome=String((eu()&&eu().nome)||'').split(' ')[0];
@@ -557,7 +564,7 @@ function arrastavel(bt,chave){
  return {acabouDeArrastar:()=>soltouArrastando};
 }
 function iniciarVoz(){
- try{if(w.speechSynthesis){w.speechSynthesis.getVoices();w.speechSynthesis.addEventListener&&w.speechSynthesis.addEventListener('voiceschanged',()=>{vozGuardada=null;});}}catch(e){}
+ try{if(w.speechSynthesis){w.speechSynthesis.getVoices();}}catch(e){}
  if(!porId('va-painel'))return;
  const arr=arrastavel(porId('va-atalho'),'jv-va-posicao');porId('va-atalho').onclick=()=>{if(!arr.acabouDeArrastar())abrir();};porId('va-fechar').onclick=fechar;porId('va-falar').onclick=ouvir;porId('va-enviar').onclick=enviar;
  porId('va-texto').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();enviar();}});

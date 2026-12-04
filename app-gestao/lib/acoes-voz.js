@@ -430,19 +430,32 @@ function saudacao(){
 }
 function avisar(m){status(m);msg('assistente',m);}
 const SAUDACAO='Olá, Coach João! Em que posso te ajudar?';
-/* Voz masculina em português quando o aparelho tem uma (a mesma escolha do
-   app do aluno); sem nenhuma, a voz padrão um pouco mais grave. */
-const VOZES_MASC=['antonio','daniel','felipe','fabio','humberto','donato','julio','valerio','nicolau','thiago','eddy','reed','rocko','grandpa','ptd','male','masculin'];
-const VOZES_FEM=/luciana|francisca|fernanda|maria|heloisa|leticia|yara|camila|vitoria|thalita|brenda|elza|manuela|giovanna|leila|joana|catarina|flo\b|grandma|sandy|shelley|female|feminin|afs/;
+/* A qualidade da voz instalada vem antes do gênero; sem mexer no tom
+   natural para imitar outra pessoa. Não seleciona vozes remotas da lista. */
+const VOZES_MASC=/\b(?:antonio|daniel|felipe|fabio|humberto|donato|julio|valerio|nicolau|thiago|eddy|reed|rocko|grandpa|ptd|male|masculin[oa])\b/;
+const VOZ_NATURAL=/\b(?:premium|enhanced|natural|aprimorad[ao]|melhorad[ao]|neural|high[\s._-]*quality)\b/;
 function escolherVoz(){
  let vs=[];try{vs=w.speechSynthesis.getVoices()||[];}catch(e){}
- const pt=vs.filter(v=>/^pt/i.test(v.lang||'')),br=pt.filter(v=>/br/i.test(v.lang||''));
- const nome=v=>norm(v.name)+' '+norm(v.voiceURI||'');
- for(const lista of [br,pt])for(const m of VOZES_MASC){const v=lista.find(x=>nome(x).includes(m)&&!VOZES_FEM.test(nome(x)));if(v)return {voz:v,grave:false};}
- const neutra=br.find(v=>!VOZES_FEM.test(nome(v))&&!/google/.test(nome(v)))||null;
- return {voz:neutra||br[0]||pt[0]||null,grave:!neutra};
+ let voz=null,melhor=-1;
+ for(const v of vs){
+  const idioma=String(v.lang||'').toLowerCase().replace(/_/g,'-');
+  const nome=String(v.name||'')+' '+String(v.voiceURI||'');
+  const chave=norm(nome);
+  if(!/^pt(?:-|$)/.test(idioma)||v.localService===false||/\bonline\b/.test(chave))continue;
+  const pontos=(idioma==='pt-br'?100:0)+(v.localService===true?20:0)
+    +(VOZ_NATURAL.test(chave)?10:0)+(VOZES_MASC.test(chave)?2:0)+(v.default?1:0);
+  if(pontos>melhor){melhor=pontos;voz=v;}
+ }
+ return {voz};
 }
-function vozMasc(u){const e=escolherVoz();try{if(e.voz)u.voice=e.voz;}catch(x){}u.pitch=e.grave?0.7:0.95;return u;}
+function ajustarVoz(u){
+ const {voz}=escolherVoz();
+ u.lang=voz?(voz.lang||'pt-BR').replace(/_/g,'-'):'pt-BR';
+ if(voz)try{u.voice=voz;}catch(e){u.lang='pt-BR';}
+ u.pitch=1;
+ u.rate=0.94;
+ return u;
+}
 /* Tocar no microfone: o assistente cumprimenta em voz alta e, quando termina
    de falar, começa a ouvir. Nunca fala e ouve ao mesmo tempo (no iPhone isso
    trava o som). Se o celular não deixar ligar a escuta sozinho, pede um toque
@@ -452,7 +465,7 @@ function cumprimentarEOuvir(){
  if(!$('voz-ouvir').checked||!w.speechSynthesis||!w.SpeechSynthesisUtterance){ouvir();return;}
  try{
   pararResposta();
-  const u=vozMasc(new w.SpeechSynthesisUtterance(SAUDACAO));u.lang='pt-BR';st.resposta=u;st.vozLiberada=true;
+  const u=ajustarVoz(new w.SpeechSynthesisUtterance(SAUDACAO));st.resposta=u;st.vozLiberada=true;
   let foi=false;const depois=()=>{if(foi)return;foi=true;if(st.resposta===u){st.resposta=null;st.falando=false;atualizarMic();}setTimeout(ouvir,350);};
   u.onstart=()=>{if(st.resposta===u&&st.aberto){st.falando=true;atualizarMic();}};
   u.onend=depois;u.onerror=depois;
@@ -472,7 +485,7 @@ function ouvirResposta(texto,manual){
  try{
   // setas e separadores da tela viram fala natural ("créditos 3 para 2")
   const dito=String(texto).replace(/\s*→\s*/g,' para ').replace(/\s*[·—]\s*/g,', ').replace(/[✓✗❌☔]/g,'');
-  const u=vozMasc(new w.SpeechSynthesisUtterance(dito));u.lang='pt-BR';st.resposta=u;
+  const u=ajustarVoz(new w.SpeechSynthesisUtterance(dito));st.resposta=u;
   u.onstart=()=>{if(st.resposta===u&&st.aberto){st.falando=true;atualizarMic();}};
   const fim=()=>{if(st.resposta===u){st.resposta=null;st.falando=false;atualizarMic();}};
   u.onend=fim;u.onerror=fim;w.speechSynthesis.speak(u);
@@ -489,7 +502,7 @@ function avisarQueEntendeu(){
  if(st.aberto)status('Claro, João. Só um minuto…');
  if(!st.aberto||!$('voz-ouvir').checked||!w.speechSynthesis||!w.SpeechSynthesisUtterance)return;
  pararResposta();
- try{const u=vozMasc(new w.SpeechSynthesisUtterance('Claro, João. Só um minuto.'));u.lang='pt-BR';st.ack=u;st.resposta=u;
+ try{const u=ajustarVoz(new w.SpeechSynthesisUtterance('Claro, João. Só um minuto.'));st.ack=u;st.resposta=u;
   u.onstart=()=>{if(st.resposta===u&&st.aberto){st.falando=true;atualizarMic();}};
   const fim=()=>{if(st.ack===u)st.ack=null;if(st.resposta===u){st.resposta=null;st.falando=false;atualizarMic();}};
   u.onend=fim;u.onerror=fim;w.speechSynthesis.speak(u);}catch(e){st.ack=null;}

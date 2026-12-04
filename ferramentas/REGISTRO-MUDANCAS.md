@@ -8,6 +8,19 @@ Sem nomes reais de alunos ou de familiares aqui (o repositório é público).
 
 ---
 
+## 2026-12-04 · Codex: voz mais natural na Gestão e no Aluno
+
+- Candidata `codex/jv-voz-local-20261204`, sobre `7780056`. A síntese
+  prioriza a voz pt-BR disponível no aparelho, com preferência por vozes
+  aprimoradas. Não seleciona entradas explicitamente remotas. Tom natural
+  e ritmo levemente mais calmo, sem imitar ou copiar outra voz.
+- Não muda reconhecimento, comandos, confirmação, escrita de dados ou
+  regras do Firebase. Atualiza a reserva offline e regenera o demo isolado.
+- Candidata conjunta `2026-12-04-4`. A síntese por voz foi simulada no
+  Chromium; o timbre efetivo depende do aparelho. Publicação não realizada.
+
+---
+
 ## 2026-12-04 · Codex: bases realistas na apostila e ficha da Gestão
 
 - Candidata `codex/jv-visuais-aprovados-20261204`, sobre a amostra pública JV Pro.
