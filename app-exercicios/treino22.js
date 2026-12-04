@@ -10,11 +10,11 @@ EX.push({
   montagem:'Professor do outro lado da rede, com cesta de bolas. Aluno no centro da linha de base. Cones marcam o centro e os deslocamentos laterais.',
   execucao:'Simule situações em que o jogador precisa se deslocar e manter a profundidade do forehand, como em trocas de fundo de quadra.',
   passos:[
-    'Professor na cesta, enviando bolas em diferentes direções.',
+    'Professor na cesta, variando a distância no lado do forehand.',
     'Aluno parte da posição de espera (split-step).',
     'Desloca rapidamente para o lado indicado.',
     'Executa o forehand em movimento, visando profundidade.',
-    'Retorna ao centro e repete para o lado oposto.'
+    'Retorna à posição de espera e recebe outra bola no lado do forehand.'
   ],
   foco:['Primeiro passo e qualidade do deslocamento.','Equilíbrio no momento da batida.','Preparação curta e eficiente.','Profundidade e controle da direção.'],
   erro:'Chegar atrasado na bola.',
@@ -37,7 +37,6 @@ EX.push({
     ['prof',0,-10.8,'cesta','espera'],['aluno',0,11.4,'posição de espera','espera'],
     ['cone',-3,9.3,''],['cone',0,10.4,''],['cone',3,9.3,''],
     ['mov',0,11.2,3,9.5,.2,'deslocamento'],
-    ['mov',0,11.2,-3,9.5,-.2,'lado oposto'],
     ['mov',3,9.5,0,11.2,.15,'retorno'],
     ['bola',0,-10.4,3,9.5,.1,'envio'],
     ['bola',3,9.5,-2.8,-10.8,.1,'forehand profundo']
