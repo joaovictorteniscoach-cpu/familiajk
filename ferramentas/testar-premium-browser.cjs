@@ -133,11 +133,16 @@ async function capture(p,name) { if(process.env.JV_NO_SCREENSHOTS==='1')return; 
             if(['fin','fech'].includes(id)){
               await p.locator('#nav-fin').click();
               await p.locator(`.page.on .fin-abas button[data-aba="${id}"]`).click();
+            }else if(id==='aval'){
+              await p.locator('.nav button').filter({hasText:/^Alunos$/}).click();
+              const aba=p.locator('#pg-alunos').getByRole('button',{name:'Avaliações',exact:true});
+              await aba.click();
+              assert.equal(await p.locator('#pg-aval [data-aluno-aba="aval"]').getAttribute('aria-current'),'page');
             }else{
               await p.locator('#nav-mais').click();
               await p.locator(`#mais-pop button[onclick="irDoMais('${id}')"]`).click();
             }
-            await ok((['fin','fech'].includes(id)?'Financeiro ':'Mais ')+id+' '+width+'px',()=>fit(p,width,id));
+            await ok((['fin','fech'].includes(id)?'Financeiro ':id==='aval'?'Alunos ':'Mais ')+id+' '+width+'px',()=>fit(p,width,id));
             if(width===393)await auditContrast(p,app+'-'+id);
             if(width===393&&id==='fin')await capture(p,'gestao-fin-393');
             if(id==='torneio') {
