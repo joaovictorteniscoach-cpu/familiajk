@@ -184,9 +184,81 @@ body.fit .mobile-cards td:before{font-size:14px}
 .cat-busca-lbl{display:block;margin:10px 0 4px;font-size:12px;color:var(--muted)}
 input.cat-busca{width:100%;max-width:440px;text-align:left;min-height:44px;font-size:14px}
 #parc-card .kpis{margin-top:10px}
+
+/* Leitura e edição no celular sem encolher texto nem provocar zoom no campo. */
+@media(max-width:860px){
+  #cat-mes,#cat-fonte,#cat-pes,input.cat-busca,.goal .top input,
+  #meus-nomes,#nomes-invest,#regras-txt,#estorno-compra,
+  #pat-fatura-cartao,#pat-fatura-mes,#pat-fatura-valor{
+    font-size:16px!important;
+    min-height:44px;
+    max-width:100%;
+  }
+  #estorno-compra{display:block;width:100%;margin:6px 0 10px;}
+  #estorno-dialog .row{flex-wrap:wrap;}
+  #estorno-dialog button{min-height:44px;}
+  form:has(#pat-fatura-cartao){display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));align-items:end;gap:10px;}
+  form:has(#pat-fatura-cartao) label{min-width:0;display:grid;gap:4px;font-size:14px;line-height:1.35;}
+  form:has(#pat-fatura-cartao) :is(select,input){width:100%;min-width:0;}
+}
+
+/* Ajuste leve: ouro com base bronze e brilho, sem amarelo neon. */
+:root{--gold:#d8ae65;--gold-soft:#eed5a1}
+body:not(.mode-invest){--accent:var(--gold);--accent-soft:var(--gold-soft);--accent-d:#aa8446}
+#ms-contas.on{background:linear-gradient(147deg,#ead2a0 0%,#d2a564 62%,#bb8f4f 100%)!important;color:#17130e!important;box-shadow:none!important}
+section[data-tab="c-painel"] .summary-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+section[data-tab="c-painel"] .summary-grid>.summary-card{min-width:0;width:100%;padding:13px 10px;min-height:86px}
+section[data-tab="c-painel"] .summary-grid>.summary-card .summary-label{font-size:14px}
+section[data-tab="c-painel"] .summary-grid>.summary-card strong{font-size:clamp(17px,3vw,28px);white-space:normal;overflow-wrap:anywhere;min-width:0;margin:6px 0 0;line-height:1.18}
+section[data-tab="c-painel"] .summary-card.highlight{
+  background:linear-gradient(140deg,#342a1c,#252019);border-color:#a08049;box-shadow:inset 0 2px #d8ae65;
+}
+section[data-tab="c-painel"] .summary-card.highlight strong{color:#eed5a1}
+section[data-tab="c-painel"] .month-progress .progressbar>i{background:linear-gradient(90deg,#39bc91,#76deb0)!important;box-shadow:none;}
+section[data-tab="c-painel"] .month-progress .note{margin:7px 0 0}
+.jk-composicao-bar{display:flex;gap:3px;height:12px;border-radius:9px;overflow:hidden;margin:8px 0}
+.jk-composicao-bar[hidden]{display:none}
+.jk-composicao-bar i{flex-basis:0;min-width:0}
+#month-breakdown-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+#month-breakdown-list .breakdown-row{align-items:flex-start;flex-direction:column;justify-content:flex-start;gap:4px;min-width:0;padding:5px 2px;border:0}
+#month-breakdown-list .breakdown-row>span{display:flex;align-items:flex-start;gap:5px;min-width:0}
+#month-breakdown-list .breakdown-row i{width:8px;height:8px;min-width:8px;border-radius:50%;margin-top:.38em}
+#month-breakdown-list .breakdown-row strong,#month-breakdown-list .breakdown-row>span>span,
+#total-mes-list .breakdown-row :is(span,strong),.jk-gold-dialog .sheet-heading h2{overflow-wrap:anywhere;min-width:0;white-space:normal}
+.jk-gold-dialog .sheet-heading h2{flex:1}
+#total-mes-list .breakdown-row>span{flex:1}
+#total-mes-list .breakdown-row>strong{max-width:45%;text-align:right}
+.jk-recebido{display:block;text-align:left;width:100%;margin-bottom:16px;min-height:74px}
+.jk-recebido strong{display:block;white-space:normal;overflow-wrap:anywhere}.jk-recebido small{display:block;margin-top:6px}
+#despesas-links{display:grid;gap:8px}
+#despesas-links button{display:flex;align-items:center;gap:10px;min-height:44px;white-space:normal;text-align:left}
+#despesas-links button span{overflow-wrap:anywhere;min-width:0}
+#despesas-links button svg{width:20px;height:20px;flex:none;color:var(--gold)}
+@media(max-width:860px){
+  body:not(.mode-invest) .mobile-nav{grid-template-columns:repeat(4,minmax(0,1fr))!important}
+  body:not(.mode-invest) .mobile-nav .nav-novo svg{background:linear-gradient(150deg,#ecd5aa,#bf965d);color:#17130e}
+  body:not(.mode-invest) .mobile-nav :is(.nav-novo span,button.active){color:var(--gold-soft)}
+  body:not(.mode-invest) #jk-voz-botao{display:none!important}
+
+}
+@media(max-width:355px){
+  section[data-tab="c-painel"] .summary-grid{gap:6px}
+  section[data-tab="c-painel"] .summary-grid>.summary-card{padding:9px 6px}
+}
+section[data-tab="c-painel"]>.income-details{margin-bottom:14px}
+section[data-tab="c-painel"]>.income-details .income-metrics{margin-top:8px}
 /* prévia da importação: categoria e dono de cada linha, um embaixo do outro */
 #extratoModal .ex-escolha{white-space:normal;min-width:118px}
 #extratoModal .ex-sel{display:flex;flex-direction:column;gap:4px;flex:1 1 170px;min-width:150px;max-width:220px;margin-left:auto}
-#extratoModal .ex-sel select{display:block;width:100%;max-width:none;font-size:12px}
+#extratoModal .ex-sel select{display:block;width:100%;max-width:none;font-size:16px}
 #extratoModal .ex-desc{display:block;text-align:left;white-space:normal}
 #extratoModal .ex-desc .tag,#extratoModal .ex-desc .duplicate-choice{display:block;margin-top:3px}
+
+#extratoModal .ex-transfer{display:grid;gap:4px;margin-top:6px;min-width:0}
+#extratoModal .ex-transfer select{width:100%;max-width:100%;font-size:16px}
+@media(max-width:640px){
+  #extratoModal .ex-desc{width:100%;overflow-wrap:anywhere}
+  #extratoModal .ex-escolha{min-width:0;flex-wrap:wrap;gap:4px}
+  #extratoModal .ex-sel{margin:0;min-width:0;max-width:none;flex:1 0 100%}
+  #extratoModal .ex-sel select{min-height:36px}
+}
