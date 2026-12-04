@@ -136,21 +136,31 @@ const PUB0={horas:HORAS,profs:[],horarioCfg:{},horarioData:{},reservasRespostas:
    await p.click('#va-falar');assert.match(await p.textContent('#va-status'),/microfone do teclado/);
    await p.keyboard.press('Escape');assert.equal(await visivel('#va-painel'),false);
   });
-  await check('saudação muda com a hora; a voz lida é masculina em português quando o celular tem uma',async()=>{
+  await check('saudação muda com a hora; voz pt-BR aprimorada, natural e sem selecionar remota',async()=>{
    const r=await p.evaluate(()=>{
-    const V=(name,lang)=>({name,lang});let lista=[V('Luciana','pt-BR'),V('Google português do Brasil','pt-BR'),V('Felipe','pt-BR'),V('Daniel','en-GB')];
+    const V=(name,lang,localService=true)=>({name,lang,localService});
+    let lista=[V('Luciana','pt-BR'),V('Felipe','pt-BR'),V('Daniel','en-GB')];
     speechSynthesis.getVoices=()=>lista;
     const a=JVVozAluno.escolherVoz();
-    lista=[V('Luciana','pt-BR'),V('Microsoft Antonio Online (Natural) - Portuguese (Brazil)','pt-BR')];const b=JVVozAluno.escolherVoz();
-    lista=[V('Luciana','pt-BR')];const c=JVVozAluno.escolherVoz();
-    window.SpeechSynthesisUtterance=function(t){this.text=t;};window.__u=[];speechSynthesis.speak=u=>window.__u.push({t:u.text,v:u.voice&&u.voice.name,p:u.pitch});speechSynthesis.cancel=()=>{};
-    lista=[V('Felipe','pt-BR')];
+    lista=[V('Luciana','pt-BR'),V('Microsoft Antonio Online (Natural)','pt-BR',false)];
+    const b=JVVozAluno.escolherVoz();
+    lista=[V('Luciana','pt-PT'),V('Google português do Brasil','pt-BR',false)];
+    const c=JVVozAluno.escolherVoz();
+    lista=[V('Google português do Brasil','pt-BR',false),V('Daniel','en-GB')];
+    const d=JVVozAluno.escolherVoz();
+    window.SpeechSynthesisUtterance=function(t){this.text=t;};
+    window.__u=[];speechSynthesis.speak=u=>window.__u.push({t:u.text,v:u.voice&&u.voice.name,p:u.pitch,r:u.rate,l:u.lang});speechSynthesis.cancel=()=>{};
+    lista=[V('Felipe','pt-BR'),V('Luciana (Premium)','pt-BR'),V('Daniel (Enhanced)','pt-PT')];
     try{localStorage.setItem('jv-va-ouvir','1');}catch(e){}
     JVVozAluno.fechar();document.getElementById('va-ouvir').checked=true;document.getElementById('va-ouvir').dispatchEvent(new Event('change'));
     JVVozAluno.abrir();
-    return {a:a.voz.name,b:b.voz.name,c:[c.voz.name,c.grave],u:window.__u[0]};});
-   assert.equal(r.a,'Felipe');assert.match(r.b,/Antonio/);assert.deepEqual(r.c,['Luciana',true],'sem voz masculina: a padrão, mais grave');
-   assert.deepEqual(r.u,{t:'Bom dia, Aluno! Como posso te ajudar? Caso tenha alguma dúvida, é só me perguntar.',v:'Felipe',p:0.95});
+    const premium=window.__u[0];
+    // O aparelho pode disponibilizar uma voz nova durante a sessão.
+    JVVozAluno.fechar();lista=[V('Felipe','pt-BR')];JVVozAluno.abrir();
+    return {a:a.voz.name,b:b.voz.name,c:c.voz.name,d:d.voz,premium,posterior:window.__u.at(-1)};});
+   assert.equal(r.a,'Felipe');assert.equal(r.b,'Luciana');assert.equal(r.c,'Luciana');assert.equal(r.d,null);
+   assert.deepEqual(r.premium,{t:'Bom dia, Aluno! Como posso te ajudar? Caso tenha alguma dúvida, é só me perguntar.',v:'Luciana (Premium)',p:1,r:0.94,l:'pt-BR'});
+   assert.equal(r.posterior.v,'Felipe','não guarda voz anterior após mudança da lista do sistema');
    await p.clock.setFixedTime(new Date('2026-10-20T15:00:00-03:00'));
    await p.evaluate(()=>{JVVozAluno.fechar();JVVozAluno.abrir();});
    assert.equal(await p.evaluate(()=>document.querySelector('#va-conversa p').textContent),'Boa tarde, Aluno! Como posso te ajudar? Caso tenha alguma dúvida, é só me perguntar.');

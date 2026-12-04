@@ -1,13 +1,13 @@
 /* Service Worker — Academia João Victor Tênis (app do gestao)
    Estratégia: network-first (sempre tenta a versão nova online),
    com cache de reserva para abrir offline. NÃO intercepta o Firebase. */
-const CACHE = 'jvtenis-gestao-v56';
+const CACHE = 'jvtenis-gestao-v57';
 // o visual, os icones e agora o codigo do app moram em arquivo proprio:
 // entram na reserva para o app abrir offline inteiro
 // Com a versao no endereco, a reserva tem de guardar o MESMO endereco que a
 // tela pede — senao o app pede lib/app-gestao.js?v=X, nao acha, e fica sem
 // codigo justamente quando esta sem internet.
-const V = '2026-12-04-3';
+const V = '2026-12-04-4';
 const SHELL = ['./', './manifest-gestao.webmanifest', './jv-icone-gestao-360.webp', './jv-icone-gestao-64.png', './jv-icone-gestao-192.png',
                './jv-icone-gestao-180.png',
                './lib/estilo.css?v='+V, './lib/estilo-saibro.css?v='+V, './lib/icones.js?v='+V, './lib/app-gestao.js?v='+V, './lib/acoes-voz.js?v='+V, './lib/acoes-voz.css?v='+V,
