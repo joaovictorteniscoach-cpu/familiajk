@@ -22,6 +22,21 @@ const server=http.createServer((req,res)=>{
       p.on('pageerror',err=>errors.push(err.message));
       p.on('response',r=>{if(r.url().startsWith(base)&&r.status()>=400)missing.push(r.url());});
       await p.goto(base+'/site/',{waitUntil:'load'});
+      assert.doesNotMatch(await p.locator('body').innerText(),/reposiç/i);
+      for(const field of ['description','og:description']){
+        const meta=await p.locator('meta[name="'+field+'"],meta[property="'+field+'"]').getAttribute('content');
+        assert.doesNotMatch(meta,/reposiç/i);
+      }
+      assert.match(await p.locator('#regras .good-rule').innerText(),/4 horas.*[\s\S]*permanece no seu saldo/i);
+      assert.match(await p.locator('#regras .warn-rule').innerText(),/crédito é debitado/i);
+      assert.match(await p.locator('#regras .rain-rule').innerText(),/não é debitado/i);
+      const faq=p.locator('#regras details').filter({hasText:'Como marco outra aula'});
+      await faq.locator('summary').click();
+      assert.match(await faq.innerText(),/mensalidade ativa.*horários disponíveis/);
+      assert.match(await p.locator('#flex').innerText(),/Créditos válidos por 6 meses/);
+      assert.match(await p.locator('#flex').innerText(),/mensalidade ativa é obrigatória/i);
+      assert.equal(await p.evaluate(()=>window.JV_CONFIG.creditos.validadeMeses),6);
+      assert.equal(await p.locator('a[data-app-novo]').first().getAttribute('href'),'/app-aluno/?novo=1');
       const input=p.locator('#calc-aulas');
       assert.equal(await p.locator('#calc-pessoas-wrap').isVisible(),false);
       await input.fill('');assert.equal(await input.inputValue(),'');

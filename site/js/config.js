@@ -16,7 +16,7 @@ window.JV_CONFIG = Object.freeze({
   },
   creditos: {
     minimoAulas: 3,
-    validadeMeses: 4,
+    validadeMeses: 6,
     antecedenciaCancelamentoHoras: 4
   },
   urls: {
