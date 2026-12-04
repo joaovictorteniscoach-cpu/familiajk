@@ -72,6 +72,7 @@ jobs:
           set +e
           bash -e -o pipefail -c '
           node ferramentas/testar-abertura-nuvem-browser.cjs
+          node ferramentas/testar-escolher-copia-browser.cjs
           node ferramentas/testar-envios-aluno-browser.cjs
           node ferramentas/testar-agenda-domingo-browser.cjs
           node ferramentas/testar-creditos-fixos.cjs

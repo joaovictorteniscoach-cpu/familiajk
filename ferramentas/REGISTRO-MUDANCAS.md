@@ -8,6 +8,15 @@ Sem nomes reais de alunos ou de familiares aqui (o repositório é público).
 
 ---
 
+## 2026-12-04 · Codex: escolha explícita no conflito da Gestão
+
+- Candidata local `fix/jv-escolher-copia-20261204`, base `058376a`, versão `2026-12-04-5`. Não publicada.
+- Em “Confira as duas versões”, a conta da academia pode escolher carregar a nuvem no aparelho ou substituir a nuvem pela cópia do aparelho. Nada é mesclado. Exportar qualquer uma das duas cópias não altera os dados.
+- Antes de substituir a nuvem, o app guarda e relê as duas cópias em “Versões salvas”. O banco confirmado e a cópia conferida precisam continuar iguais durante a operação; se houver mudança, o envio para e volta à conferência. Não muda regras do Firebase nem inicia cobranças ou avisos.
+- Regressão com dados fictícios cobre as duas direções, cópias baixadas, concorrência, cancelamento e erro de gravação. Sem operação no banco real.
+
+---
+
 ## 2026-12-04 · Codex: voz mais natural na Gestão e no Aluno
 
 - Candidata `codex/jv-voz-local-20261204`, sobre `7780056`. A síntese

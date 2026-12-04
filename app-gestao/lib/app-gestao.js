@@ -19,7 +19,7 @@ const BOOKKEY='jvtenis-agendamentos';
    É o carimbo da PUBLICAÇÃO, não deste arquivo: os dois apps comparam com o
    mesmo valor na nuvem, então têm de andar iguais mesmo que só um mude.
    Ao publicar, suba os dois — ferramentas/checar-versao.py exige. */
-const VERSAO='2026-12-04-4';
+const VERSAO='2026-12-04-5';
 
 const AVATAR_GESTAO_KEY='jvt-avatar-gestao-v1';
 function carregarAvatarGestao(){
@@ -710,7 +710,35 @@ function diferencasEntreBancos(local,nuvem){
   const operacao=out.filter(x=>['Agenda','Caixa','Presenças','Extrato','Outras configurações','Carimbo da sincronização'].includes(x.nome));
   return operacao.concat(out.filter(x=>!operacao.includes(x)));
 }
-let _carregandoNuvemConferida=false;
+let _carregandoNuvemConferida=false,_enviandoAparelhoConferido=false,_aparelhoConferido=null;
+function podeEnviarAparelhoConferido(){
+  return CARREGADO&&window._espacoAberto&&!window._espacoTrocou&&ehDono()&&hasCloud();
+}
+function botoesConflitoNuvem(){
+  const ocupada=_carregandoNuvemConferida||_enviandoAparelhoConferido;
+  const carregar=document.getElementById('pd-carregar'),enviar=document.getElementById('pd-enviar');
+  if(carregar)carregar.disabled=!_conflitoNuvem?.banco||ocupada;
+  if(enviar){enviar.style.display=podeEnviarAparelhoConferido()?'':'none';enviar.hidden=!podeEnviarAparelhoConferido();enviar.disabled=!_conflitoNuvem?.banco||ocupada;}
+  const baixar=document.getElementById('pd-baixar-nuvem');
+  if(baixar)baixar.disabled=!_conflitoNuvem?.banco;
+}
+function baixarCopiaDoConflito(origem){
+  const banco=origem==='nuvem'?_conflitoNuvem?.banco:DB;
+  if(!banco)return;
+  const a=document.createElement('a');
+  const url=URL.createObjectURL(new Blob([JSON.stringify(banco,null,2)],{type:'application/json'}));
+  a.href=url;a.download='jvtenis-conferencia-'+origem+'-'+dKey(new Date())+'.json';
+  document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),60000);
+}
+function chaveCopiaConflito(chave){return chave+'__antes-escolha-copia';}
+async function guardarDuasCopiasConferidas(chave,aparelho,nuvem){
+  const k=chaveCopiaConflito(chave);
+  const raw=JSON.stringify({aparelho,nuvem});
+  // As duas versões ficam juntas, fora da rotação, em Versões salvas.
+  // Uma falha de espaço não pode deixar o envio substituir o banco.
+  try{await idbSet(k,raw);return await idbGet(k)===raw;}catch(e){return false;}
+}
 function registrarConflitoNuvem(no){
   let banco=null;try{banco=bancoDasPartes(no);}catch(e){}
   _conflitoNuvem={no,banco};cloudPending=true;marcarSemNuvem(true);
@@ -727,17 +755,17 @@ function abrirConflitoNuvem(){
       +dif.slice(0,30).map(x=>'<div class="pd-diferenca"><b>'+esc(x.nome||'Cadastro')+'</b><p>'+esc(x.detalhe)+'</p></div>').join('')
       +(dif.length>30?'<p>Há mais diferenças. Baixe sua cópia para conferi-las.</p>':'');
   }
-  const bt=document.getElementById('pd-carregar');if(bt)bt.disabled=!_conflitoNuvem.banco||_carregandoNuvemConferida;
+  _aparelhoConferido=JSON.stringify(DB);
+  botoesConflitoNuvem();
   document.getElementById('ov-conflito-nuvem')?.classList.add('on');
 }
 async function carregarNuvemConferida(){
   const visto=_conflitoNuvem;
-  if(!visto||!visto.banco||_salvamentoEmCurso||_carregandoNuvemConferida)return;
+  if(!visto||!visto.banco||_salvamentoEmCurso||_carregandoNuvemConferida||_enviandoAparelhoConferido)return;
   if(!confirm('Carregar no aparelho a versão da nuvem que você acabou de conferir?\n\nUma cópia das alterações deste aparelho será guardada antes. As diferenças locais não serão mescladas automaticamente.'))return;
   const copia=JSON.stringify(DB);
   _carregandoNuvemConferida=true;
-  const bt=document.getElementById('pd-carregar');
-  if(bt)bt.disabled=true;
+  botoesConflitoNuvem();
   try{
     const s=await comPrazo(v2ref('').get(),PRAZO_NUVEM,null);
     if(!s){toast('A nuvem não respondeu. Sua cópia foi mantida.');return;}
@@ -764,7 +792,84 @@ async function carregarNuvemConferida(){
     closeModal('ov-conflito-nuvem');setSave('✓ versão conferida da nuvem','ok');renderAll();
     toast('Versão da nuvem carregada neste aparelho. Sua cópia anterior está em Versões salvas.');
   }catch(e){toast('Não consegui concluir a conferência da nuvem. Verifique a situação de salvamento.');}
-  finally{_carregandoNuvemConferida=false;if(bt)bt.disabled=!_conflitoNuvem?.banco;}
+  finally{_carregandoNuvemConferida=false;botoesConflitoNuvem();}
+}
+/* A escolha inversa é exclusiva do administrador e de uma conferência
+   explícita. Não adianta atualizar o carimbo da cópia local para "ganhar". */
+async function enviarAparelhoConferido(){
+  const visto=_conflitoNuvem,copia=JSON.stringify(DB);
+  if(!visto?.banco||!podeEnviarAparelhoConferido()||_salvamentoEmCurso
+    ||_carregandoNuvemConferida||_enviandoAparelhoConferido)return;
+  if(copia!==_aparelhoConferido){abrirConflitoNuvem();toast('A cópia do aparelho mudou. Confira antes de continuar.');return;}
+  const dados=JSON.parse(copia);
+  if(!Array.isArray(dados.alunos)||!dados.alunos.length||!dados.agenda
+    ||pareceSemente(dados.agenda)||!['movs','presencas','lancamentos'].every(k=>Array.isArray(dados[k]))){
+    toast('A cópia do aparelho não está completa. Nada foi enviado.');return;
+  }
+  if(!confirm('Substituir a nuvem pela versão deste aparelho?\n\nCréditos, pagamentos e agenda que só estão na nuvem não serão mantidos na versão ativa. Antes de enviar, o app vai guardar as duas versões.'))return;
+  const chave=KEY,raiz=RAIZ,espaco=espacoCadastro();
+  const mesmaConta=()=>podeEnviarAparelhoConferido()&&chave===KEY&&raiz===RAIZ&&espaco===espacoCadastro();
+  const mesmaEscolha=()=>mesmaConta()&&_conflitoNuvem===visto&&JSON.stringify(DB)===copia;
+  _enviandoAparelhoConferido=true;botoesConflitoNuvem();
+  let confirmou=false,vigia=null;
+  try{
+    const ref=v2ref('');
+    const snap=await comPrazo(ref.get(),PRAZO_NUVEM,null,true);
+    if(!snap){toast('A nuvem não respondeu. Nenhuma cópia foi substituída.');return;}
+    const atual=snap.exists()?snap.val():null,esperado=canonDados(atual);
+    if(!mesmaEscolha()){if(mesmaConta())abrirConflitoNuvem();return;}
+    if(esperado!==canonDados(visto.no)){
+      registrarConflitoNuvem(atual);
+      if(_conflitoNuvem)_conflitoNuvem.atualizou=true;
+      abrirConflitoNuvem();return;
+    }
+    const banco=bancoDasPartes(atual);
+    if(!await guardarDuasCopiasConferidas(chave,copia,JSON.stringify(banco))){
+      toast('Não consegui guardar as duas versões no aparelho. Nenhum dado foi substituído.');return;
+    }
+    if(!mesmaEscolha()){if(mesmaConta())abrirConflitoNuvem();toast('Os dados mudaram. Nada foi enviado.');return;}
+    dados.savedAt=Math.max(Date.now(),Number(dados.savedAt||0)+1,Number(banco.savedAt||0)+1);
+    const {no}=planoDeEnvio(dados,{base:atual,copiaExata:true});
+    if(conteudoBancoConferivel(bancoDasPartes(no))!==conteudoBancoConferivel(dados)){
+      toast('Há registros duplicados ou inválidos no aparelho. Nada foi enviado.');return;
+    }
+    setSave('enviando versão do aparelho…');
+    vigia=setTimeout(()=>{if(_enviandoAparelhoConferido&&mesmaConta()){
+      setSave('⚠ aguardando confirmação da nuvem','err');reacordarNuvem(false);
+    }},PRAZO_NUVEM);
+    const r=await transacaoConferida(ref,esperado,no,mesmaEscolha);
+    if(!mesmaConta())return;
+    if(!r.committed){
+      const novo=r.snapshot?.exists()?r.snapshot.val():null;
+      if(canonDados(novo)!==esperado){registrarConflitoNuvem(novo);_conflitoNuvem.atualizou=true;}
+      abrirConflitoNuvem();toast('Os dados mudaram durante o envio. Nenhuma cópia foi substituída.');return;
+    }
+    confirmou=true;
+    const oficial=r.snapshot.val(),assinatura=await assinaturaDados(oficial);
+    if(!mesmaConta())return;
+    const aindaIgual=mesmaEscolha();
+    _basePartes=oficial;_basePartesLida=true;_basePartesAssinatura=assinatura;
+    _enviado=marcasDasPartes(oficial);_removidos={movs:{},presencas:{},lancamentos:{}};
+    if(aindaIgual)DB.savedAt=dados.savedAt;
+    const salvo=lsSet(chave,JSON.stringify(DB));
+    cloudPending=!aindaIgual||!salvo;
+    marcarSemNuvem(cloudPending);
+    _conflitoNuvem=null;_abriuSemConferir=false;_nuvemMuda=false;lastCloudError='';
+    guardarMetaProtecao({base:assinatura,nuvem:Date.now(),savedAt:dados.savedAt});
+    closeModal('ov-conflito-nuvem');
+    setSave(cloudPending?'⚠ há alterações por conferir no aparelho':'✓ versão do aparelho salva na nuvem',cloudPending?'err':'ok');
+    toast(cloudPending?'A cópia conferida foi enviada, mas o aparelho tem alterações por conferir.':'Versão do aparelho salva na nuvem. As duas cópias anteriores estão em Versões salvas.');
+    // Atualiza as projeções normais, sem acionar fila de cobrança ou avisos.
+    // O espelho de reserva é de melhor esforço, só depois do aceite do V2.
+    subirBlobDeReserva(true,dados);
+    if(!cloudPending){doPublish();publicarMapaQuadra();publicarAgendaProf();}
+    else registrarConflitoNuvem(oficial);
+  }catch(e){
+    if(mesmaConta()){
+      setSave('⚠ confira a situação da nuvem','err');
+      toast(confirmou?'A nuvem recebeu a versão, mas a conferência local falhou. As duas cópias estão guardadas.':'O envio não foi confirmado. Confira as duas versões antes de tentar novamente.');
+    }
+  }finally{clearTimeout(vigia);_enviandoAparelhoConferido=false;botoesConflitoNuvem();}
 }
 function tentarSalvarProtegido(){
   if(_conflitoNuvem){abrirConflitoNuvem();return;}
@@ -772,8 +877,8 @@ function tentarSalvarProtegido(){
   if(_salvamentoEmCurso){toast('Reconectando com a nuvem para terminar o envio…');renderProtecaoDados();return;}
   gravarAgora();
 }
-function planoDeEnvio(d){
-  const no=JSON.parse(JSON.stringify(_basePartes||{}));
+function planoDeEnvio(d,opcoes={}){
+  const no=JSON.parse(JSON.stringify((opcoes.copiaExata?opcoes.base:_basePartes)||{}));
   const env={alunos:0,linhas:0,agenda:0,config:0,bytes:0,lotes:0};
   no.alunos=no.alunos||{};
   const vivos=new Set();
@@ -790,7 +895,7 @@ function planoDeEnvio(d){
     }
     // Extrato antigo continua na nuvem; remoção só com lápide explícita.
     for(const k of Object.keys(no[nome])){
-      if(!vivas.has(k)&&(nome!=='movs'||_removidos[nome][k])){delete no[nome][k];env.linhas++;}
+      if(!vivas.has(k)&&(opcoes.copiaExata||nome!=='movs'||_removidos[nome][k])){delete no[nome][k];env.linhas++;}
     }
   }
   const ag=JSON.stringify(d.agenda||{}),cf=JSON.stringify(configDe(d));
@@ -1868,7 +1973,7 @@ function chaveFb(s){return String(s).replace(/[.#$\[\]/]/g,'_');}
 /* Manda em lotes: na primeira conversão são milhares de linhas, e uma gravação
    por linha levaria minutos e poderia morrer no meio. O update() do Firebase
    escreve vários caminhos de uma vez. */
-async function transacaoConferida(ref,esperado,novo){
+async function transacaoConferida(ref,esperado,novo,autoriza=()=>true){
   let observar=null;
   try{
     // get() não mantém a base no cache do SDK. O observador fica ativo até
@@ -1882,7 +1987,7 @@ async function transacaoConferida(ref,esperado,novo){
       if(canonDados(lida.exists()?lida.val():null)!==esperado)return {committed:false,snapshot:lida};
     }
     return await ref.transaction(no=>{
-      if(canonDados(no)!==esperado)return;
+      if(!autoriza()||canonDados(no)!==esperado)return;
       return novo;
     },undefined,false);
   }finally{
@@ -13345,6 +13450,13 @@ async function listarVersoes(){
   const itens=[];
   // versões vêm do IndexedDB; o localStorage só é lido como reserva
   const leia=async k=>{try{const v=await idbGet(k);if(v!=null)return v;}catch(e){}return lsGet(k);};
+  try{
+    const dupla=JSON.parse(await leia(chaveCopiaConflito(KEY))||'null');
+    if(dupla)for(const [campo,rot] of [['aparelho','aparelho antes da última substituição'],['nuvem','nuvem antes da última substituição']]){
+      const raw=dupla[campo];
+      if(raw)itens.push({origem:'aparelho',rot,raw,r:resumoBanco(raw)});
+    }
+  }catch(e){}
   for(let i=0;i<SNAP_N;i++){
     const raw=await leia(snapKey(i));
     if(raw)itens.push({origem:'aparelho',rot:i===0?'mais recente':(i+1)+'ª anterior',raw,r:resumoBanco(raw)});
