@@ -3831,6 +3831,8 @@ html body .ficha #fic-mais-acoes>summary{
   border:1px solid var(--jv-line,rgba(190,211,190,.25));
   border-radius:12px;
   background:var(--jv-control,#315A49);
+  color:var(--jv-cream,#F6F2EA)!important;
+  -webkit-text-fill-color:var(--jv-cream,#F6F2EA)!important;
 }
 .ficha #fic-mais-acoes>summary::-webkit-details-marker{display:none}
 .ficha #fic-mais-acoes>summary::marker{content:''}
