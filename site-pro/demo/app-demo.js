@@ -6061,7 +6061,7 @@ function renderPacotesLista(){
           +'<button type="button" class="enc-btn pk-mais" aria-expanded="'+pkTudo+'" onclick="pkVerTudo()">'+(pkTudo?'▴ ver menos':'▾ ver mais '+(corpo.length-2)+' detalhe'+(corpo.length>3?'s':''))+'</button>':'')
         +(acoes||'')+'</div>':'')+'</div>';};
   let h='<p class="pk-sec">Pacotes do app</p>';
-  h+=pacotesPadrao().map(p=>item(p.id,p.ico,p.nome,p.res,p.n,p.linhas,p.id==='avulsa'||p.id==='loc'||p.id==='grupo'?'<button type="button" class="pk-ir" onclick="closeModal(\'ov-pacotes-lista\');irParaValores()">Mudar valores ›</button>':'')).join('');
+  h+=pacotesPadrao().map(p=>item(p.id,p.ico,p.nome,p.res,p.n,p.linhas,p.id==='avulsa'||p.id==='loc'||p.id==='grupo'?'<button type="button" class="pk-ir" onclick="closeModal(\'ov-pacotes-lista\');irParaValores(\''+p.id+'\')">Mudar valores ›</button>':'')).join('');
   const cs=tiposCustom();
   h+='<p class="pk-sec">Pacotes personalizados</p>';
   if(!cs.length)h+='<div class="empty" style="padding:10px">Nenhum pacote personalizado ainda. Toque em <b>+ Novo pacote</b>.</div>';
@@ -6076,7 +6076,16 @@ function renderPacotesLista(){
   }).join('');
   box.innerHTML=h;
 }
-function irParaValores(){go('precos',document.getElementById('nav-fin'));}
+function irParaValores(pacote){
+  go('precos',document.getElementById('nav-fin'));
+  const campo={avulsa:'pr-avpart',loc:'pr-loc',grupo:'pr-gdupla'}[pacote];
+  if(!campo)return;
+  requestAnimationFrame(()=>{
+    if(document.body.dataset.pagina!=='precos')return;
+    const el=document.getElementById(campo);
+    if(el)rolarSemAnimacao(window.scrollY+el.getBoundingClientRect().top-window.innerHeight*0.42);
+  });
+}
 function excluirPacote(nome){
   const usados=DB.alunos.filter(a=>a.tipo===nome).length;
   if(usados>0){toast('Não dá para excluir: '+usados+' aluno(s) usam "'+nome+'". Mude o tipo deles primeiro.');return;}

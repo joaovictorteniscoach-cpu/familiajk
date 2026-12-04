@@ -38,8 +38,9 @@ let count=0;async function check(n,fn){await fn();count++;console.log('✅ '+n);
    const corpo=()=>g.evaluate(()=>document.getElementById('pacotes-lista').innerText.replace(/\s+/g,' ').trim());
    const abre=async nome=>{await g.click('#pacotes-lista .pk-cab:has-text("'+nome+'")');return corpo();};
    const tudo=async()=>{if(await g.$('#pacotes-lista .pk-mais[aria-expanded="false"]'))await g.click('#pacotes-lista .pk-mais');return corpo();};
-   await check(tema+': Mais → Pacotes abre a lista com os pacotes do app e os personalizados',async()=>{
-    await g.evaluate(()=>{fecharMais&&fecharMais();gerenciarPacotes();});
+   await check(tema+': Alunos → Pacotes de alunos abre a lista com os pacotes do app e os personalizados',async()=>{
+    await g.locator('.nav button').filter({hasText:/^Alunos$/}).click();
+    await g.locator('#pg-alunos').getByRole('button',{name:'Pacotes de alunos',exact:true}).click();
     const t=await corpo();
     for(const n of ['Particular','Dupla · Trio · Quarteto','Personal','Misto (particular + grupo)','Pacote único','Locação de quadra','Aulas avulsas','Kids','Planilha Teste'])assert.ok(t.includes(n),n);
     assert.match(t,/Particular .* 2 alunos/);assert.match(t,/Kids R\$ 100 \/ aula 1 aluno/,'conta só ativos');
@@ -61,10 +62,19 @@ let count=0;async function check(n,fn){await fn();count++;console.log('✅ '+n);
    await check(tema+': excluir pacote em uso é recusado; "Mudar valores" leva aos valores no Financeiro',async()=>{
     await abre('Kids');await g.click('#pacotes-lista .pk-del');
     assert.equal(await g.evaluate(()=>DB.tiposCustom.length),2);assert.equal(dialogos.length,0,'nem pergunta: está em uso');
-    await abre('Aulas avulsas');await g.click('#pacotes-lista .pk-ir:has-text("Mudar valores")');await g.waitForTimeout(300);
-    assert.equal(await g.evaluate(()=>document.body.dataset.pagina),'fin');
-    assert.equal(await g.evaluate(()=>document.getElementById('ov-pacotes-lista').classList.contains('on')),false);
-    await g.waitForFunction(()=>{const r=document.getElementById('pr-avpart').getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight;},null,{timeout:4000});   // campo de valores à vista
+    const alvos=[['Aulas avulsas','pr-avpart'],['Locação de quadra','pr-loc'],['Dupla · Trio · Quarteto','pr-gdupla']];
+    for(const [i,[rotulo,id]] of alvos.entries()){
+     if(i){
+      await g.locator('.nav button').filter({hasText:/^Alunos$/}).click();
+      await g.locator('#pg-alunos').getByRole('button',{name:'Pacotes de alunos',exact:true}).click();
+     }
+     await abre(rotulo);
+     await g.click('#pacotes-lista .pk-ir:has-text("Mudar valores")');
+     await g.waitForFunction(()=>document.body.dataset.pagina==='precos');
+     assert.equal(await g.locator('#nav-fin').evaluate(e=>e.classList.contains('on')),true,'permanece na área Financeiro');
+     assert.equal(await g.evaluate(()=>document.getElementById('ov-pacotes-lista').classList.contains('on')),false);
+     await g.waitForFunction(campo=>{const r=document.getElementById(campo).getBoundingClientRect();return r.height>0&&r.top>=100&&r.bottom<=innerHeight-60;},id,{timeout:4000});
+    }
    });
    await check(tema+': legível (medido na imagem) e nada muda nos dados',async()=>{
     for(const n of ['Particular','Kids']){
