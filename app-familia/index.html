@@ -525,6 +525,11 @@ table.tbl.livre td:last-child{width:42%}
     <h2>Resumo mensal</h2><div class="sub">Feche o mês com um clique e acompanhe a evolução das contas.</div>
     <div class="chartbox" id="resumo-box" data-proprio="1"><canvas id="resumoChart"></canvas></div>
     <p class="note" id="resumo-nota"></p>
+    <div class="row" id="resumo-extratos" hidden>
+      <label for="resumo-extrato-mes">Conferir extrato do mês</label>
+      <select id="resumo-extrato-mes"></select>
+      <button type="button" class="iconbtn" onclick="abrirExtratoResumo()">Ver lançamentos</button>
+    </div>
     <div class="scroll" style="margin-top:16px"><table class="tbl" id="tbl-resumo"></table></div>
     <button class="addbtn" onclick="snapConMonth()">📸 fechar o mês atual</button>
     <button class="addbtn" onclick="addResumo()">+ linha manual</button>
@@ -836,10 +841,10 @@ table.tbl.livre td:last-child{width:42%}
 <section data-tab="nuvem">
   <div class="card">
     <h2>Nuvem da família</h2>
-    <div class="sub">Cole o link da família e ligue a sincronização: os dois aparelhos passam a ver os mesmos dados. Se os dois alterarem ao mesmo tempo, você confere as versões antes de substituir.</div>
+    <div class="sub">Configure o banco da família e entre com sua própria conta para sincronizar. Alterações em registros diferentes podem ser reunidas; se houver conflito no mesmo registro, confira antes de substituir.</div>
     <div class="field"><label for="cl-url">Link da família</label><input id="cl-url" type="url" autocomplete="off" spellcheck="false" placeholder="Cole aqui o mesmo link usado pela família (termina em .json)" onchange="cloudApply()"></div>
-    <details><summary>Login com e-mail e senha (opcional)</summary>
-      <p class="note">Não é obrigatório: o link sozinho já sincroniza. Use só se configurou contas no Firebase e quiser entrar com elas.</p>
+    <details open><summary>Conta da família</summary>
+      <p class="note">O link identifica o banco, mas não autoriza acesso. Sem entrar, você ainda pode usar o app neste aparelho.</p>
       <div class="field"><label for="cl-api-key">Chave pública Web API Key do Firebase</label><input id="cl-api-key" type="text" autocomplete="off" onchange="cloudApply()"></div>
     <form class="auth-form" onsubmit="event.preventDefault();cloudLogin()">
       <div class="field"><label for="cl-email">E-mail</label><input id="cl-email" type="email" autocomplete="username" required></div>
@@ -854,9 +859,9 @@ table.tbl.livre td:last-child{width:42%}
       <button class="iconbtn primary" onclick="cloudPush()">Enviar agora</button>
       <button class="iconbtn" onclick="cloudPull(false,true)">Buscar agora</button>
     </div>
-    <p class="note" id="cl-status" style="margin-top:12px">sincronização desligada</p>
+    <p class="note" id="cl-status" role="status" style="margin-top:12px">sincronização desligada</p>
     <div id="cl-conflict" class="sync-conflict" role="status" hidden><h3>Há duas versões para conferir</h3><p>A sincronização automática está pausada. Lançamentos diferentes são reunidos automaticamente; alterações incompatíveis no mesmo registro precisam de conferência.</p><p id="cl-differences" class="note"></p><strong>Neste aparelho</strong><p id="cl-local-summary" style="white-space:pre-line"></p><strong>Na nuvem</strong><p id="cl-remote-summary" style="white-space:pre-line"></p><div class="row"><button class="iconbtn" onclick="exportJSON()">Backup deste aparelho</button><button class="iconbtn" id="cl-download-remote" onclick="cloudBackupRemote()">Backup da nuvem</button><button class="iconbtn" onclick="cloudUseLocal()">Enviar este aparelho</button><button class="iconbtn" id="cl-use-remote" onclick="cloudUseRemote()">Usar a nuvem</button></div></div>
-    <p class="note">Guarde o link só entre vocês dois: sem login, quem tiver o link consegue ler e alterar os dados da família.</p>
+    <p class="note">O banco precisa estar configurado para aceitar somente as contas autorizadas da família. Não envie senhas ou backups por mensagem.</p>
   </div>
 </section>
 
@@ -867,7 +872,7 @@ table.tbl.livre td:last-child{width:42%}
       <li><b>Dois modos no topo:</b> 🏠 <b>Contas</b> (dourado) e 📈 <b>Investimentos</b> (verde-água). Tudo separado, num app só.</li>
       <li><b>Salva sozinho</b> neste navegador. Toque em qualquer número que ele já vem selecionado — é só digitar por cima.</li>
       <li><b>Para nunca perder:</b> use <b>Backup</b> às vezes (baixa um <code>.json</code>) e <b>Importar</b> para restaurar. Backups antigos do Cofre ou do app de Contas são reconhecidos automaticamente.</li>
-      <li><b>Compartilhar:</b> gera um link com tudo embutido (contas + investimentos). Quem abrir carrega no próprio aparelho.</li>
+      <li><b>Compartilhar:</b> o link abre só o app, sem contas ou investimentos. Para ver os mesmos dados em dois aparelhos, entre com uma conta autorizada em cada um.</li>
       <li><b>Conselhos</b> (no modo Contas) analisa contas e investimentos juntos e dá recomendações a cada abertura.</li>
       <li><b>Nuvem</b> mantém os dois celulares iguais.</li>
     </ul>
@@ -1039,7 +1044,7 @@ table.tbl.livre td:last-child{width:42%}
 <div class="overlay" id="shareModal">
   <div class="modal">
     <h3>Compartilhar</h3>
-    <p>Este link leva uma cópia de tudo (contas e investimentos). Quem abrir poderá carregar no próprio aparelho.</p>
+    <p>Este link abre apenas o app. Nenhuma conta, investimento ou configuração da nuvem é enviada.</p>
     <textarea id="shareText" readonly></textarea>
     <div class="row">
       <button class="iconbtn primary" onclick="copyShare()">Copiar link</button>
@@ -1434,14 +1439,15 @@ function load(){
     }
   }
   if(location.hash.startsWith("#d=")){
-    try{const shared=JSON.parse(decodeURIComponent(escape(atob(location.hash.slice(3)))));
+    const payload=location.hash.slice(3);
+    history.replaceState(null,"",location.pathname+location.search);
+    try{const shared=JSON.parse(decodeURIComponent(escape(atob(payload))));
       if(!ehBaseFamilia(shared))throw new Error('origem inválida');
-      if(confirm("Carregar os dados compartilhados? Isso substitui o que está neste aparelho. A sincronização automática ficará pausada para você conferir os dados.")){
+      if(confirm("Este link antigo contém uma cópia dos dados e não deve ser reenviado. Carregar a cópia neste aparelho? A versão atual será guardada e a sincronização ficará pausada.")){
         const novo=migrate(shared);novo.cloud={...D.cloud,on:false};
         if(substituirBase(novo,'antes de abrir um link compartilhado'))save();
       }
     }catch(e){alert('Não consegui carregar esse link. Os dados deste aparelho foram mantidos.');}
-    history.replaceState(null,"",location.pathname+location.search);
   }
 }
 function storageStatus(ok){
@@ -1670,7 +1676,7 @@ function buildTabs(m){
   const titles={'c-resumo':'Histórico mensal','c-anual':'Planejamento anual','i-mensal':'Histórico mensal','i-anual':'Histórico anual','i-plano':'Plano de aportes','i-ganhos':'Rendimentos','nuvem':'Sincronização','guia':'Como usar'};
   groups.forEach(([title,ids])=>addGroup(title,ids.filter(id=>!used.has(id)).map(id=>[id,titles[id]||label(id)])));
   addGroup('Outras telas',list.filter(t=>!used.has(t[0])));
-  const settings=document.createElement('div');settings.className='menu-group';settings.innerHTML='<h3>Dados e ajustes</h3><div class="menu-group-links"><button onclick="document.getElementById(\'more-dialog\').close();openDados()">Backup e versões salvas</button><button onclick="document.getElementById(\'more-dialog\').close();openShare()">Compartilhar uma cópia</button><button onclick="document.getElementById(\'more-dialog\').close();openTrash()">Lixeira</button><button id="btn-fit" onclick="toggleFit()">Colunas / cartões</button></div><div class="viewtools"><button class="iconbtn zbtn" onclick="stepZoom(-1)" aria-label="Diminuir a letra">A−</button><span class="zlbl" id="zoom-lbl">'+Math.round((D.zoom||1)*100)+'%</span><button class="iconbtn zbtn" onclick="stepZoom(1)" aria-label="Aumentar a letra">A+</button></div>';box.appendChild(settings);
+  const settings=document.createElement('div');settings.className='menu-group';settings.innerHTML='<h3>Dados e ajustes</h3><div class="menu-group-links"><button onclick="document.getElementById(\'more-dialog\').close();openDados()">Backup e versões salvas</button><button onclick="document.getElementById(\'more-dialog\').close();openShare()">Compartilhar link do app</button><button onclick="document.getElementById(\'more-dialog\').close();openTrash()">Lixeira</button><button id="btn-fit" onclick="toggleFit()">Colunas / cartões</button></div><div class="viewtools"><button class="iconbtn zbtn" onclick="stepZoom(-1)" aria-label="Diminuir a letra">A−</button><span class="zlbl" id="zoom-lbl">'+Math.round((D.zoom||1)*100)+'%</span><button class="iconbtn zbtn" onclick="stepZoom(1)" aria-label="Aumentar a letra">A+</button></div>';box.appendChild(settings);
   set('more-title','Mais · '+(mode==='invest'?'Investimentos':'Contas'));
   set('area-label',mode==='invest'?'Investimentos':'Contas');
   document.getElementById('desktop-new').setAttribute('aria-label',mode==='invest'?'Lançar aporte':'Novo lançamento');
@@ -2146,36 +2152,54 @@ function refreshResumo(){
 function drawResumo(){
   renderResumo();drawResumoChart();
 }
+function abrirExtratoResumo(){
+  const m=document.getElementById('resumo-extrato-mes').value;if(!catMonths().includes(m))return;
+  catFiltroMes=m;catFiltroFonte='tudo';catFiltroPes='todos';catLimite=30;irPara('c-categorias');
+}
 function drawResumoChart(){
   destroy('resumo');
   const box=document.getElementById('resumo-box'),nota=document.getElementById('resumo-nota');
-  /* Sem nenhum mês fechado à mão, o gráfico mostra o que os extratos já dizem:
-     quanto saiu e quanto entrou em cada mês. Antes ficava em branco mesmo com
-     o ano inteiro importado. */
-  if(!(D.contas.resumo||[]).length){
-    const por={};
-    txSoma(D.contas.transacoes||[]).forEach(t=>{const m=t.mes;if(!m||m==='—')return;
-      const o=por[m]||(por[m]={g:0,e:0});const v=+t.amount||0;if(v<0)o.g-=v;else o.e+=v;});
-    const meses=Object.keys(por).sort((a,b)=>mesOrdem(a)-mesOrdem(b)).slice(-12);
-    if(box)box.style.display=meses.length?'':'none';
-    if(nota)nota.textContent=meses.length
-      ?'Gastos e entradas de cada mês, tirados dos extratos importados. Ao fechar um mês (📸), o gráfico passa a mostrar os meses fechados.'
-      :'Importe um extrato ou feche um mês (📸) para ver a evolução aqui.';
-    if(!meses.length||!window.Chart)return;
-    charts.resumo=new Chart(document.getElementById('resumoChart'),{type:'bar',
-      data:{labels:meses,datasets:[
-        {label:'Gastos',data:meses.map(m=>Math.round(por[m].g*100)/100),backgroundColor:COL.down},
-        {label:'Entradas',data:meses.map(m=>Math.round(por[m].e*100)/100),backgroundColor:COL.up}]},
-      options:{plugins:{legend:{position:'bottom',labels:{boxWidth:12}},tooltip:{callbacks:{label:c=>c.dataset.label+': '+brl(c.raw)}}},
-        scales:{y:moneyAxis,x:{grid:{display:false}}}}});
-    return;
+  const valid=m=>/^[a-z]{3}\/\d{2}$/.test(m)&&mesOrdem(m)<999999;
+  const por=new Map();
+  for(const t of txSoma(D.contas.transacoes)){
+    const m=String(t.mes||'').trim().toLowerCase();if(!valid(m))continue;
+    if(!por.has(m))por.set(m,{g:0,e:0});
+    const o=por.get(m),v=+t.amount||0;if(v<0)o.g-=v;else o.e+=v;
   }
-  if(box)box.style.display='';if(nota)nota.textContent='';
-  charts.resumo=new Chart(document.getElementById('resumoChart'),{type:'bar',
-    data:{labels:D.contas.resumo.map(m=>m.mes),datasets:[
-      {label:'Contas',data:D.contas.resumo.map(m=>m.contas),backgroundColor:'rgba(220,196,142,.6)',borderRadius:5},
-      {label:'Recebido',data:D.contas.resumo.map(m=>m.recebido),backgroundColor:'rgba(143,198,232,.6)',borderRadius:5}]},
-    options:{plugins:{legend:{position:'bottom',labels:{boxWidth:12}}},scales:{y:moneyAxis,x:{grid:{display:false}}}}});
+  const picker=document.getElementById('resumo-extrato-mes'),wrap=document.getElementById('resumo-extratos');
+  const extratoMeses=catMonths().filter(valid).sort((a,b)=>mesOrdem(b)-mesOrdem(a));
+  if(wrap)wrap.hidden=!extratoMeses.length;
+  if(picker){
+    const previous=picker.value;
+    picker.replaceChildren(...extratoMeses.map(m=>new Option(m,m)));
+    if(extratoMeses.includes(previous))picker.value=previous;
+  }
+  for(const r of D.contas.resumo||[]){
+    const m=String(r.mes||'').trim().toLowerCase();if(!valid(m))continue;
+    const o=por.get(m)||{};o.fechado=r;por.set(m,o);
+  }
+  const meses=[...por.keys()].sort((a,b)=>mesOrdem(a)-mesOrdem(b)).slice(-12);
+  if(box)box.style.display=meses.length?'':'none';
+  if(nota)nota.textContent=meses.length
+    ?'Meses fechados usam os valores guardados. Nos outros meses, o gráfico mostra os lançamentos registrados no extrato. As duas fontes não são somadas.'
+    :'Importe um extrato ou feche um mês (📸) para ver a evolução aqui.';
+  if(!meses.length||!window.Chart)return;
+  const values=(src,k)=>meses.map(m=>{
+    const o=por.get(m),v=src==='fechado'?o.fechado?.[k]:!o.fechado?o[k]:null;
+    return v==null||v===''?null:Math.round(v*100)/100;
+  });
+  const datasets=[
+    ['Contas do fechamento','fechado','contas','rgba(220,196,142,.6)'],
+    ['Pago no fechamento','fechado','pago',COL.down],
+    ['Recebido no fechamento','fechado','recebido',COL.up],
+    ['Saídas no extrato','extrato','g',COL.down],
+    ['Entradas no extrato','extrato','e',COL.up]
+  ].map(([label,src,k,backgroundColor])=>({label,data:values(src,k),backgroundColor,borderRadius:5,skipNull:true}))
+    .filter(d=>d.data.some(v=>v!==null));
+  charts.resumo=new Chart(document.getElementById('resumoChart'),{type:'bar',data:{labels:meses,datasets},
+    options:{plugins:{legend:{position:'bottom',labels:{boxWidth:12}},
+      tooltip:{callbacks:{label:c=>c.dataset.label+': '+brl(c.raw)}}},scales:{y:moneyAxis,x:{grid:{display:false}}}}});
+
 }
 function monthLabel(d){const m=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];return m[d.getMonth()]+'/'+String(d.getFullYear()).slice(2);}
 function snapConMonth(){
@@ -3068,11 +3092,9 @@ function fillAplFromAportes(){
 let cloudTimer=null,suppressPush=false,pushTimer=null,lastPushAt=0,lastApplied=0;
 let cloudEpoch=0,pushRequest=null,pullRequest=null,cloudSync=null,cloudConflict=null;
 let authSession=null,authEpoch=0,authRequest=null,authRefreshPromise=null;
-/* O link basta: João e Kassiana sincronizam só com ele, sem conta e sem
-   senha. O login é opcional — quem entrar sincroniza com a conta; quem não
-   entrar continua usando o link, mesmo com a chave preenchida. */
-function semLogin(){return !!(D.cloud&&D.cloud.url&&!authSession);}
-function nuvemPronta(){return !!authSession||semLogin();}
+function nuvemPronta(){
+  return !!(authSession&&D.cloud?.url&&authSession.dbURL===D.cloud.url&&authSession.apiKey===D.cloud.apiKey);
+}
 /* O navegador fala em inglês quando a rede falha ("Failed to fetch", "signal
    is aborted without reason"). A família tem de ler o que aconteceu e saber
    que nada se perdeu. */
@@ -3093,8 +3115,9 @@ function msgStatusNuvem(status,acao){
 function setCloudStatus(t,c){const e=document.getElementById('cl-status');if(e){e.textContent=t;e.style.color=c||'var(--muted)';}}
 function cleanCloudURL(value){
   const u=new URL(value);
-  if(u.protocol!=='https:'||u.username||u.password||!/\.json$/.test(u.pathname))throw new Error('Use o link da família: começa com https:// e termina com .json.');
-  u.hash='';return u.href;
+  if(u.protocol!=='https:'||u.port||u.username||u.password||u.search||u.hash||!/^([a-z0-9-]+\.)+(firebaseio\.com|firebasedatabase\.app)$/.test(u.hostname)||!/\.json$/.test(u.pathname))
+    throw new Error('Use o endereço HTTPS do Firebase da família, terminado em .json, sem parâmetros ou senha no link.');
+  return u.href;
 }
 function syncData(data=D){
   const copy=structuredClone(data);
@@ -3116,13 +3139,14 @@ function readCloudReference(){
   try{const state=JSON.parse(localStorage.getItem(KEY+'__sync'));cloudSync=state&&state.url===cleanCloudURL(D.cloud.url)&&typeof state.baseline==='string'&&typeof state.etag==='string'?state:null;}catch(e){cloudSync=null;}
 }
 function renderAuth(){
-  set('cl-auth-status',authSession?'Conectado como '+authSession.email:'Sem login: sincronizando só com o link.');
+  set('cl-auth-status',authSession?'Conectado como '+authSession.email:'Sem login: os dados continuam neste aparelho. Entre para sincronizar.');
   const logout=document.getElementById('cl-logout');if(logout)logout.hidden=!authSession;
 }
 function schedulePush(){
   if(!(D.cloud&&D.cloud.on&&D.cloud.url&&nuvemPronta())||cloudConflict)return;
   if(cloudSync&&syncFingerprint()===cloudSync.baseline)return;
-  clearTimeout(pushTimer);pushTimer=setTimeout(()=>{pushTimer=null;if(D.cloud&&D.cloud.on)cloudPush();},1500);
+  clearTimeout(pushTimer);setCloudStatus('Salvo neste aparelho; aguardando sincronização.');
+  pushTimer=setTimeout(()=>{pushTimer=null;if(D.cloud&&D.cloud.on)cloudPush();},1500);
 }
 function cancelCloudWork(){
   cloudEpoch++;clearTimeout(pushTimer);pushTimer=null;clearInterval(cloudTimer);cloudTimer=null;
@@ -3133,8 +3157,7 @@ function cancelCloudWork(){
 function cloudLogout(){
   authEpoch++;if(authRequest)authRequest.abort();authRequest=null;authSession=null;authRefreshPromise=null;
   cancelCloudWork();renderAuth();
-  if(D.cloud&&D.cloud.on&&D.cloud.url){setCloudStatus('Você saiu da conta. A sincronização continua pelo link.');cloudStart();}
-  else setCloudStatus('Você saiu da nuvem. Os dados locais continuam neste aparelho.');
+  setCloudStatus('Você saiu da nuvem. Os dados locais continuam neste aparelho.');
 }
 async function cloudLogin(){
   const password=document.getElementById('cl-password').value,email=document.getElementById('cl-email').value.trim();
@@ -3170,24 +3193,24 @@ async function cloudToken(){
   authRefreshPromise=task;try{return await task;}finally{if(authRefreshPromise===task)authRefreshPromise=null;}
 }
 async function cloudFetch(options={}){
-  const url=cleanCloudURL(D.cloud.url),epoch=authEpoch,token=semLogin()?'':await cloudToken();
+  const url=cleanCloudURL(D.cloud.url),epoch=authEpoch,token=await cloudToken();
   if(epoch!==authEpoch||url!==cleanCloudURL(D.cloud.url))throw new Error('Conexão alterada.');
   if(options.signal&&options.signal.aborted)throw new Error('Operação cancelada.');
   const target=new URL(url);if(token)target.searchParams.set('auth',token);
-  return fetch(target.href,{cache:'no-store',...options,headers:{'X-Firebase-ETag':'true',...(options.headers||{})}});
+  return fetch(target.href,{cache:'no-store',redirect:'error',...options,headers:{'X-Firebase-ETag':'true',...(options.headers||{})}});
 }
 async function readRemote(response){
   if(!response.ok)throw new Error(msgStatusNuvem(response.status,'buscar'));
-  /* Sem o ETag visível (alguns servidores não liberam o cabeçalho para o
-     navegador), a versão passa a ser o próprio conteúdo: muda o conteúdo,
-     muda a versão. É como a nuvem funcionava antes. */
+  // Uma versão de conteúdo serve para comparar leituras, jamais para gravar.
   const texto=await response.text();
-  const etag=response.headers.get('ETag')||versaoPorConteudo(texto);
-  const envelope=texto?JSON.parse(texto):null;if(envelope===null)return {etag,data:null,fp:null};
+  const serverTag=response.headers.get('ETag')?.trim()||null;
+  const etag=serverTag||versaoPorConteudo(texto);
+  const envelope=JSON.parse(texto);if(envelope===null)return {etag,serverTag,data:null,fp:null};
   const raw=envelope&&typeof envelope.data==='string'?JSON.parse(envelope.data):envelope&&envelope.data;
   if(!ehBaseFamilia(raw))throw new Error('A nuvem não contém uma base válida da Família. Nada foi alterado.');
-  const data=migrate(raw);return {etag,data,fp:syncFingerprint(data)};
+  const data=migrate(raw);return {etag,serverTag,data,fp:syncFingerprint(data)};
 }
+const MSG_VERSAO_AUSENTE='A nuvem não confirmou a versão para um envio seguro. Alterações guardadas neste aparelho; nada foi enviado.';
 function versaoPorConteudo(t){let h=5381;t=String(t||'');for(let i=0;i<t.length;i++)h=((h<<5)+h+t.charCodeAt(i))|0;return 'conteudo:'+(h>>>0).toString(36)+':'+t.length;}
 function tryCloudMerge(remote){
   if(!remote.data)return false;
@@ -3199,10 +3222,13 @@ function tryCloudMerge(remote){
     // A referência deve ser a nuvem lida, para enviar só o que ainda falta nela.
     rememberCloud(remote.etag,remoteFP);
     somaAportesNoMes();saveLocal();
-    if(D.cloud.on)schedulePush();
-    setCloudStatus('Lançamentos de vocês reunidos. Enviando o total da família…','var(--up)');
+    if(D.cloud.on&&remote.serverTag)schedulePush();
+    setCloudStatus(remote.serverTag?'Lançamentos reunidos neste aparelho; aguardando confirmação da nuvem.':MSG_VERSAO_AUSENTE,'var(--gold)');
     return true;
-  }catch(e){return false;}
+  }catch(e){
+    if(e.familyRecord)remote.recordLabel=e.familyRecord;
+    return false;
+  }
 }
 function showCloudConflict(remote){
   clearTimeout(pushTimer);pushTimer=null;cloudConflict=remote;
@@ -3212,7 +3238,8 @@ function showCloudConflict(remote){
   document.getElementById('cl-use-remote').disabled=!remote.data;document.getElementById('cl-download-remote').disabled=!remote.data;
   const different=remote.data?Object.keys(TRASH_PATHS).filter(path=>canonical(trashList(D,path))!==canonical(trashList(remote.data,path))).map(path=>TRASH_PATHS[path]):[];
   if(remote.data&&canonical(D.contas.renda)!==canonical(remote.data.contas.renda))different.push('Renda cadastrada');
-  set('cl-differences',different.length?'Diferenças em: '+different.join(', ')+'. Baixe as duas versões para conferir os detalhes.':'Confira os backups completos antes de escolher.');
+  const record=remote.recordLabel?'Primeiro registro com conflito: '+remote.recordLabel+'. ':'';
+  set('cl-differences',record+(different.length?'Diferenças em: '+different.join(', ')+'. ':'')+'Confira as duas versões antes de escolher.');
   setCloudStatus('O mesmo registro foi alterado de formas diferentes. Confira as versões; o envio automático está pausado.','var(--gold)');
 }
 function cloudBackupRemote(){
@@ -3244,7 +3271,7 @@ async function cloudPull(silent,forcar){
     const remote=await readRemote(await cloudFetch({signal:controller.signal}));if(epoch!==cloudEpoch)return;
     if(local!==syncFingerprint()||pushTimer||pushRequest){setCloudStatus('Busca adiada: você fez alterações neste aparelho.');return;}
     if(choice){
-      if(choice.etag!==remote.etag){showCloudConflict(remote);setCloudStatus('A nuvem mudou novamente. Confira a nova versão antes de escolher.','var(--gold)');return;}
+      if(choice.etag!==remote.etag||choice.fp!==remote.fp){showCloudConflict(remote);setCloudStatus('A nuvem mudou novamente. Confira a nova versão antes de escolher.','var(--gold)');return;}
       if(applyCloudRemote(remote))setCloudStatus('Versão da nuvem aplicada. A anterior está em Versões guardadas.','var(--up)');return;
     }
     if(remote.fp===local){rememberCloud(remote.etag,local);clearCloudConflict();setCloudStatus('Aparelho e nuvem estão sincronizados.','var(--up)');return;}
@@ -3256,8 +3283,8 @@ async function cloudPull(silent,forcar){
       }
       if(!tryCloudMerge(remote))showCloudConflict(remote);return;
     }
-    const localChanged=local!==cloudSync.baseline,remoteChanged=remote.etag!==cloudSync.etag;
-    if(!remoteChanged){if(localChanged){setCloudStatus('Alterações locais aguardam envio.');if(D.cloud.on)schedulePush();}return;}
+    const localChanged=local!==cloudSync.baseline,remoteChanged=remote.etag!==cloudSync.etag&&remote.fp!==cloudSync.baseline;
+    if(!remoteChanged){if(localChanged){if(D.cloud.on&&remote.serverTag)schedulePush();else setCloudStatus(remote.serverTag?'Alterações locais aguardam envio.':MSG_VERSAO_AUSENTE,'var(--gold)');}return;}
     if(localChanged||!remote.data){if(!tryCloudMerge(remote))showCloudConflict(remote);return;}
     const active=document.activeElement;if(active&&['INPUT','SELECT','TEXTAREA'].includes(active.tagName))return;
     if(applyCloudRemote(remote))setCloudStatus('Atualizado da nuvem.','var(--up)');
@@ -3270,29 +3297,27 @@ async function cloudPush(resolve=false){
   if(cloudConflict&&!resolve){setCloudStatus('Resolva a diferença entre versões antes de enviar.','var(--gold)');return;}
   if(!cloudSync&&!cloudConflict){await cloudPull(false);if(!cloudSync||cloudConflict)return;}
   if(pushRequest)return;
-  let expected=resolve&&cloudConflict?cloudConflict.etag:cloudSync&&cloudSync.etag;
+  const choice=resolve?cloudConflict:null,expected=choice?choice.etag:cloudSync?.etag;
   if(!expected){setCloudStatus('Busque a versão da nuvem antes de enviar.');return;}
   const epoch=cloudEpoch,controller=new AbortController();pushRequest=controller;
-  const timeout=setTimeout(()=>controller.abort(),15000),fp=syncFingerprint(),stamp=Date.now();
+  const timeout=setTimeout(()=>controller.abort(),15000);
   try{
     if(resolve&&!guardarVersao('antes de resolver diferença com a nuvem'))throw new Error('Não consegui guardar uma cópia local. Faça um backup antes de resolver.');
     const current=await readRemote(await cloudFetch({signal:controller.signal}));
     if(epoch!==cloudEpoch)return;
-    if(current.etag!==expected){if(!tryCloudMerge(current))showCloudConflict(current);return;}
-    expected=current.etag;
-    setCloudStatus('Enviando com proteção contra alterações simultâneas…');lastPushAt=stamp;
-    const data={...syncData(),_app:APP_ID};
-    const corpo=JSON.stringify({updatedAt:stamp,writerUid:authSession?authSession.uid:'',data:JSON.stringify(data)});
-    /* Sem ETag visível para o navegador, a versão é o próprio conteúdo: acabamos
-       de reler a nuvem e ela está igual à que conhecemos, então o envio segue sem
-       o "if-match" (o servidor não aceitaria uma versão que ele não emitiu). Antes
-       isto bloqueava TODO envio: a nuvem só descia, nunca subia. */
-    const porConteudo=String(expected).startsWith('conteudo:');
-    const cab=porConteudo?{'Content-Type':'application/json'}:{'Content-Type':'application/json','if-match':expected};
+    if(!current.serverTag){setCloudStatus(MSG_VERSAO_AUSENTE,'var(--gold)');return;}
+    if(choice?(current.etag!==expected||current.fp!==choice.fp):(current.etag!==expected&&current.fp!==cloudSync?.baseline)){
+      if(choice||!tryCloudMerge(current))showCloudConflict(current);return;
+    }
+    if(current.fp===syncFingerprint()){rememberCloud(current.etag,current.fp);clearCloudConflict();setCloudStatus('Aparelho e nuvem estão sincronizados.','var(--up)');return;}
+    setCloudStatus('Enviando com proteção contra alterações simultâneas…');
+    const stamp=Date.now(),fp=syncFingerprint(),data={...syncData(),_app:APP_ID};lastPushAt=stamp;
+    const corpo=JSON.stringify({updatedAt:stamp,writerUid:authSession.uid,data:JSON.stringify(data)});
+    const cab={'Content-Type':'application/json','if-match':current.serverTag};
     const r=await cloudFetch({method:'PUT',signal:controller.signal,headers:cab,body:corpo});
     if(epoch!==cloudEpoch)return;
     if(r.status===412){
-      const remote=await readRemote(await cloudFetch({signal:controller.signal}));if(epoch===cloudEpoch&&!tryCloudMerge(remote))showCloudConflict(remote);return;
+      const remote=await readRemote(await cloudFetch({signal:controller.signal}));if(epoch===cloudEpoch&&(choice||!tryCloudMerge(remote)))showCloudConflict(remote);return;
     }
     if(!r.ok)throw new Error(msgStatusNuvem(r.status,'enviar'));
     const etag=r.headers.get('ETag')||versaoPorConteudo(await r.text());
@@ -3323,7 +3348,7 @@ function cloudApply(){
 window.addEventListener('focus',()=>{if(D.cloud&&D.cloud.on&&nuvemPronta()&&!cloudConflict&&!semRede())cloudPull(true);});
 
 /* ---------- compartilhar / backup ---------- */
-function shareURL(){const dados=carimbar(D);dados.cloud={url:'',on:false};const enc=btoa(unescape(encodeURIComponent(JSON.stringify(dados))));return location.href.split('#')[0]+'#d='+enc;}
+function shareURL(){return location.origin+location.pathname;}
 function openDados(){document.getElementById('dadosModal').classList.add('on');}
 function closeDados(){document.getElementById('dadosModal').classList.remove('on');}
 function openShare(){document.getElementById('shareText').value=shareURL();document.getElementById('shareModal').classList.add('on');}
@@ -3331,7 +3356,7 @@ function closeShare(){document.getElementById('shareModal').classList.remove('on
 function copyShare(){const t=document.getElementById('shareText');t.select();
   if(navigator.clipboard){navigator.clipboard.writeText(t.value).then(()=>alert('Link copiado! Cole no WhatsApp ou onde quiser.')).catch(()=>document.execCommand('copy'));}
   else{document.execCommand('copy');alert('Link copiado!');}}
-function shareWA(){window.open('https://wa.me/?text='+encodeURIComponent('Nossas finanças da família 💰🏠 — abra e carregue os dados:\n'+shareURL()),'_blank');}
+function shareWA(){window.open('https://wa.me/?text='+encodeURIComponent('Abra o app Família JK:\n'+shareURL()),'_blank','noopener,noreferrer');}
 /* ---------- carimbo de origem ----------
    Os dois apps da casa (Família e Gestão da academia) nunca compartilharam
    banco: chaves diferentes no aparelho, projetos diferentes no Firebase. O
@@ -3347,7 +3372,8 @@ function carimbar(o){
 }
 function exportJSON(){
   D.lastBackup=Date.now();save();
-  const b=new Blob([JSON.stringify(carimbar(D),null,2)],{type:'application/json'});
+  const dados=carimbar(D);delete dados.cloud;
+  const b=new Blob([JSON.stringify(dados,null,2)],{type:'application/json'});
   const u=URL.createObjectURL(b);const a=document.createElement('a');
   a.href=u;a.download='familia-jk-backup-'+new Date().toISOString().slice(0,10)+'.json';
   document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000);checkBackup();

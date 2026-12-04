@@ -22,7 +22,16 @@
     if(Array.isArray(local)&&Array.isArray(remote)&&(base===undefined||Array.isArray(base))){
       const b=indexed(base||[],path),l=indexed(local,path),r=indexed(remote,path),out=[];
       for(const k of new Set([...b.keys(),...r.keys(),...l.keys()])){
-        const v=merge(b.get(k),l.get(k),r.get(k),path+'[]');if(v!==undefined)out.push(v);
+        try{
+          const v=merge(b.get(k),l.get(k),r.get(k),path+'[]');if(v!==undefined)out.push(v);
+        }catch(error){
+          if(error.familyPath&&!error.familyRecord){
+            const row=b.get(k)||l.get(k)||r.get(k);
+            const label=row?.nome||row?.desc||row?.ativo||row?.mes||row?.ano;
+            if(typeof label==='string'||typeof label==='number')error.familyRecord=String(label).slice(0,100);
+          }
+          throw error;
+        }
       }
       return out;
     }
@@ -32,7 +41,8 @@
         const v=merge(base&&base[k],local[k],remote[k],path?path+'.'+k:k);if(v!==undefined)out[k]=v;
       }return out;
     }
-    throw new Error('Alterações diferentes no mesmo campo: '+path);
+    const error=new Error('Alterações diferentes no mesmo campo: '+path);
+    error.familyPath=path;throw error;
   }
   root.mergeFamilyData=function(base,local,remote){
     // A evolução contém somas derivadas, recalculadas após juntar os aportes.

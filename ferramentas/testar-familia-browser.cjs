@@ -37,9 +37,16 @@ async function contrast(p){return p.evaluate(()=>{
     await c.route('**/*',route=>{
       const req=route.request(),u=new URL(req.url());
       if(u.origin===base)return route.continue();
-      if(u.hostname==='familia-teste.invalid'){
+      if(u.hostname==='identitytoolkit.googleapis.com'){
+        const login=req.postDataJSON();
+        if(login.password!=='Senha-ficticia')return route.fulfill({status:400,json:{error:{message:'INVALID_LOGIN_CREDENTIALS'}}});
+        return route.fulfill({status:200,json:{idToken:'fake-token',refreshToken:'fake-refresh',localId:'fake-uid',email:login.email,expiresIn:'3600'}});
+      }
+      if(u.hostname==='familia-teste.firebaseio.com'){
         requests.push(req.method());
-        return route.fulfill({status:denied?403:200,contentType:'application/json',body:JSON.stringify(req.method()==='GET'?remote:{ok:true})});
+        assert.equal(u.searchParams.get('auth'),'fake-token');
+        if(req.method()==='PUT'){assert.equal(req.headers()['if-match'],'rev-test');remote=req.postDataJSON();}
+        return route.fulfill({status:denied?403:200,contentType:'application/json',headers:{ETag:'rev-test','Access-Control-Expose-Headers':'ETag'},body:JSON.stringify(remote)});
       }
       return route.abort();
     });
@@ -49,11 +56,15 @@ async function contrast(p){return p.evaluate(()=>{
     const allIssues=[];
     for(const mode of ['contas','invest']){
       await p.evaluate(m=>setMode(m),mode);
-      const ids=await p.locator('#tabs button[data-id]').evaluateAll(es=>es.map(e=>e.dataset.id));
-      ok(mode+': todas as abas numa faixa só, sem função duplicada',await p.locator('#tabs>button').count()===ids.length&&ids.length===new Set(ids).size&&ids.length===(mode==='contas'?15:12));
+      const nav='#mobile-nav [data-id]',menu='#more-links [data-id]';
+      const primary=await p.locator(nav).evaluateAll(es=>es.map(e=>e.dataset.id));
+      const more=await p.locator(menu).evaluateAll(es=>es.map(e=>e.dataset.id));
+      const ids=[...primary,...more];
+      ok(mode+': todas as abas entre atalhos e Mais, sem duplicatas',primary.length===3&&ids.length===new Set(ids).size&&ids.length===(mode==='contas'?15:12));
       for(const id of ids){
-        const btn=p.locator('#tabs button[data-id="'+id+'"]');
-        await btn.click();
+        const selector='[data-id="'+id+'"]';
+        if(primary.includes(id))await p.locator('#mobile-nav '+selector).click();
+        else{await p.locator('#more-button').click();await p.locator('#more-links '+selector).click();}
         ok(mode+' / '+id,await p.locator('section[data-tab="'+id+'"].on').isVisible()&&await p.locator('section[data-tab].on').count()===1);
         allIssues.push(...(await contrast(p)).map(x=>({page:id,...x})));
       }
@@ -71,23 +82,24 @@ async function contrast(p){return p.evaluate(()=>{
     ok('Lançamento local sem apagar os anteriores',await p.evaluate(()=>D.contas.transacoes.length)===before+1);
     await p.evaluate(()=>{openFalar();document.getElementById('fl-texto').value='gastei 40 reais de uber';onFalarTexto(1);falarLancar();});
     ok('Não duplica o mesmo lançamento',await p.evaluate(()=>D.contas.transacoes.length)===before+1);
-    const shared=await p.evaluate(()=>JSON.parse(decodeURIComponent(escape(atob(shareURL().split('#d=')[1])))));
-    ok('Link de compartilhamento preservado, sem campo de senha',shared.contas.transacoes.length===before+1&&await p.locator('input[type=password]').count()===0);
-    const data=await p.evaluate(()=>JSON.parse(JSON.stringify(D)));data.nomes.preta='Teste de sincronização';remote={updatedAt:Date.now(),data:JSON.stringify(data)};
-    await p.evaluate(()=>{document.getElementById('cl-url').value='https://familia-teste.invalid/jk.json';document.getElementById('cl-on').checked=true;cloudApply();});
-    await p.waitForFunction(()=>cloudReadyUrl===D.cloud.url);
-    ok('Conectar busca primeiro: nenhuma escrita automática',requests.every(x=>x==='GET')&&await p.evaluate(()=>D.nomes.preta==='Teste de sincronização'));
-    await p.evaluate(()=>cloudPush());ok('Enviar explícito funciona após sincronizar',requests.at(-1)==='PUT');
+    ok('Compartilhar só leva o endereço do app',await p.evaluate(()=>shareURL())===base+'/app-familia/');
+    await p.evaluate(()=>{irPara('nuvem');document.getElementById('cl-url').value='https://familia-teste.firebaseio.com/jk.json';document.getElementById('cl-api-key').value='fake-key';document.getElementById('cl-on').checked=false;cloudApply();});
+    ok('Configurar endereço sozinho não acessa a nuvem',requests.length===0);
+    await p.locator('#cl-email').fill('conta@example.test');
+    await p.locator('#cl-password').fill('Senha-ficticia');
+    await p.getByRole('button',{name:'Entrar',exact:true}).click();
+    await p.waitForFunction(()=>document.getElementById('cl-status').textContent.includes('Nuvem vazia'));
+    ok('Login autenticado lê a nuvem vazia sem gravar e limpa a senha',requests.join()==='GET'&&(await p.locator('#cl-password').inputValue())==='');
+    await p.getByRole('button',{name:'Enviar agora'}).click();
+    await p.waitForFunction(()=>document.getElementById('cl-status').textContent.includes('Salvo na nuvem'));
+    ok('Envio explícito usa revisão e identifica o usuário',requests.at(-1)==='PUT'&&remote.writerUid==='fake-uid');
     denied=true;requests=[];
-    await p.evaluate(()=>{document.getElementById('cl-url').value='https://familia-teste.invalid/negado.json';cloudApply();});
-    await p.waitForFunction(()=>document.getElementById('cl-status').textContent.includes('403'));
-    await p.evaluate(()=>schedulePush());
-    ok('Erro de acesso preserva dados e bloqueia envio automático',await p.evaluate(()=>cloudReadyUrl===''&&D.nomes.preta==='Teste de sincronização')&&requests.every(x=>x==='GET'));
-    denied=false;remote=null;requests=[];
-    await p.evaluate(()=>{document.getElementById('cl-url').value='https://familia-teste.invalid/vazio.json';cloudApply();});
-    await p.waitForFunction(()=>document.getElementById('cl-status').textContent.includes('nuvem vazia'));
-    ok('Nuvem vazia não substitui dados nem envia exemplos',requests.every(x=>x==='GET')&&await p.evaluate(()=>D.contas.transacoes.length)===before+1);
-    await p.evaluate(()=>{document.getElementById('cl-on').checked=false;cloudApply();});
+    await p.getByRole('button',{name:'Buscar agora'}).click();
+    await p.waitForFunction(()=>document.getElementById('cl-status').textContent.includes('recusou'));
+    ok('Erro de acesso preserva os dados do aparelho',requests.join()==='GET'&&await p.evaluate(()=>D.contas.transacoes.length)===before+1);
+    await p.getByRole('button',{name:'Sair da nuvem'}).click();
+    await p.getByRole('button',{name:'Buscar agora'}).click();
+    ok('Sair encerra acesso ao banco sem apagar dados',requests.join()==='GET'&&await p.evaluate(()=>D.contas.transacoes.length)===before+1);
     ok('Sem exceções durante os fluxos',errors.length===0);
     assert.deepEqual(allIssues,[]);ok('Contraste das superfícies sólidas nas 27 abas',true);
     // Não grava dados reais nem altera regras. iOS: simula somente capacidade da interface.
