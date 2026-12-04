@@ -8,6 +8,12 @@ Sem nomes reais de alunos ou de familiares aqui (o repositório é público).
 
 ---
 
+## 2026-12-04 · Codex: site da JV Tênis alinhado ao saldo de créditos
+
+- Página pública, perguntas frequentes, metadados e configuração: mensalidade ativa obrigatória para usar o saldo, mínimo de 3 aulas, validade de 6 meses a partir do mês de entrada. Aula cancelada dentro da regra deixa o crédito no saldo. Sem alteração de valores, registros ou aplicativos.
+
+---
+
 ## 2026-12-04 · Codex: organização do Gestão por assunto
 
 - Opção 1 escolhida: Início e barra inferior preservados; sem acrescentar seções recolhíveis.
