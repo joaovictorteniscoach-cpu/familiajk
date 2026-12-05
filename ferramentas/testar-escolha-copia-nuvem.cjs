@@ -12,6 +12,7 @@ function preparar({cloud=db(2),backup=true,confirmar=true,mudarLocal=false}={}){
     DB:local,_conflitoNuvem:{no:{banco:visto},banco:visto},cloudPending:true,_abriuSemConferir:true,_salvamentoEmCurso:false,
     _basePartes:null,_basePartesLida:false,_basePartesAssinatura:null,_enviado:null,_removidos:null,
     document:{getElementById:k=>({'pd-diferencas':box,'pd-carregar':bt,'ov-conflito-nuvem':modal}[k]||null)},
+    CARREGADO:true,window:{_espacoAberto:true},ehDono:()=>true,hasCloud:()=>true,
     KEY:'fake-key',PRAZO_NUVEM:20,confirm:()=>confirmar,HIST:{},snapDB:()=>({}),fmt:()=>'R$ ••••',esc:String,
     bancoDasPartes:r=>r?.banco,comPrazo:p=>p,v2ref:()=>({get:async()=>({exists:()=>!!cloud,val:()=>({banco:cloud})})}),
     assinaturaDados:async()=> 'fake-20',marcasDasPartes:()=>({}),guardarVersoes:async json=>{snapshots.push(json);if(mudarLocal)local.alunos[0].creditos=96;return backup;},
