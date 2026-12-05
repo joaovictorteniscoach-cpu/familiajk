@@ -19,7 +19,7 @@ const BOOKKEY='jvtenis-agendamentos';
    É o carimbo da PUBLICAÇÃO, não deste arquivo: os dois apps comparam com o
    mesmo valor na nuvem, então têm de andar iguais mesmo que só um mude.
    Ao publicar, suba os dois — ferramentas/checar-versao.py exige. */
-const VERSAO='2026-12-04-5';
+const VERSAO='2026-12-05-1';
 
 const AVATAR_GESTAO_KEY='jvt-demo-avatar-gestao-v1';
 function carregarAvatarGestao(){
@@ -1693,7 +1693,8 @@ async function load(){
        automático logo abaixo que carimbava a data de agora na cópia atrasada e
        apagava a boa. */
     const semNuvem=salvouSemNuvem();
-    const motivo=motivoParaPerguntar(a,b,chosen===localRaw,semNuvem);
+    const motivo=motivoParaPerguntar(a,b,chosen===localRaw,semNuvem)
+      ||(sumiuPresencaComDebito(rejeitada,chosen)?'presenca':'');
     const desconfiada=(motivo==='semNuvem');
     if(motivo){
       const qualEscolhida=(chosen===cloudRaw)?'nuvem':'aparelho';
@@ -1704,7 +1705,9 @@ async function load(){
       const porque=desconfiada
         ? ('A cópia do APARELHO foi salva em '+new Date(semNuvem).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})
            +' sem a nuvem confirmar.\nEla tem data nova, mas o conteúdo pode estar atrasado.')
-        : ('A mais recente ('+qualEscolhida+') tem MENOS dados que a outra.');
+        : (motivo==='presenca'
+            ?'A cópia mais recente perdeu pelo menos uma presença, mas manteve o desconto dessa aula no extrato.'
+            :'A mais recente ('+qualEscolhida+') tem MENOS dados que a outra.');
       const recomendada=desconfiada?'nuvem':qualOutra;
       const msg='⚠️ ATENÇÃO — as duas cópias estão diferentes\n\n'
         +porque+'\n\n'
@@ -1940,6 +1943,27 @@ function salvouSemNuvem(){try{return Number(lsGet(marcaSemNuvemKey()))||0;}catch
 /* Vale parar e perguntar antes de adotar esta copia? Devolve o motivo, ou ''.
    Funcao separada porque e a regra mais delicada do app: e ela que decide se
    um dado seu sobrevive ou e sobrescrito. */
+/* Uma presença não pode sumir ao carregar outra cópia enquanto o
+   lançamento da mesma aula continua consumindo saldo. O total de presenças
+   pode até ficar igual se outra aula entrou. Cancelamento com devolução e
+   aula de saldo compartilhado que ainda tem outra marca não são perdas. */
+function sumiuPresencaComDebito(antes,depois){
+  const banco=v=>typeof v==='string'?JSON.parse(v):v;
+  try{
+    const a=banco(antes),b=banco(depois);
+    if(!Array.isArray(a?.presencas)||!Array.isArray(b?.presencas))return false;
+    const novas=new Set(b.presencas.flatMap(p=>!p||p.tipo==='avisou'?[]:[p.k,p.bancoRef].filter(Boolean)));
+    const refs=new Set(a.presencas.filter(p=>p?.k&&p.tipo!=='avisou'&&!novas.has(p.k)&&!novas.has(p.bancoRef)).map(p=>p.bancoRef||p.k));
+    if(!refs.size)return false;
+    const saldo=new Map();
+    for(const m of b.movs||[]){
+      if(!m||!refs.has(m.ref))continue;
+      const k=m.ref+'\u0000'+m.campo;
+      saldo.set(k,(saldo.get(k)||0)+(Number(m.delta)||0));
+    }
+    return [...saldo.values()].some(v=>v < -1e-8);
+  }catch(e){return false;}
+}
 function motivoParaPerguntar(a,b,ehDoAparelho,semNuvem){
   if(!a||!b)return '';
   if(a.lancamentos<b.lancamentos||a.alunos<b.alunos)return 'encolheu';
@@ -2068,6 +2092,10 @@ async function relerBancoAoRetomar(){
       }
       const a=resumoBanco(novo),b=resumoBanco(raw);
       if(!a||!b||a.savedAt<b.savedAt||motivoParaPerguntar(a,b,false,false))return false;
+      if(sumiuPresencaComDebito(atual,novo)){
+        registrarConflitoNuvem(no);
+        return false;
+      }
       const assinatura=await assinaturaDados(no),marcas=marcasDasPartes(no);
       if(!mesmaSessao())return false;
       if(conteudoBancoConferivel(novo)!==conteudo){
@@ -5101,6 +5129,14 @@ function togglePresencaUm(entryId){
        segundo desconto pela mesma aula. Em vez de descontar de novo, troca: a
        linha solta do cartão sai e o crédito dela volta, e fica valendo a da
        agenda, que tem dia e hora certos. */
+    bancoRef=!isTor?chaveBancoAula(a,entry,agDate):'';
+    const jaTemMarcaConjunta=bancoRef&&(DB.presencas||[]).some(p=>p.bancoRef===bancoRef&&!ehAvisou(p));
+    if(!isTor&&!jaTemMarcaConjunta
+      &&(Object.keys(estornoPorRef(a,k,null)).length
+        ||(bancoRef&&Object.keys(estornoPorRef(a,bancoRef,null)).length))){
+      toast('Esta aula já tem um desconto no extrato. Nenhum crédito novo foi descontado. Confira o extrato antes de remarcar.');
+      return;
+    }
     if(!isTor&&!isLoc){
       const dupsM=(DB.presencas||[]).filter(p=>p.alunoId===a.id&&p.data===dKey(agDate)&&p.manual&&!p.extra&&!ehMarca(p)
                                               &&(p.tipo||p.modo||'aula')!=='locacao'&&(p.tipo||p.modo)!=='torneio');
@@ -5118,8 +5154,7 @@ function togglePresencaUm(entryId){
         logAct('Trocar aula do cartão pela da agenda: '+a.nome);
       }
     }
-    bancoRef=!isTor?chaveBancoAula(a,entry,agDate):'';
-    if(bancoRef&&(DB.presencas||[]).some(p=>p.bancoRef===bancoRef&&!ehAvisou(p))){
+    if(jaTemMarcaConjunta){
       const existente=DB.presencas.find(p=>p.bancoRef===bancoRef&&!ehAvisou(p));
       if(Math.abs(Number(existente.custo)-c)>1e-7){toast('Os participantes da aula conjunta precisam ter a mesma duração.');return;}
       DB.presencas.push({k,alunoId:a.id,data:dKey(agDate),hora:entry.hora,tipo:existente.tipo,custo:c,bancoRef});
@@ -11649,7 +11684,8 @@ function exportBackup(){
   a.href=URL.createObjectURL(blob);
   a.download='jvtenis-backup-'+dKey(new Date())+'.json';
   a.click();
-  DB.ultimoBackup=Date.now();persist();checarBackup();
+  // Baixar uma cópia não edita o banco: guardar só o lembrete neste aparelho.
+  guardarMetaProtecao({backupLocal:Date.now()});
   toast('Backup exportado');
 }
 /* Mostra o retrato do que sairia, antes de qualquer coisa acontecer. */
@@ -13661,7 +13697,7 @@ function checarBackup(){
   let adiado=false;try{adiado=!!sessionStorage.getItem('jv-bk-adiar');}catch(e){}
   if(adiado||Number(lsGet(KEY+'__lembreteBackup'))>agora){b.style.display='none';return;}
   // A cópia automática confirmada é um backup, mesmo sem baixar um arquivo.
-  const ult=Math.max(Number(DB.ultimoBackup)||0,Number(metaProtecao().backup)||0);
+  const ult=Math.max(Number(DB.ultimoBackup)||0,Number(metaProtecao().backup)||0,Number(metaProtecao().backupLocal)||0);
   const dias=ult?(agora-ult)/864e5:999;
   if(dias>=30){
     b.querySelector('.bk-msg').textContent=ult

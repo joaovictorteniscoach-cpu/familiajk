@@ -8,6 +8,24 @@ Sem nomes reais de alunos ou de familiares aqui (o repositório é público).
 
 ---
 
+## 2026-12-05 · Codex: preservar presenças na leitura da nuvem
+
+- Candidata `fix/gestao-proteger-presencas-20261205` sobre `bb796ad`, versão
+  `2026-12-05-1`. A publicação depende da validação do PR e do Pages.
+- Detecta a presença ausente com débito ainda ativo ao abrir ou retomar o
+  Gestão. A leitura não troca a cópia silenciosamente. Uma contagem igual
+  não esconde o problema, e cancelamentos com estorno seguem normais.
+- O ✓ não repete um débito ativo quando a marca da mesma aula sumiu.
+  A marca de outro participante do mesmo saldo compartilhado continua
+  permitindo a confirmação sem nova cobrança. Nenhum estorno automático.
+- Exportar backup atualiza apenas o lembrete do aparelho; não grava o
+  banco nem tenta enviar uma nova versão. Sem mudança em regras Firebase.
+- Validação: checagem geral, teste de fumaça no Chromium, regressões de
+  retomada (inclui desaparecimento e cancelamento legítimo), conflitos,
+  extrato, saldo compartilhado e exportação, usando dados fictícios.
+
+---
+
 ## 2026-12-04 · Codex: escolha explícita no conflito da Gestão
 
 - Candidata local `fix/jv-escolher-copia-20261204`, base `058376a`, versão `2026-12-04-5`. Não publicada.
