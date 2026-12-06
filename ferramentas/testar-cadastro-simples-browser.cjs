@@ -1,8 +1,8 @@
 /* Cadastro e cartão do aluno simples (07/11, pedido do João: "quando eu escolho
    o tipo de pacote, a aula vai direto para aquele pacote"; "só quando tem as
    duas aparece créditos em grupo e créditos particular").
-   - Um pacote por aluno: quem não é misto vê UM saldo, o do pacote, e um botão
-     de aula. A dupla antiga guarda o pacote em "plano"/"créditos": o ✓ num
+   - Um pacote por aluno: quem não é misto vê UM saldo, o do pacote.
+     A dupla antiga guarda o pacote em "plano"/"créditos": o ✓ num
      horário de grupo saía do saldo de grupo (0 → −1, "extra a cobrar") e os
      créditos ficavam parados. Agora sai do pacote.
    - Aula de OUTRO tipo continua sendo outro produto (João, 22–23/10).
@@ -63,7 +63,7 @@ let count=0,motorAtual='';async function check(n,fn){await fn();count++;console.
   const salvar=r=>{perguntas.length=0;respostas=r||[];return p.evaluate(()=>saveAluno());};
   const ficha=id=>p.evaluate(id=>{abrirFicha(id);const corpo=document.getElementById('fic-corpo');
    return {sub:(corpo.querySelector('.fic-sub')||{}).textContent||'',tiles:[...corpo.querySelectorAll('.fic-tile')].map(t=>[...t.children].map(x=>x.textContent).join(' ').replace(/\s+/g,' ').trim()),
-    botoes:[...corpo.querySelectorAll('button')].map(b=>b.textContent.trim()).filter(t=>/^Aula |juntar/i.test(t)),
+    botoes:[...corpo.querySelectorAll('button')].map(b=>b.textContent.trim()).filter(t=>/^Aula |juntar|Abrir Agenda|Registrar avulsa|Registrar aula avulsa/i.test(t)),
     pend:(corpo.querySelector('.fic-sec-pend')||{}).textContent||''};},id);
 
   await preparar();
@@ -166,18 +166,20 @@ let count=0,motorAtual='';async function check(n,fn){await fn();count++;console.
    const ach=await p.evaluate(()=>achadosDoAluno(DB.alunos.find(x=>x.id==='a2005')).map(x=>x.txt).join('|'));
    assert.doesNotMatch(ach,/fora do pacote/);
   });
-  await check('ficha: dupla tem um saldo e um botão de aula; misto tem dois',async()=>{
+  await check('ficha: dupla tem um saldo, misto tem dois, e as aulas agendadas só baixam na Agenda',async()=>{
    let fi=await ficha('a2003');
    assert.match(fi.sub,/Pacote Dupla · 4 aulas\/mês/);
    assert.deepEqual(fi.tiles,['4 créditos de dupla · de 4']);
-   assert.deepEqual(fi.botoes,['Aula realizada (−1)']);
-   await p.evaluate(()=>{Object.keys(_ultAcao).forEach(k=>delete _ultAcao[k]);aulaRealizada('a2003','grupo');});
-   assert.equal((await al('a2003')).credGrupo,3,'botão desconta do pacote');
-   await p.evaluate(()=>{Object.keys(_ultAcao).forEach(k=>delete _ultAcao[k]);const a=DB.alunos.find(x=>x.id==='a2002');DB.presencas=DB.presencas.filter(x=>x.alunoId!=='a2002');aulaRealizada('a2002','grupo');});
-   const d=await al('a2002');assert.equal(d.creditos,3,'dupla antiga: o botão também sai do pacote');assert.equal(d.credGrupo,0);
+   assert.deepEqual(fi.botoes,['Abrir Agenda para registrar']);
+   assert.equal(await p.evaluate(()=>lancarAulaAvulsaFicha('a2003','grupo')),false);
+   assert.equal((await al('a2003')).credGrupo,4,'a ficha não permite duplicar uma aula agendada');
+   await marcar('g2');
+   assert.equal((await al('a2003')).credGrupo,3,'presença desconta do pacote');
+   await marcar('g1');
+   const d=await al('a2002');assert.equal(d.creditos,3,'dupla antiga: a presença também sai do pacote');assert.equal(d.credGrupo,0);
    fi=await ficha('a2004');
    assert.match(fi.sub,/2 particulares \+ 2 em dupla por mês/);
-   assert.equal(fi.tiles.length,2);assert.deepEqual(fi.botoes,['Aula particular (−1)','Aula em grupo (−1)']);
+   assert.equal(fi.tiles.length,2);assert.deepEqual(fi.botoes,['Abrir Agenda para registrar']);
   });
   await check('aluno novo: começa em Particular, sem saldo e com "Mais opções" fechado',async()=>{
    await abrir();const f=await form();
