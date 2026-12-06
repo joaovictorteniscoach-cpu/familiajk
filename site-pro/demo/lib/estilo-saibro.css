@@ -3779,13 +3779,8 @@ html body:not(#jv)[data-pagina]:not([data-pagina="dash"]) .top .top-actions .eye
 #ov-aluno .cad-mais>summary small{flex-basis:100%;order:3;margin-top:-6px;padding-bottom:8px}
 #ov-aluno .cad-novo-pacote{width:100%;margin-top:4px;min-height:44px}
 
-/* Fechamento mensal: lista única e cartão. */
-#pg-fech .fmc-linha{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;width:100%;text-align:left;min-height:44px;margin-bottom:6px;color:var(--text)}
-#pg-fech .fmc-linha span{min-width:0;overflow-wrap:anywhere}
-#pg-fech .fmc-linha span+span{text-align:right}
-#pg-fech .fmc-linha small{display:block;color:var(--muted);margin-top:3px}
-#pg-fech .fmc-linha[aria-pressed=true]{outline:2px solid var(--muted);outline-offset:-2px}
-#pg-fech .fmc-pag{align-items:center;justify-content:space-between}
+/* Fechamento mensal: seletor de aluno e cartão. */
+#pg-fech #fc-aluno{box-sizing:border-box;min-height:44px;max-width:100%;font-size:16px}
 #pg-fech #fmc-totais{margin-block:8px}
 #pg-fech #fech-visao{scroll-margin-top:12px;margin-top:16px}
 #pg-fech #fc-acoes:not([hidden]){margin-bottom:12px}
