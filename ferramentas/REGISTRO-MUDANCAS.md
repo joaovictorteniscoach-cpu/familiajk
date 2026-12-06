@@ -1,5 +1,7 @@
 # Registro de mudanças — Gestão e App do Aluno
 
+- Gestão: Fechamento usa um seletor nativo e mostra só o aluno escolhido. O total do mês, os dados e as ações de emissão não mudam.
+
 - Gestão: confirmação de presença e uso da quadra na Agenda, mensalidade com formulário único e locação por minuto na Caixa. A primeira hora é o mínimo; a duração e o valor ficam visíveis antes de confirmar. Saldo só se escolhido, com estorno conjunto.
 
 - Cadastro no modo só créditos: três escolhas principais (particular, grupo e locação); formatos ficam no detalhe. O link de MFit não é editável aqui; valores já guardados e saldos antigos não são apagados. Opções de reposição do modelo anterior ficam fora dos controles de cadastro e agenda deste modo.

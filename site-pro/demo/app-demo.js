@@ -8707,7 +8707,6 @@ function abrirFechamento(){
   if(sm&&!sm.options.length){
     sm.innerHTML=fcMesesDisponiveis().map(m=>'<option value="'+m+'">'+fcRotuloMes(m)+'</option>').join('');
   }
-  const mk=(sm&&sm.value)||monthKey();
   if(sa){
     const antes=sa.value;
     sa.innerHTML='<option value="">— escolha o aluno —</option>'+
@@ -8720,7 +8719,6 @@ function abrirFechamento(){
 }
 /* Fechamento de leitura. Anotações antigas só são consultadas para evitar
    compartilhar um fechamento que contraria uma pausa ou um acordo anotado. */
-let fmcPagina=0;
 function fmcMes(){return (document.getElementById('fc-mes')||{}).value||monthKey();}
 function fmcChave(mk){return KEY_DONO+'__conferencia-'+(window.AUTH_USER?.uid||'local')+'-'+mk;}
 function fmcAnotacoes(mk){try{return JSON.parse(lsGet(fmcChave(mk)))||{};}catch(e){return {};}}
@@ -8794,32 +8792,16 @@ function fcFinanceiro(a,mk,anot=fmcAnotacoes(mk)){
   const status=!ativo||reg?.modo==='pausa'||total===0?'pausa':motivo?'rever':falta>0?'pendente':'pago';
   return {ativo,reg,total,recebido,falta,status,motivo,ambiguo,adiantado,semRegistro:ambiguo};
 }
-function fmcTrocarMes(){fmcPagina=0;abrirFechamento();}
-function fmcBuscar(){fmcPagina=0;fmcRender();}
-function fmcVirar(d){fmcPagina=Math.max(0,fmcPagina+d);fmcRender();}
+function fmcTrocarMes(){abrirFechamento();}
 function fmcRender(){
-  const box=document.getElementById('fmc-lista');if(!box)return;
-  const mk=fmcMes(),selecionado=document.getElementById('fc-aluno').value;
-  const linhas=DB.alunos.filter(ehDoFechamento).map(a=>({a,total:fcValorCadastrado(a,mk)}))
-    .sort((x,y)=>x.a.nome.localeCompare(y.a.nome,'pt-BR',{sensitivity:'base'}));
+  if(!document.getElementById('fmc-totais'))return;
+  const mk=fmcMes(), valores=DB.alunos.filter(ehDoFechamento).map(a=>fcValorCadastrado(a,mk));
   document.getElementById('fmc-titulo').textContent=fcRotuloMes(mk);
-  const semValor=linhas.filter(r=>r.total===null).length;
-  const soma=linhas.reduce((s,r)=>s+centavosPagamento(r.total),0)/100;
+  const semValor=valores.filter(v=>v===null).length;
+  const soma=valores.reduce((s,v)=>s+centavosPagamento(v),0)/100;
   document.getElementById('fmc-totais').innerHTML='<div class="fin-card"><div class="l">'+
     (semValor?'Total registrado no mês':'Total de mensalidades')+'</div><div class="v">'+fcMoeda(soma)+'</div></div>';
   document.getElementById('fmc-nota').textContent=semValor?semValor+' sem valor registrado neste mês não entram no total.':'';
-  const normaliza=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
-  const busca=normaliza(document.getElementById('fmc-busca').value);
-  const vis=linhas.filter(r=>normaliza(r.a.nome).includes(busca));
-  const passo=6,ultima=Math.max(0,Math.ceil(vis.length/passo)-1);
-  fmcPagina=Math.min(fmcPagina,ultima);
-  box.innerHTML=(vis.slice(fmcPagina*passo,(fmcPagina+1)*passo).map(({a,total})=>
-    '<button type="button" class="fmc-linha fin-card" data-aluno="'+esc(a.id)+'" aria-pressed="'+String(selecionado===a.id)+
-    '" onclick="escolherFech(this.dataset.aluno)"><span><b>'+esc(fmcNome(a))+'</b>'+
-    (fcJaEnviado(a.id,mk)?'<small>Envio confirmado</small>':'')+'</span>'+
-    '<span><b>'+(total===null?'—':fcMoeda(total))+'</b></span></button>'
-  ).join('')||'<p class="empty">Nenhum aluno encontrado.</p>')
-    +(vis.length>passo?'<div class="backup-row fmc-pag"><button type="button" class="btn btn-ghost" onclick="fmcVirar(-1)" '+(fmcPagina===0?'disabled':'')+'>Anterior</button><span>'+(fmcPagina+1)+' / '+(ultima+1)+'</span><button type="button" class="btn btn-ghost" onclick="fmcVirar(1)" '+(fmcPagina===ultima?'disabled':'')+'>Próxima</button></div>':'');
 }
 function fcDescartarAnotacao(){
   const id=document.getElementById('fc-aluno').value,mk=fmcMes(),chave=fmcChave(mk);
@@ -9070,10 +9052,9 @@ function fcLiberado(){
   return {a,mk,D,obs,chave};
 }
 function escolherFech(id){
-  const sa=document.getElementById('fc-aluno');if(sa&&id)sa.value=id;
-  renderFechamento();fmcRender();
-  if(sa?.value){const cartao=document.getElementById('fech-visao');cartao?.focus({preventScroll:true});
-    cartao?.scrollIntoView({behavior:'smooth',block:'start'});}
+  const sa=document.getElementById('fc-aluno');
+  if(sa)sa.value=String(id||'');
+  renderFechamento();
 }
 async function baixarFechamento(){
   const p=fcLiberado();if(!p)return;

@@ -776,9 +776,9 @@ function esperarAuth(){return Promise.resolve();}
   <div class="field"><label for="fc-mes">Mês de referência</label><select id="fc-mes" onchange="fmcTrocarMes()"></select></div>
   <div id="fmc-totais" aria-label="Total de mensalidades do mês"></div>
   <p class="hint" id="fmc-nota"></p>
-  <div class="field"><label for="fmc-busca">Buscar aluno</label><input type="search" id="fmc-busca" placeholder="Nome ou sobrenome" oninput="fmcBuscar()"></div>
-  <div id="fmc-lista" aria-label="Alunos do fechamento"></div>
-  <select id="fc-aluno" hidden aria-hidden="true"></select>
+  <div class="field"><label for="fc-aluno">Selecionar aluno</label>
+    <select id="fc-aluno" onchange="escolherFech(this.value)" aria-controls="fech-visao"></select>
+  </div>
 
   <div id="fech-visao" tabindex="-1" aria-label="Prévia do fechamento do aluno">
     <div id="fc-acoes" hidden>
