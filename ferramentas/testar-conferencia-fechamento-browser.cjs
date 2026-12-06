@@ -48,15 +48,17 @@ const server=http.createServer((req,res)=>{
    await abrir();
    const totais=()=>p.locator('#fmc-totais .v').allTextContents();
    assert.deepEqual(await totais(),['R$ 3.220,00']);
-   assert.equal(await p.locator('#fmc-lista button[data-aluno="i1"]').count(),0);
-   assert.equal(await p.locator('#fmc-editor, #fc-fila, #fc-registrar').count(),0);
-   await p.fill('#fmc-busca','Nome Repetido');
-   assert.match(await p.locator('#fmc-lista').textContent(),/cadastro z1.*cadastro z2/);
-   await p.fill('#fmc-busca','familia');
-   await p.click('#fmc-lista [data-aluno=a1]');
-   assert.equal(await p.locator('#fmc-lista [data-aluno=a1]').getAttribute('aria-pressed'),'true');
+   assert.equal(await p.locator('#fc-aluno option[value="i1"]').count(),0);
+   assert.equal(await p.locator('#fmc-editor, #fc-fila, #fc-registrar, #fmc-lista, #fmc-busca, .fmc-pag').count(),0);
+   assert.equal(await p.locator('#fc-aluno').isVisible(),true);
+   assert.equal(await p.locator('#fech-export .fx-card').count(),0);
+   assert.equal(await p.locator('#fc-acoes').isVisible(),false);
+   assert.match((await p.locator('#fc-aluno option').allTextContents()).join(' '),/cadastro z1.*cadastro z2/);
+   await p.selectOption('#fc-aluno','a1');
+   assert.equal(await p.locator('#fc-aluno').inputValue(),'a1');
    assert.match(await p.locator('#fech-export').innerText(),/Mensalidade\s+R\$ 680[\s\S]*Créditos disponíveis hoje[\s\S]*Saldo de aulas\s+2[\s\S]*Aulas realizadas · 0[\s\S]*Próximas aulas agendadas · 0/i);
-   await p.fill('#fmc-busca','Aluno C');await p.click('#fmc-lista [data-aluno=a3]');
+   await p.selectOption('#fc-aluno','a3');
+   assert.equal(await p.locator('#fech-export .fx-card').count(),1);
    assert.match(await p.locator('#fech-export').innerText(),/R\$ 780,00/);
    assert.match(await p.locator('#fech-export').innerText(),/Saldo de aulas\s+5[\s\S]*Aulas realizadas · 1[\s\S]*02\/12[\s\S]*Próximas aulas agendadas · 5/i);
    assert.equal(await p.locator('#fc-baixar').isDisabled(),false,await p.locator('#fc-envio-hint').textContent());
@@ -74,9 +76,12 @@ const server=http.createServer((req,res)=>{
    assert.match(await p.locator('#fech-export').innerText(),/Sem valor registrado/);
    assert.ok(await p.locator('#fc-baixar').isDisabled());
    await p.evaluate(()=>{DB.alunos.find(x=>x.id==='a3').mensalidade=780;});
-   await p.selectOption('#fc-mes','2026-12');await p.fill('#fmc-busca','');
+   await p.selectOption('#fc-mes','2026-12');
+   await p.selectOption('#fc-aluno','');
+   assert.equal(await p.locator('#fech-export .fx-card').count(),0);
+   assert.equal(await p.locator('#fc-acoes').isVisible(),false);
+   await p.selectOption('#fc-aluno','a3');
    assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,'largura da tela');
-   assert.ok(await p.evaluate(()=>Array.from(document.querySelectorAll('.fmc-linha')).every(x=>x.scrollWidth<=x.clientWidth+1)));
    if(process.env.JV_VISUAL_DIR)await p.screenshot({path:path.join(process.env.JV_VISUAL_DIR,'fechamento-conferencia-'+width+'.png'),animations:'disabled'});
    assert.ok(await p.evaluate(()=>JSON.stringify(DB)===window.antes&&window.gravou===0&&window.enviou===0));
    await p.evaluate(()=>toggleHide());
@@ -84,7 +89,7 @@ const server=http.createServer((req,res)=>{
    assert.ok(await p.locator('#fc-baixar').isDisabled());
    assert.deepEqual(erros,[]);
    await c.close();
-   console.log('✅ '+width+' px: lista única, valor atual e histórico, homônimos e máscara; sem gravações no app');
+   console.log('✅ '+width+' px: seletor único, valor atual e histórico, homônimos e máscara; sem gravações no app');
   }
  }finally{await browser.close();server.close();}
 })().catch(e=>{console.error(e);server.close();process.exit(1);});

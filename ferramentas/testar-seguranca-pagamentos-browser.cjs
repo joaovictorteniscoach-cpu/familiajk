@@ -342,11 +342,9 @@ async function shot(p,theme,key,locator){
      document.getElementById('fc-mes').value=mk;abrirFechamento();window.fechoTesteAnterior=prev;
     });
     const ids=()=>p.locator('#fc-aluno option').evaluateAll(es=>es.map(e=>e.value).filter(Boolean));
-    const fila=()=>p.locator('#fmc-lista [data-aluno]').evaluateAll(es=>es.map(e=>e.dataset.aluno));
     assert.deepEqual(await ids(),['a-parcial','exato-parcial','pago','exato-quitado','z-pendente']);
-    assert.deepEqual(await fila(),['a-parcial','exato-parcial','pago','exato-quitado','z-pendente']);
     assert.equal(await p.evaluate(()=>JSON.stringify(DB)),await p.evaluate(()=>window.fechoTesteAntes));
-    await contrast(p,'#fmc-lista *');await shot(p,theme,'fechamento-filtrado','#pg-fech');
+    await contrast(p,'#fc-aluno');await shot(p,theme,'fechamento-filtrado','#pg-fech');
     await p.evaluate(()=>{
      escolherFech('a-parcial');
      DB.alunos.find(a=>a.id==='a-parcial').status='pago';renderAll();
@@ -359,7 +357,6 @@ async function shot(p,theme,key,locator){
      document.getElementById('fc-mes').dispatchEvent(new Event('change'));
     });
     assert.deepEqual(await ids(),['a-parcial','exato-parcial','pago','exato-quitado','z-pendente']);
-    assert.deepEqual(await fila(),['a-parcial','exato-parcial','pago','exato-quitado','z-pendente'],'a lista única mantém alunos visíveis sem presumir pagamento histórico');
     await p.evaluate(()=>{DB=JSON.parse(window.fechoDBAntes);document.getElementById('fc-mes').value=monthKey();abrirFechamento();});
    });
    await check(theme+': nuvem confirmada fica discreta; detalhes permanecem em Segurança e dados',async()=>{

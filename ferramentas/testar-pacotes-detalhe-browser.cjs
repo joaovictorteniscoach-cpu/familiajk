@@ -54,7 +54,7 @@ let count=0;async function check(n,fn){await fn();count++;console.log('✅ '+n);
     t=await tudo();assert.match(t,/vira reposição, que vale 4 meses/);assert.match(t,/4 horas ou mais/);assert.match(t,/▴ ver menos/);
     t=await abre('Dupla · Trio · Quarteto');assert.doesNotMatch(t,/Ocupa a quadra inteira/,'um aberto por vez');
     assert.match(t,/Dupla R\$ 90 · Trio R\$ 85 · Quarteto R\$ 80/);assert.match(t,/até 2, 3 ou 4 alunos/);t=await tudo();assert.match(t,/Aula em família/);
-    t=await abre('Locação de quadra');assert.match(t,/R\$ 80\/hora/);assert.match(t,/hora × R\$ 80/);
+    t=await abre('Locação de quadra');assert.match(t,/R\$ 80\/hora/);assert.match(t,/horas:minutos/);assert.match(t,/primeira hora e os minutos adicionais proporcionais/);
     t=await abre('Kids');assert.match(t,/4 aulas = R\$ 400 · 8 aulas = R\$ 800/);
     t=await tudo();assert.match(t,/Usado por: Kid Um, Kid Dois \(inativo\)/);
     t=await abre('Kids');assert.equal(await g.evaluate(()=>document.querySelectorAll('#pacotes-lista .pk-corpo').length),0,'tocar de novo fecha');

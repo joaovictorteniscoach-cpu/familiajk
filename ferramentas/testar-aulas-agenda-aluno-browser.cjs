@@ -309,7 +309,7 @@ const fixture={
      nomes:document.getElementById('pend-list').innerText,contador:document.getElementById('k-pendente-s').innerText,
      valor:document.getElementById('k-pendente').innerText,caixa:document.getElementById('f-inad').innerText,
      fechamento:Array.from(document.getElementById('fc-aluno').options).map(o=>o.value).filter(Boolean).sort(),
-     pagoNaLista:document.querySelector('#fmc-lista [data-aluno="pago"]')?.innerText,
+     pagoNaLista:document.querySelector('#fc-aluno option[value="pago"]')?.textContent,
      igual:JSON.stringify(DB)===window.FISCAL_FIXTURE};
    });
    assert.deepEqual(r.ids,['parcial','zero']);assert.deepEqual(r.pagIds,r.ids);

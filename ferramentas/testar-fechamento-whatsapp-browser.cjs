@@ -46,12 +46,11 @@ async function check(name,fn){await fn();count++;console.log('✅ '+name);}
    go('fech',document.createElement('button'));abrirFechamento();
   });
   const clk=id=>g.locator(id).click();
-  const sel=id=>g.evaluate(id=>escolherFech(id),id);
+  const sel=id=>g.selectOption('#fc-aluno',id);
   const marcado=()=>g.evaluate(()=>fcJaEnviado('ana',fmcMes()));
-  await check('fila e seletor só abrem a prévia; dependente não entra na fila',async()=>{
-   await clk('#fmc-lista [data-aluno=ana]');await clk('#fc-compartilhar summary');
+  await check('seletor só abre a prévia; dependente não aparece',async()=>{
+   await sel('ana');await clk('#fc-compartilhar summary');
    assert.equal(await g.locator('#fc-aluno').inputValue(),'ana');
-   assert.doesNotMatch(await g.locator('#fmc-lista [data-aluno=ana]').textContent(),/Envio confirmado/);
    await g.fill('#fc-obs','Observação só da Ana');
    await sel('bru');assert.equal(await g.locator('#fc-obs').inputValue(),'');await sel('ana');
    assert.equal(await g.locator('#fc-aluno option[value=des]').count(),0);
