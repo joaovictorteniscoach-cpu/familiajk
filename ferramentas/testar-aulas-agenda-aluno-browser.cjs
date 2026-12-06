@@ -32,7 +32,7 @@ const fixture={
 };
 (async()=>{
  await new Promise(r=>server.listen(0,'127.0.0.1',r));
- const base='http://127.0.0.1:'+server.address().port,b=await chromium.launch({headless:true});
+ const base='http://127.0.0.1:'+server.address().port,b=await chromium.launch({headless:true,...(process.env.JV_BROWSER?{executablePath:process.env.JV_BROWSER}:{})});
  try{
   for(const theme of ['saibro','classico']){
    const c=await b.newContext({viewport:{width:390,height:844},timezoneId:'America/Sao_Paulo',serviceWorkers:'block'});
@@ -309,11 +309,11 @@ const fixture={
      nomes:document.getElementById('pend-list').innerText,contador:document.getElementById('k-pendente-s').innerText,
      valor:document.getElementById('k-pendente').innerText,caixa:document.getElementById('f-inad').innerText,
      fechamento:Array.from(document.getElementById('fc-aluno').options).map(o=>o.value).filter(Boolean).sort(),
-     pagoNaFila:document.querySelector('#fc-fila [data-aluno="pago"]')?.innerText,
+     pagoNaLista:document.querySelector('#fmc-lista [data-aluno="pago"]')?.innerText,
      igual:JSON.stringify(DB)===window.FISCAL_FIXTURE};
    });
    assert.deepEqual(r.ids,['parcial','zero']);assert.deepEqual(r.pagIds,r.ids);
-   assert.deepEqual(r.fechamento,['pago','parcial','zero']);assert.match(r.pagoNaFila,/recebimento.*conferir/);
+   assert.deepEqual(r.fechamento,['pago','parcial','zero']);assert.match(r.pagoNaLista,/Fictício pago/);
    assert.match(r.contador,/2 mensalidades/);assert.match(r.valor,/50/);assert.equal(r.caixa,r.valor);
    assert.doesNotMatch(r.nomes,/Fictício (arquivado|legado|sem-plano|pago|torneio|dep)/);assert.equal(r.igual,true);
   });

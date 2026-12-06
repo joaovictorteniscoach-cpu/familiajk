@@ -38,11 +38,11 @@
 <link rel="apple-touch-startup-image" media="screen and (device-width:375px) and (device-height:667px) and (-webkit-device-pixel-ratio:2) and (orientation:portrait)" href="splash-gestao-750x1334.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,400&family=DM+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" id="css-tema" href="lib/estilo.css?v=2026-12-05-1">
+<link rel="stylesheet" id="css-tema" href="lib/estilo.css?v=2026-12-06-1">
 <!-- Tema de cores: Saibro é o padrão desde 2026-10; "Verde clássico" fica a um
      toque em Segurança e dados. Troca o arquivo antes da primeira pintura. -->
 <script>try{if(localStorage.getItem('jv-tema')!=='classico'){var _ct=document.getElementById('css-tema');_ct.href=_ct.getAttribute('href').replace('estilo.css','estilo-saibro.css');document.documentElement.classList.add('tema-saibro');}}catch(e){}</script>
-<link rel="stylesheet" href="lib/acoes-voz.css?v=2026-12-05-1">
+<link rel="stylesheet" href="lib/acoes-voz.css?v=2026-12-06-1">
 <!-- ================= FIREBASE ================= -->
 <script src="lib/firebase-app-compat.js" onerror="this.onerror=null;document.write('<script src=\'https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js\'><\/script>')"></script>
 <script src="lib/firebase-database-compat.js" onerror="this.onerror=null;document.write('<script src=\'https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js\'><\/script>')"></script>
@@ -929,44 +929,29 @@ function esperarAuth(){
   <p class="sec-eyebrow">Fechamento</p>
   <h2 class="sec-title" id="fmc-titulo">Fechamento mensal</h2>
   <div class="field"><label for="fc-mes">Mês de referência</label><select id="fc-mes" onchange="fmcTrocarMes()"></select></div>
-  <div class="fin-grid" id="fmc-totais" aria-label="Resumo da conferência"></div>
+  <div id="fmc-totais" aria-label="Total de mensalidades do mês"></div>
   <p class="hint" id="fmc-nota"></p>
-  <h3>Conferência por aluno</h3>
-  <div class="seg seg-scroll fmc-filtros" aria-label="Filtrar a conferência">
-    <button type="button" data-fmc="todos" onclick="fmcFiltrar('todos')">Todos</button>
-    <button type="button" data-fmc="rever" onclick="fmcFiltrar('rever')">A conferir</button>
-    <button type="button" data-fmc="pendente" onclick="fmcFiltrar('pendente')">Pendentes</button>
-    <button type="button" data-fmc="pago" onclick="fmcFiltrar('pago')">Quitados</button>
-    <button type="button" data-fmc="pausa" onclick="fmcFiltrar('pausa')">Sem cobrança</button>
-  </div>
   <div class="field"><label for="fmc-busca">Buscar aluno</label><input type="search" id="fmc-busca" placeholder="Nome ou sobrenome" oninput="fmcBuscar()"></div>
-  <div id="fmc-editor"></div>
-  <div id="fmc-lista"></div>
+  <div id="fmc-lista" aria-label="Alunos do fechamento"></div>
+  <select id="fc-aluno" hidden aria-hidden="true"></select>
 
-  <h3>Comprovante e envio ao aluno</h3>
-  <p class="hint">Nesta seção, o comprovante usa os dados registrados no app, não suas anotações da conferência.</p>
-  <div class="field"><label for="fc-aluno">Aluno do fechamento</label><select id="fc-aluno" onchange="escolherFech(this.value)"></select></div>
-  <div class="field"><label>Observação extra (opcional)</label>
-    <input id="fc-obs" aria-label="Observação extra do fechamento" placeholder="Ex.: aula descontada do mês passado" oninput="renderFechamento()"></div>
-
-  <div class="row2" style="margin-bottom:14px">
-    <button class="btn btn-ghost" id="fc-baixar" disabled onclick="baixarFechamento()">🖼️ Baixar imagem</button>
-    <button class="btn btn-clay" id="fc-wa" disabled onclick="enviarFechamento()">📲 Abrir WhatsApp</button>
+  <div id="fech-visao" tabindex="-1" aria-label="Prévia do fechamento do aluno">
+    <div id="fc-acoes" hidden>
+      <div class="row2" aria-label="Emitir o fechamento">
+        <button class="btn btn-ghost" id="fc-baixar" disabled onclick="baixarFechamento()">🖼️ Baixar imagem</button>
+        <button class="btn btn-clay" id="fc-wa" disabled onclick="enviarFechamento()">📲 Abrir WhatsApp</button>
+      </div>
+      <p class="hint" id="fc-envio-hint" aria-live="polite"></p>
+      <div id="fmc-anotacao"></div>
+      <details class="cad-mais" id="fc-compartilhar">
+        <summary>Mais opções de envio</summary>
+        <div class="field"><label for="fc-obs">Observação (opcional)</label>
+          <input id="fc-obs" placeholder="Ex.: horário especial desta semana" oninput="renderFechamento()"></div>
+        <div class="backup-row"><button class="btn btn-ghost" id="fc-marcar" disabled onclick="marcarFechEnviado()">Marcar como enviado</button></div>
+      </details>
+    </div>
+    <div id="fech-export"></div>
   </div>
-  <div class="row2">
-    <button class="btn btn-ghost" id="fc-registrar" disabled onclick="fcRegistrarValor()">Registrar valor deste mês</button>
-    <button class="btn btn-ghost" id="fc-marcar" disabled onclick="marcarFechEnviado()">Marcar como enviado</button>
-  </div>
-  <p class="hint" id="fc-envio-hint" aria-live="polite" style="color:var(--text);margin-top:8px">A escolha do aluno só abre uma prévia.</p>
-
-  <p class="hint">O valor e os pagamentos seguem o mês do fechamento. Os saldos de créditos são os atuais.</p>
-  <div id="fech-export"></div>
-
-  <div id="fech-conf"></div>
-
-  <p class="sec-eyebrow" style="margin-top:20px">Quem falta</p>
-  <h2 class="sec-title">Fila do <em>mês</em> <small id="fc-contador" style="font-weight:600;color:var(--muted);font-size:12px"></small></h2>
-  <div id="fc-fila"></div>
 </section>
 
 <section class="page" id="pg-graf">
@@ -1285,7 +1270,7 @@ function esperarAuth(){
   <button id="nav-fin" onclick="irFinanceiro(this)"><span class="ico" data-ic="navcash"></span>Financeiro</button>
   <button id="nav-mais" onclick="abrirMais()"><span class="ico" data-ic="navmore"></span>Mais</button>
 </nav>
-<script src="lib/icones.js?v=2026-12-05-1"></script>
+<script src="lib/icones.js?v=2026-12-06-1"></script>
 
 <!-- MODAL ALUNO -->
 <div class="overlay" id="ov-aluno" onclick="if(event.target===this)closeModal('ov-aluno')">
@@ -1935,8 +1920,8 @@ function esperarAuth(){
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="lib/app-gestao.js?v=2026-12-05-1"></script>
-<script src="lib/acoes-voz.js?v=2026-12-05-1"></script>
+<script src="lib/app-gestao.js?v=2026-12-06-1"></script>
+<script src="lib/acoes-voz.js?v=2026-12-06-1"></script>
 <script>
 /* Rede de seguranca do par tela+codigo.
 
@@ -1951,7 +1936,7 @@ function esperarAuth(){
    torto, o app busca o par certo uma vez e, se insistir, DIZ o que houve em
    vez de deixar voce tocando em botao que nao responde. */
 (function(){
-  var ESPERADA='2026-12-05-1';
+  var ESPERADA='2026-12-06-1';
   function tela(motivo){
     var d=document.createElement('div');
     d.style.cssText='position:fixed;inset:0;z-index:99999;background:#1A2E14;color:#FAF7F2;'
@@ -2042,7 +2027,7 @@ function limparHist(){
 }
 histLogLoad();
 // PWA: registra o service worker (permite instalar o painel e abrir offline)
-if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw-gestao.js?v=2026-12-05-1').catch(function(){});});}
+if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw-gestao.js?v=2026-12-06-1').catch(function(){});});}
 </script>
 </body>
 </html>

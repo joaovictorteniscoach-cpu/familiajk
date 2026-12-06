@@ -55,7 +55,7 @@ let count=0;async function check(label,test){await test();count++;console.log('�
   });
   await check('fechamento mensal mostra o saldo compartilhado sem alterar valores negociados',async()=>{
    const r=await p.evaluate(()=>{const a=DB.alunos[0],antes=JSON.stringify(DB);document.getElementById('fc-aluno').innerHTML='<option value="9991">Titular Fictício</option>';document.getElementById('fc-mes').innerHTML='<option value="2026-11">Novembro</option>';renderFechamento();return {txt:document.getElementById('fech-export').textContent,igual:antes===JSON.stringify(DB)};});
-   assert.equal(r.igual,true);assert.match(r.txt,/Créditos atuais do plano/);assert.match(r.txt,/Total de aulas a usar/);
+   assert.equal(r.igual,true);assert.match(r.txt,/Créditos disponíveis hoje/);assert.match(r.txt,/Saldo compartilhado9/);
   });
   await check('participante vê saldo efetivo sem editar ou renovar novamente o total',async()=>{
    await p.evaluate(()=>openAlunoModal('9992'));assert.equal(await p.locator('#a-creditos').inputValue(),'7');assert.equal(await p.locator('#a-creditos').evaluate(e=>e.readOnly),true);

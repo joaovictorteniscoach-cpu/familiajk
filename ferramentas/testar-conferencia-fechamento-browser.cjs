@@ -27,15 +27,17 @@ const server=http.createServer((req,res)=>{
     await p.evaluate(()=>{
      window.gravou=0;window.enviou=0;window.open=()=>{window.enviou++;};
      persist=()=>{window.gravou++;};publish=()=>{window.gravou++;};logAct=()=>{window.gravou++;};
-     MODO='dono';hideVals=false;
+     MODO='dono';hideVals=false;_abriuSemConferir=false;_conflitoNuvem=null;_nuvemMuda=false;window._espacoTrocou=false;cloudPending=false;lastCloudError='';
      const mk='2026-12',al=(id,nome,props={})=>({id,nome,tipo:'Particular',plano:4,mensalidade:640,creditos:2,status:'pendente',arquivado:false,...props});
      DB.alunos=[al('a1','Família A',{valoresMensais:{[mk]:680}}),al('a2','Aluno B',{valoresMensais:{[mk]:260}}),
-      al('a3','Aluno C'),al('i1','Aluno Inativo',{arquivado:true,valoresMensais:{[mk]:999}}),
+      al('a3','Aluno C',{mensalidade:780,creditos:5,plano:6}),al('i1','Aluno Inativo',{arquivado:true,valoresMensais:{[mk]:999}}),
       al('l1','Aluno Legado',{status:'pago',valoresMensais:{[mk]:220}}),al('z1','Nome Repetido'),al('z2','Nome Repetido')];
      DB.lancamentos=[{id:'rec1',alunoId:'a2',cat:'mensalidade',data:'2026-11-30',mes:'2026-11',competenciaMensalidade:mk,valor:260},
       {id:'desp1',cat:'despesa',data:'2026-12-03',mes:mk,valor:-2500},{id:'desp2',cat:'despesa',data:'2026-11-05',mes:'2026-11',valor:-900},
       {id:'hom',desc:'Mensalidade · Nome Repetido',cat:'mensalidade',mes:mk,valor:999}];
-     DB.agenda={fixos:[],eventos:[],excecoes:[]};DB.movs=[];ensureFields();CARREGADO=true;
+     DB.agenda={fixos:[],eventos:[8,10,15,17,22].map(d=>({id:'e'+d,tipo:'aula',alunoId:'a3',hora:'08:00',data:mk+'-'+String(d).padStart(2,'0')})),excecoes:[]};
+     DB.presencas=[{alunoId:'a3',k:'avulsa',data:mk+'-02',hora:'08:00',tipo:'aula',manual:true,custo:1}];
+     DB.movs=[];ensureFields();CARREGADO=true;
      window.antes=JSON.stringify(DB);
     });
     await p.click('#nav-fin');
@@ -45,41 +47,44 @@ const server=http.createServer((req,res)=>{
    };
    await abrir();
    const totais=()=>p.locator('#fmc-totais .v').allTextContents();
-   assert.deepEqual(await totais(),['R$ 1.160','R$ 260','R$ 680','R$ 2.500']);
-   assert.match(await p.locator('#fmc-nota').textContent(),/sem valor confirmado.*sem valor de recebimento registrado/);
-   await p.click('[data-fmc=pago]');assert.match(await p.locator('#fmc-lista').textContent(),/Aluno B.*adiantado.*Quitado/);
-   assert.doesNotMatch(await p.locator('#fmc-lista').textContent(),/Legado/);
-   await p.click('[data-fmc=pausa]');assert.match(await p.locator('#fmc-lista').textContent(),/Inativo/);
+   assert.deepEqual(await totais(),['R$ 3.220,00']);
    assert.equal(await p.locator('#fmc-lista button[data-aluno="i1"]').count(),0);
-   await p.click('[data-fmc=todos]');await p.fill('#fmc-busca','Nome Repetido');
+   assert.equal(await p.locator('#fmc-editor, #fc-fila, #fc-registrar').count(),0);
+   await p.fill('#fmc-busca','Nome Repetido');
    assert.match(await p.locator('#fmc-lista').textContent(),/cadastro z1.*cadastro z2/);
    await p.fill('#fmc-busca','familia');
    await p.click('#fmc-lista [data-aluno=a1]');
-   await p.selectOption('#fmc-modo','minimo');await p.fill('#fmc-valor','510,00');
-   assert.match(await p.locator('#fmc-antes-depois').textContent(),/4 aula\(s\) → 3 aulas.*680 → R\$ 510.*Créditos preservados/);
-   assert.match(await p.locator('#fmc-editor').textContent(),/2 crédito\(s\) de aula/);
-   await p.evaluate(()=>fmcSalvar());assert.equal(await p.evaluate(()=>Object.keys(fmcAnotacoes(fmcMes())).length),0);
-   await p.check('#fmc-confirma');await p.getByRole('button',{name:'Salvar conferência'}).click();
-   assert.deepEqual(await totais(),['R$ 1.160','R$ 260','R$ 0','R$ 2.500']);
-   await p.fill('#fmc-busca','Aluno C');await p.click('#fmc-lista [data-aluno=a3]');await p.selectOption('#fmc-modo','pausa');
-   assert.ok(await p.locator('#fmc-valor').isDisabled());await p.check('#fmc-confirma');
-   await p.getByRole('button',{name:'Salvar conferência'}).click();
-   assert.match(await p.locator('#fmc-lista').textContent(),/Aluno C.*Pausa neste mês.*R\$ 0.*Sem cobrança/);
-   assert.ok(await p.evaluate(()=>JSON.stringify(DB)===window.antes&&window.gravou===0&&window.enviou===0));
+   assert.equal(await p.locator('#fmc-lista [data-aluno=a1]').getAttribute('aria-pressed'),'true');
+   assert.match(await p.locator('#fech-export').innerText(),/Mensalidade\s+R\$ 680[\s\S]*Créditos disponíveis hoje[\s\S]*Saldo de aulas\s+2[\s\S]*Aulas realizadas · 0[\s\S]*Próximas aulas agendadas · 0/i);
+   await p.fill('#fmc-busca','Aluno C');await p.click('#fmc-lista [data-aluno=a3]');
+   assert.match(await p.locator('#fech-export').innerText(),/R\$ 780,00/);
+   assert.match(await p.locator('#fech-export').innerText(),/Saldo de aulas\s+5[\s\S]*Aulas realizadas · 1[\s\S]*02\/12[\s\S]*Próximas aulas agendadas · 5/i);
+   assert.equal(await p.locator('#fc-baixar').isDisabled(),false,await p.locator('#fc-envio-hint').textContent());
+   if(width===390&&process.env.JV_VISUAL_DIR)await p.locator('#fech-export .fx-card').screenshot({path:path.join(process.env.JV_VISUAL_DIR,'previa-fechamento.png'),animations:'disabled'});
+   await p.evaluate(()=>{
+     const a=DB.alunos.find(x=>x.id==='a3');
+     a.mensalidade=739.50;
+     abrirFechamento();
+   });
+   assert.match(await p.locator('#fech-export').innerText(),/R\$ 739,50/);
+   assert.deepEqual(await totais(),['R$ 3.179,50']);
    await p.selectOption('#fc-mes','2026-11');
-   assert.deepEqual(await totais(),['R$ 0','R$ 0','R$ 0','R$ 900']);
+   assert.deepEqual(await totais(),['R$ 0,00']);
+   assert.match(await p.locator('#fmc-nota').textContent(),/sem valor registrado/);
+   assert.match(await p.locator('#fech-export').innerText(),/Sem valor registrado/);
+   assert.ok(await p.locator('#fc-baixar').isDisabled());
+   await p.evaluate(()=>{DB.alunos.find(x=>x.id==='a3').mensalidade=780;});
    await p.selectOption('#fc-mes','2026-12');await p.fill('#fmc-busca','');
    assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,'largura da tela');
    assert.ok(await p.evaluate(()=>Array.from(document.querySelectorAll('.fmc-linha')).every(x=>x.scrollWidth<=x.clientWidth+1)));
    if(process.env.JV_VISUAL_DIR)await p.screenshot({path:path.join(process.env.JV_VISUAL_DIR,'fechamento-conferencia-'+width+'.png'),animations:'disabled'});
-   await abrir();assert.deepEqual(await totais(),['R$ 1.160','R$ 260','R$ 0','R$ 2.500']);
-   await p.fill('#fmc-busca','Família A');await p.click('#fmc-lista [data-aluno=a1]');
+   assert.ok(await p.evaluate(()=>JSON.stringify(DB)===window.antes&&window.gravou===0&&window.enviou===0));
    await p.evaluate(()=>toggleHide());
-   assert.equal(await p.locator('#fmc-editor form').count(),0);
    assert.ok((await totais()).every(v=>v==='R$ ••••'));
+   assert.ok(await p.locator('#fc-baixar').isDisabled());
    assert.deepEqual(erros,[]);
    await c.close();
-   console.log('✅ '+width+' px: Pix adiantado, legados, homônimos, pausa, mínimo, confirmação, máscara e recarga; sem writes no app');
+   console.log('✅ '+width+' px: lista única, valor atual e histórico, homônimos e máscara; sem gravações no app');
   }
  }finally{await browser.close();server.close();}
 })().catch(e=>{console.error(e);server.close();process.exit(1);});
