@@ -1,5 +1,7 @@
 # Registro de mudanças — Gestão e App do Aluno
 
+- Cadastro no modo só créditos: três escolhas principais (particular, grupo e locação); formatos ficam no detalhe. O link de MFit não é editável aqui; valores já guardados e saldos antigos não são apagados. Opções de reposição do modelo anterior ficam fora dos controles de cadastro e agenda deste modo.
+
 Diário do que foi publicado, por quem, o que substituiu o quê e o que ficou
 pendente. Mais de uma inteligência trabalha neste repositório (Claude Code e
 Codex): **leia este arquivo antes de começar e acrescente uma entrada ao

@@ -1171,6 +1171,8 @@ async function salvarBancoSaldo(remover){
   }finally{ctx.salvando=false;}
 }
 function pintarPoliticaSaldoCad(){
+  const legado=!creditosUnicos();
+  ['a-repos-wrap','a-repos-regras'].forEach(id=>{document.getElementById(id).hidden=!legado;});
   const a=DB.alunos.find(x=>x.id===document.getElementById('a-id').value),t=titularSaldo(a,'repos');
   document.getElementById('a-repos-modalidade').value=t&&t.reposModalidade||'auto';
   document.getElementById('a-repos-validade').value=t&&t.reposValidade||'lotes';
@@ -1179,7 +1181,7 @@ function pintarPoliticaSaldoCad(){
     const id={creditos:'a-creditos',credGrupo:'a-credgrupo',repos:'a-repos',locCred:'a-loccred'}[cp];
     document.getElementById(id).readOnly=!!a&&titularSaldo(a,cp)!==a;
   });
-  ['a-repos-modalidade','a-repos-validade','a-repos-data'].forEach(id=>document.getElementById(id).disabled=!!a&&t!==a);
+  ['a-repos-modalidade','a-repos-validade','a-repos-data'].forEach(id=>document.getElementById(id).disabled=!legado||(!!a&&t!==a));
   document.getElementById('a-saldo-compartilhado').textContent=a?saldoCompartilhadoTxt(a):'';
 }
 
@@ -5671,7 +5673,7 @@ function toggleGrupoWrap(){
   w.style.display=isG?'block':'none';
   if(isG)atualizaGrupoPreco();
   const rw=document.getElementById('s-repo-wrap');
-  if(rw)rw.style.display=(t==='aula'||t==='grupo'||t==='personal')?'block':'none';   // reposição só para aulas
+  if(rw)rw.style.display=!creditosUnicos()&&(t==='aula'||t==='grupo'||t==='personal')?'block':'none';
   sincronizarFora(t);
 }
 /* Ao escolher Personal, a caixinha já vem marcada — é o caso comum. Continua
@@ -6034,7 +6036,6 @@ function openAlunoModal(id){
       document.getElementById('a-'+f).value=['creditos','repos'].includes(f)?saldo(a,f):a[f];
     });
     document.getElementById('a-cardlink').value=a.cardLink||'';
-    document.getElementById('a-mfit').value=a.mfitLink||'';
     document.getElementById('a-valoraula').value=a.valorAula||(a.tipo==='Personal'?130:160);
     document.getElementById('a-loccred').value=saldo(a,'locCred');
     const pw=document.getElementById('a-prof-wrap'),ps=document.getElementById('a-prof');
@@ -6057,7 +6058,6 @@ function openAlunoModal(id){
     document.getElementById('a-planogrupo').value=0;document.getElementById('a-credgrupo').value=0;document.getElementById('a-grupotipo').value='';
     document.getElementById('a-status').value='pendente';
     document.getElementById('a-cardlink').value='';
-    document.getElementById('a-mfit').value='';
     document.getElementById('a-valoraula').value=130;
     document.getElementById('a-loccred').value=0;
     document.getElementById('a-venc').value=10;
@@ -6068,11 +6068,9 @@ function openAlunoModal(id){
   if(id){const a=DB.alunos.find(x=>x.id===id);if(a)document.getElementById('a-mensalidade').value=Number(a.mensalidade)||0;}
   pintarFamiliaModal();
   pintarPoliticaSaldoCad();
-  /* Cadastro simples (07/11): a correção do saldo e as outras opções ficam
-     fechadas; "Mais opções" já abre para quem é do plano família. */
-  const aF=id&&DB.alunos.find(x=>x.id===id);
+  /* Saldo e opções avançadas não desviam do cadastro principal. */
   const corr=document.getElementById('a-corrigir');if(corr)corr.open=false;
-  const mais=document.getElementById('a-mais');if(mais)mais.open=!!(aF&&temFamilia(aF));
+  const mais=document.getElementById('a-mais');if(mais)mais.open=false;
   ['a-creditos','a-credgrupo','a-repos','a-loccred'].forEach(x=>{const e=document.getElementById(x);if(e&&!e._cad){e._cad=1;e.addEventListener('input',pintarSaldosCad);}});
   pintarFormCad();
   m.classList.add('on');
@@ -6260,6 +6258,20 @@ function pintarTiposCad(){
   const box=document.getElementById('a-tipos'),sel=document.getElementById('a-tipo');if(!box||!sel)return;
   const loc=cadSoLocacao(),atual=sel.value;
   const tipos=[...sel.options].map(o=>o.value).filter(v=>v!=='Grupo'||v===atual);
+  const modo=document.getElementById('a-modalidade-wrap');
+  const simples=creditosUnicos(),grupo=ehGrupoTipo(atual)||(cadVal('a-planogrupo')>0&&!cadVal('a-plano'));
+  if(modo)modo.hidden=!simples||loc;
+  if(simples){
+    const btn=(tipo,label,on)=>'<button type="button" class="'+(on?'on':'')+'" aria-pressed="'+on+'"'+(on?'':' onclick="escolherTipoCad(\''+argJs(tipo)+'\')"')+'>'+label+'</button>';
+    const partAtual=!grupo&&atual?atual:'Particular',grupoAtual=ehGrupoTipo(atual)?atual:'Dupla';
+    box.innerHTML=btn(partAtual,'Crédito particular',!loc&&!grupo)+btn(grupoAtual,'Crédito em grupo',!loc&&grupo)+btn('','Locação',loc);
+    const detalhe=document.getElementById('a-modalidade'),rotulo=document.getElementById('a-modalidade-lbl');
+    detalhe.replaceChildren(...tipos.filter(t=>ehGrupoTipo(t)===grupo).map(t=>new Option(t==='Grupo'?'Grupo (antigo)':t,t)));
+    detalhe.value=grupo?grupoAtual:partAtual;
+    rotulo.textContent=grupo?'Formato do grupo':'Modalidade particular';
+    return;
+  }
+
   box.innerHTML=tipos.map(t=>{const on=!loc&&t===atual;
     return '<button type="button" class="'+(on?'on':'')+'" aria-pressed="'+on+'" onclick="escolherTipoCad(\''+argJs(t)+'\')">'+(CAD_ICONE[t]||'📦')+' '+esc(t==='Grupo'?'Grupo (antigo)':t)+'</button>';}).join('')
     +'<button type="button" class="'+(loc?'on':'')+'" aria-pressed="'+loc+'" onclick="escolherTipoCad(\'\')">🔑 Só locação</button>';
@@ -6328,7 +6340,7 @@ function pintarSaldosCad(){
     const fp=saldoForaDoPacote({tipo:t,plano:pl,planoGrupo:pg,creditos:c,credGrupo:g});
     if(outro)h+=chip(outro,(campo==='credGrupo'?'particular(es)':'de grupo')+(outro<0&&!(fp&&fp.mesmoTipo)?' extra (aula de outro tipo)':' fora do pacote'));
   }
-  if(r)h+=chip(r,um(r,'reposição','reposições'));
+  if(r&&!creditosUnicos())h+=chip(r,um(r,'reposição','reposições'));
   if(l||cadSoLocacao())h+=chip(l,'h de locação');
   box.innerHTML=h||'<span class="hint">Sem saldo.</span>';
   /* Saldo fora do pacote (ex.: dupla antiga com −1 de grupo e 4 créditos):
@@ -6346,8 +6358,8 @@ function pintarSaldosCad(){
   const show=(id,v)=>{const e=document.getElementById(id);if(e)e.style.display=v?'':'none';};
   show('a-creditos-wrap',misto||campo==='creditos'||!!c);
   show('a-credgrupo-wrap',misto||campo==='credGrupo'||!!g);
-  const lc=document.getElementById('a-creditos-lbl');if(lc)lc.textContent=misto?'🎾 Créditos particulares':(campo==='creditos'?'Créditos do pacote':'🎾 Créditos particulares');
-  const lg=document.querySelector('#a-credgrupo-wrap label');if(lg)lg.textContent=misto||campo!=='credGrupo'?'👥 Créditos de grupo':'Créditos do pacote';
+  const lc=document.getElementById('a-creditos-lbl');if(lc)lc.textContent=campo==='creditos'&&ehGrupoTipo(t)?'Créditos em grupo':'Créditos particulares';
+  const lg=document.querySelector('#a-credgrupo-wrap label');if(lg)lg.textContent='Créditos em grupo';
 }
 function abrirJuntarSaldo(id){
   openAlunoModal(id);
@@ -6513,16 +6525,26 @@ async function saveAluno(){
     status:document.getElementById('a-status').value,
     diaVenc:Math.min(28,Math.max(1,Number(document.getElementById('a-venc').value)||10)),
     cardLink:document.getElementById('a-cardlink').value.trim(),
-    mfitLink:document.getElementById('a-mfit').value.trim(),
     perfil:document.getElementById('a-perfil').value,
     valorAula:Number(document.getElementById('a-valoraula').value)||(document.getElementById('a-tipo').value==='Personal'?130:160)
   };
-  if(data.reposUltimaFalta&&(!dataReposValida(data.reposUltimaFalta)||data.reposUltimaFalta>dKey(new Date()))){toast('Confira a data da última falta: ela não pode ser futura.');return;}
   const erroFamilia=validarFamiliaAluno(id,data.responsavelId);
   if(erroFamilia){toast(erroFamilia);return;}
   const anterior=id?DB.alunos.find(x=>x.id===id):null;
+  // O campo MFit saiu da interface. Não apaga links existentes ao salvar.
+  if(!anterior)data.mfitLink='';
+  if(creditosUnicos()){
+    // A ficha do novo modelo nunca altera saldo ou política de reposição antigos.
+    data.repos=Number(anterior&&anterior.repos)||0;
+    ['reposModalidade','reposValidade','reposUltimaFalta'].forEach(cp=>{
+      if(anterior&&Object.prototype.hasOwnProperty.call(anterior,cp))data[cp]=anterior[cp];
+      else if(anterior)delete data[cp];
+    });
+  }else if(data.reposUltimaFalta&&(!dataReposValida(data.reposUltimaFalta)||data.reposUltimaFalta>dKey(new Date()))){
+    toast('Confira a data da última falta: ela não pode ser futura.');return;
+  }
   if(anterior){
-    if(titularSaldo(anterior,'repos')!==anterior)['reposModalidade','reposValidade','reposUltimaFalta'].forEach(cp=>data[cp]=anterior[cp]||'');
+    if(!creditosUnicos()&&titularSaldo(anterior,'repos')!==anterior)['reposModalidade','reposValidade','reposUltimaFalta'].forEach(cp=>data[cp]=anterior[cp]||'');
     ['creditos','credGrupo','repos','locCred'].forEach(cp=>{if(titularSaldo(anterior,cp)!==anterior)data[cp]=Number(anterior[cp])||0;});
   }
   if(id&&(!anterior||JSON.stringify(anterior)!==_cadOrigem)||JSON.stringify(DB.pacoteUnico||null)!==_cadModo){
@@ -9126,7 +9148,7 @@ function renderAcoes(pendAlunos,pendValor){
   }
 
   const comRepos=titularesUnicos(DB.alunos||[],'repos').filter(a=>saldo(a,'repos')>0);
-  if(comRepos.length){
+  if(!creditosUnicos()&&comRepos.length){
     const total=comRepos.reduce((t,a)=>t+saldo(a,'repos'),0);
     const vencendo=comRepos.filter(a=>reposVencendo(a)>0).length;
     itens.push({ico:'🔁',cls:' ouro',n:comRepos.length,
@@ -9554,7 +9576,7 @@ function renderFicha(){
   let descH='';
   if(dsc)descH='<div class="fic-desc">💸 Desconto deste mês: <b>'+fmtCred(dsc.qtd)+' reposição(ões) = '+fmt(dsc.valor)+'</b> · paga <b>'+fmt(valorDoMes(a))+'</b></div>'
     +(a.status!=='pago'?fxBotao('neutro',"desfazerDescontoRepos('"+id+"')",'↩︎ Desfazer desconto'):'');
-  else if(ativo&&a.status==='pendente'&&r>0){
+  else if(!creditosUnicos()&&ativo&&a.status==='pendente'&&r>0){
     const di=descReposInfo(a);
     if(di&&di.teto>0)din+=fxBotao('neutro',"descontarReposicoes('"+id+"')",'💸 Descontar reposições (até 25%)');
   }
@@ -9571,7 +9593,7 @@ function renderFicha(){
   /* ajustes: somam saldo sem aula nem pagamento — longe dos botões de aula,
      e cada um pede confirmação */
   const ajustes=fxSecao('Ajustes de saldo','<p class="fic-nota">Somam saldo sem aula e sem pagamento. Pedem confirmação.</p><div class="fic-g2">'
-    +fxBotao('neutro',"addRepos('"+id+"')",BI.plus+'Anotar reposição')
+    +(creditosUnicos()?'':fxBotao('neutro',"addRepos('"+id+"')",BI.plus+'Anotar reposição'))
     +fxBotao('neutro',"addLocacao('"+id+"')",BI.keyplus+(loc?'+1h locação':'Começar locação'))+'</div>');
 
   /* pedagógico */
