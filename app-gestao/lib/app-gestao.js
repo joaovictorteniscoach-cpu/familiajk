@@ -19,7 +19,7 @@ const BOOKKEY='jvtenis-agendamentos';
    É o carimbo da PUBLICAÇÃO, não deste arquivo: os dois apps comparam com o
    mesmo valor na nuvem, então têm de andar iguais mesmo que só um mude.
    Ao publicar, suba os dois — ferramentas/checar-versao.py exige. */
-const VERSAO='2026-12-06-1';
+const VERSAO='2026-12-06-2';
 
 const AVATAR_GESTAO_KEY='jvt-avatar-gestao-v1';
 function carregarAvatarGestao(){
@@ -99,9 +99,10 @@ async function editarDuracaoAula(id){
   const e=entriesFor(slotCtx.date,slotCtx.hora).find(x=>x.id===id);if(!e)return;
   const k=presId(e,slotCtx.date);
   if((DB.presencas||[]).some(p=>p.k===k)){toast('Desmarque a presença antes de mudar a duração. Depois, confirme a aula novamente.');return;}
-  const valor=prompt('Duração desta aula em minutos (somente nesta data):',String(Math.round(creditoDaEntrada(e,slotCtx.date)*60)));
-  if(valor===null)return;const min=Number(valor);
-  if(!Number.isInteger(min)||min<1||min>480){toast('Informe de 1 a 480 minutos inteiros.');return;}
+  const loc=e.tipo==='locacao',atual=Math.round(creditoDaEntrada(e,slotCtx.date)*60);
+  const valor=prompt(loc?'Duração da locação nesta data: use horas:minutos (ex.: 1:47) ou o total em minutos (107).':'Duração desta aula em minutos (somente nesta data):',loc?duracaoLocEntrada(atual):String(atual));
+  if(valor===null)return;const min=loc&&!/^\d+$/.test(valor.trim())?minutosTextoLocacao(valor):Number(valor);
+  if(!Number.isInteger(min)||min<1||min>480){toast(loc?'Informe de 1 a 480 minutos. Ex.: 1:47 ou 107.':'Informe de 1 a 480 minutos inteiros.');return;}
   const antes=JSON.stringify(DB);
   if(!await guardarVersoes(antes)||JSON.stringify(DB)!==antes){toast('Não foi possível guardar a versão anterior. Tente novamente.');return;}
   if(!DB.duracoesAulas)DB.duracoesAulas={};DB.duracoesAulas[k]=min;
@@ -5174,7 +5175,7 @@ function togglePresencaUm(entryId){
         &&!confirm(a.nome+' já teve locação lançada pelo cartão em '+fmtDataCurta(dkLoc)+'.\n\n'
           +'Marcar aqui desconta OUTRA hora.\n\nOK = foi outra locação\nCancelar = é a mesma, não marcar'))return;
       mover(a,'locCred',-c,'Locação na agenda',bancoRef||k);DB.presencas.push({k,alunoId:a.id,data:dKey(agDate),hora:entry.hora,tipo:'locacao',custo:c});
-      logAct('Marcar locação: '+a.nome);toast('🔑 Locação ('+c+'h) · '+a.nome+' → '+fmtCred(saldo(a,'locCred'))+'h'+(saldo(a,'locCred')<0?' (devendo)':' restantes'));
+      logAct('Marcar locação: '+a.nome);toast('🔑 Locação ('+duracaoLocTxt(Math.round(c*60))+') · '+a.nome+' → '+fmtCred(saldo(a,'locCred'))+'h'+(saldo(a,'locCred')<0?' (devendo)':' restantes'));
     }else{
       /* Aula (particular, grupo ou reposição): usa o que o aluno já tem — ver
          debitarDoBanco(). Só o que nenhum saldo cobre fica negativo (extra). */
@@ -5265,7 +5266,7 @@ function renderAgenda(){
        conta cada pessoa e também locação e torneio. Os dois lado a lado
        explicam por que o Início e a agenda pareciam não bater. */
     const dn=DIAS[agDate.getDay()],nAt=countDay(agDate),nAu=aulasDoDia(agDate).aulas.length;
-    lbl.innerHTML=dn.charAt(0).toUpperCase()+dn.slice(1)+', '+agDate.getDate()+' de '+MESES[agDate.getMonth()].toLowerCase()+'<small>'+(nAu===1?'1 aula':nAu+' aulas')+' · '+(nAt===1?'1 atendimento':nAt+' atendimentos')+' · toque no ○ para confirmar</small>';
+    lbl.innerHTML=dn.charAt(0).toUpperCase()+dn.slice(1)+', '+agDate.getDate()+' de '+MESES[agDate.getMonth()].toLowerCase()+'<small>'+(nAu===1?'1 aula':nAu+' aulas')+' · '+(nAt===1?'1 atendimento':nAt+' atendimentos')+' · toque no ○ para registrar presença ou uso</small>';
     const ehHoje=dKey(agDate)===hojeK;
     el.innerHTML='<button class="btn btn-ghost ag-chuva" onclick="marcarChuvaDia()">☔ Marcar o dia inteiro como chuva</button>'+horasVisiveis([agDate]).map(h=>{
       const evs=entriesFor(agDate,h).filter(itemVisivelProf).filter(itemVisivelTipo);
@@ -5280,7 +5281,7 @@ function renderAgenda(){
             const avis=linked&&isAvisou(e,agDate);
             if(e.doDono)return `<span class="ev t-outro" title="Aula marcada pela academia no seu nome">👑 ${esc(e.titulo)}<small> · ${esc(e.tipo)} · da academia</small></span>`;
             return `<span class="ev t-${e.tipo} drag-item" data-eid="${e.id}" data-origem="${e.origem}" data-dk="${dKey(agDate)}">
-              ${linked?`<button class="pres ${pres?'ok':''} ${falt?'falt':''} ${avis?'avis':''}" aria-label="${pres?'Presença confirmada — toque para desfazer':(falt?'Falta — toque para desfazer':(avis?'Avisou — toque para desfazer':'Confirmar presença'))}" onclick="tocarPresenca('${e.id}')">${pres?'✓':(falt?'✗':(avis?'🔁':'○'))}</button>`:''}
+              ${linked?`<button class="pres ${pres?'ok':''} ${falt?'falt':''} ${avis?'avis':''}" aria-label="${pres?'Presença confirmada — toque para desfazer':(falt?'Falta — toque para desfazer':(avis?'Avisou — toque para desfazer':(e.tipo==='locacao'?'Registrar uso da quadra':'Registrar presença')))}" onclick="tocarPresenca('${e.id}')">${pres?'✓':(falt?'✗':(avis?'🔁':'○'))}</button>`:''}
               <span onclick="openSlot('${h}')">${e.titulo}<small> · ${e.tipo==='grupo'?grupoTag(e.pessoas)+' · ':''}${e.repo?'reposição':(e.origem==='fixo'?'fixo':(e.origem==='compromisso'?'pessoal':'pontual'))}${foraDaQuadra(e)?' · 📍 fora da quadra':''}${profDaEntrada(e)?' · 👨‍🏫 '+esc(profNome(profDaEntrada(e))||'professor'):''}${e.doDono?' · 👑 marcada pela academia':''}</small></span>
             </span>`;
           }).join('')}
@@ -6004,8 +6005,8 @@ function pintarFamiliaModal(){
     (a&&dependentesFamilia(a).length?'Este valor é a cobrança única da família. Alterar o número de aulas não recalcula a mensalidade familiar.':'Para esposa, filho ou outro dependente, escolha quem paga a família. Cada pessoa mantém suas aulas e seu acesso.');
   for(const key of ['a-status','a-venc','a-cardlink']){const el=document.getElementById(key);if(el)el.disabled=dep;}
   const exato=!!(a&&situacaoMensalidade(a,mesReal()).exato);
-  const st=document.getElementById('a-status');if(st){st.disabled=dep||exato;if(exato)st.value=situacaoMensalidade(a,mesReal()).status;const opt=st.querySelector('[value="parcial"]');if(opt)opt.textContent=exato?'Parcial (valor registrado)':'Pagou 50% (registro antigo)';}
-  const pn=document.getElementById('pm-cadastro-nota');if(pn)pn.textContent=exato?'Situação calculada pelos recebimentos. Use Registrar pagamento na ficha ou edite a receita na Caixa.':'';
+  const st=document.getElementById('a-status');if(st){st.disabled=true;if(exato)st.value=situacaoMensalidade(a,mesReal()).status;const opt=st.querySelector('[value="parcial"]');if(opt)opt.textContent=exato?'Parcial (valor registrado)':'Pagou 50% (registro antigo)';}
+  const pn=document.getElementById('pm-cadastro-nota');if(pn)pn.textContent='Somente leitura. Para lançar um recebimento, use Registrar pagamento na ficha ou no Financeiro.';
   if(dep&&r){document.getElementById('a-status').value=statusFinanceiro(r);document.getElementById('a-venc').value=r.diaVenc||10;}
 }
 function novoDependenteFamilia(id){
@@ -6177,8 +6178,8 @@ function pacotesPadrao(){
       (unico?'Está <b>ligado</b>. Desliga em Mais → Segurança e dados → Pacote único (dá para voltar atrás).'
         :'Está <b>desligado</b>. Desde 07/11 cada aluno já tem um pacote só no cadastro; por isso a chave saiu da lista de ferramentas.')]},
    {id:'loc',ico:'🔑',nome:'Locação de quadra',res:fmt(n(pr.locacao,70))+'/hora',n:conta(a=>perfilDe(a)==='locacao'),
-    linhas:['Lançamento na Caixa: escolha Locação e o tempo (em horas); o valor sai da hora × '+fmt(n(pr.locacao,70))+' (dá para trocar).',
-      'Horas pagas adiantado viram saldo de locação: use "Locação paga" na ficha do locatário.',
+    linhas:['Na Caixa, informe a duração como horas:minutos. O valor inclui a primeira hora e os minutos adicionais proporcionais.',
+      'Se a receita for virar saldo, vincule o locatário e marque Adicionar esta duração ao saldo de locação. Na Agenda, registre apenas o uso.',
       'Locação divide o horário só com outra locação, e não entra na taxa de ocupação das aulas.']},
    {id:'avulsa',ico:'🎟️',nome:'Aulas avulsas',res:'Particular '+fmt(n(pr.avulsaPart,170))+' · Grupo '+fmt(n(pr.avulsaGrupo,95)),n:null,
     linhas:['Aula fora de pacote: lança direto na Caixa pelos atalhos, sem mexer em crédito de ninguém.']}
@@ -6361,6 +6362,7 @@ function pintarSaldosCad(){
   const lc=document.getElementById('a-creditos-lbl');if(lc)lc.textContent=campo==='creditos'&&ehGrupoTipo(t)?'Créditos em grupo':'Créditos particulares';
   const lg=document.querySelector('#a-credgrupo-wrap label');if(lg)lg.textContent='Créditos em grupo';
 }
+function abrirCorrecaoSaldoFicha(id){openAlunoModal(id);document.getElementById('a-corrigir').open=true;}
 function abrirJuntarSaldo(id){
   openAlunoModal(id);
   const corr=document.getElementById('a-corrigir');if(corr)corr.open=true;
@@ -6522,7 +6524,7 @@ async function saveAluno(){
     credGrupo:Number(document.getElementById('a-credgrupo').value)||0,
     planoGrupo:Number(document.getElementById('a-planogrupo').value)||0,
     grupoTipo:document.getElementById('a-grupotipo').value||'',
-    status:document.getElementById('a-status').value,
+    status:'pendente',
     diaVenc:Math.min(28,Math.max(1,Number(document.getElementById('a-venc').value)||10)),
     cardLink:document.getElementById('a-cardlink').value.trim(),
     perfil:document.getElementById('a-perfil').value,
@@ -6531,6 +6533,7 @@ async function saveAluno(){
   const erroFamilia=validarFamiliaAluno(id,data.responsavelId);
   if(erroFamilia){toast(erroFamilia);return;}
   const anterior=id?DB.alunos.find(x=>x.id===id):null;
+  if(anterior)data.status=anterior.status||'pendente';
   // O campo MFit saiu da interface. Não apaga links existentes ao salvar.
   if(!anterior)data.mfitLink='';
   if(creditosUnicos()){
@@ -7402,21 +7405,7 @@ function rmLiberarCorrecao(id){
   logAct('Ajuste manual conferido: '+a.nome+' ainda precisa renovar · '+mesReal());
   persist();renderAll();renderRenovaMes();toast('Liberado para conferir · marque a caixa se quiser renovar');
 }
-function locacaoPaga(id){
-  const a=DB.alunos.find(x=>x.id===id);if(!a)return;
-  const vh=Number((DB.precos&&DB.precos.locacao)||0);
-  if(vh<=0){toast('Defina o valor da locação em Financeiro → Valores avulsos');return;}
-  const txt=prompt('Quantas horas de locação '+a.nome.split(' ')[0]+' está pagando?\n\nValor: '+fmt(vh)+'/h','1');
-  if(txt===null)return;
-  const h=Number(String(txt).replace(',','.'));
-  if(!(h>0)){toast('Informe um número de horas maior que zero');return;}
-  const total=Math.round(vh*h);
-  DB.lancamentos.push({id:'l'+Date.now(),mes:monthKey(),desc:'Locação · '+a.nome+' ('+fmtCred(h)+'h)',valor:total,cat:'locacao',modal:'tenis',data:dKey(new Date()),horas:h,alunoId:a.id});
-  mover(a,'locCred',h,'Locação paga ('+fmtCred(h)+'h)');
-  logAct('Locação paga: '+a.nome+' ('+h+'h)');
-  persist();renderAll();
-  toast('🔑 Locação paga · '+fmt(total)+' lançado · '+a.nome+' → '+fmtCred(saldo(a,'locCred'))+'h');
-}
+function locacaoPaga(id){abrirReceitaLocacao({alunoId:id,credito:true});}
 /* Anotar reposição e somar hora de locação criam saldo sem aula e sem
    pagamento. Antes era um toque só, colado em "Usar reposição" e "Locação
    feita": um dedo errado virava crédito de presente sem ninguém ver. Agora
@@ -7599,11 +7588,11 @@ function registrarPagamento(id,op){
   if(op&&op.pedidoKey&&(DB.lancamentos||[]).some(l=>l.pedidoKey===op.pedidoKey)){toast('Este aviso já tem um recebimento registrado.');finalizarAvisosPagos();return;}
   PM_CTX={id,token:'pag-'+Date.now()+'-'+Math.random().toString(36).slice(2),pedidoKey:op&&op.pedidoKey||''};
   document.getElementById('pm-nome').textContent=a.nome+(dependentesFamilia(a).length?' · responsável pela família':'');
-  document.getElementById('pm-mes').value=monthKey();
-  document.getElementById('pm-data').value=dKey(new Date());
+  document.getElementById('pm-mes').value=op&&/^\d{4}-(0[1-9]|1[0-2])$/.test(op.mes)?op.mes:monthKey();
+  document.getElementById('pm-data').value=op&&dataPagamentoValida(op.data)?op.data:dKey(new Date());
   document.getElementById('pm-metodo').value=op&&['Pix','Dinheiro','Cartão','Transferência','Outro'].includes(op.metodo)?op.metodo:'Pix';
   prepararPagamentoMes();
-  if(op&&Number(op.valor)>0)document.getElementById('pm-valor').value=Number(op.valor).toFixed(2);
+  if(op&&Number(op.valor)>0){document.getElementById('pm-valor').value=Number(op.valor).toFixed(2);resumoPagamentoExato();}
   document.getElementById('ov-pagamento-exato').classList.add('on');
 }
 function prepararPagamentoMes(){
@@ -9191,19 +9180,14 @@ function verDiferencas(){
 }
 function limparFocoDif(){focoDif=false;renderAlunos();}
 /* ===== Atalhos ===== */
-/* Aulas de hoje numa folha: sem isto, "Aula realizada" cairia no mesmo lugar do
-   "Buscar aluno". Quem já tem presença hoje aparece desligado — o caminho curto
-   não pode virar caminho de débito dobrado. */
+/* Atalho de leitura; a presença só é registrada nos controles da Agenda. */
 function aulasDeHoje(){
-  const hoje=new Date(), dk=dKey(hoje), out=[];
+  const hoje=new Date(),out=[];
   HORAS.forEach(h=>{
     entriesFor(hoje,h).forEach(e=>{
-      if(!e.alunoId)return;
+      if(!e.alunoId||!['aula','grupo','personal','locacao','torneio'].includes(e.tipo))return;
       const a=DB.alunos.find(x=>x.id===e.alunoId);
-      if(!a)return;
-      const modo=(e.tipo==='grupo')?'grupo':'aula';
-      const feita=(DB.presencas||[]).some(p=>p.alunoId===a.id&&p.data===dk&&!ehFalta(p));
-      out.push({hora:h,aluno:a,modo,feita,tipo:e.tipo||'aula'});
+      if(a)out.push({hora:h,aluno:a,feita:isPres(e,hoje),tipo:e.tipo});
     });
   });
   return out;
@@ -9215,22 +9199,34 @@ function abrirAulasDeHoje(){
 function renderAulasDeHoje(){
   const box=document.getElementById('hoje-lista');if(!box)return;
   const arr=aulasDeHoje();
-  if(!arr.length){box.innerHTML='<div class="empty">Nenhuma aula com aluno na agenda de hoje. Use <b>Buscar aluno</b> para registrar uma aula avulsa.</div>';return;}
+  if(!arr.length){box.innerHTML='<div class="empty">Nada agendado hoje. Para uma aula sem horário, abra a ficha do aluno e toque em Mais ações.</div>';return;}
   box.innerHTML=arr.map((x,i)=>
     '<div class="ah-linha"><span class="ah-h">'+x.hora+'</span>'+
-    '<span class="ah-n">'+esc(x.aluno.nome)+'<small>'+(x.modo==='grupo'?'👥 em grupo':'🎾 particular')+'</small></span>'+
+    '<span class="ah-n">'+esc(x.aluno.nome)+'<small>'+({grupo:'👥 em grupo',locacao:'🔑 locação',personal:'Personal',torneio:'Torneio'}[x.tipo]||'🎾 particular')+'</small></span>'+
     (x.feita?'<button disabled>✓ já registrada</button>'
-            :'<button onclick="marcarDaFolha('+i+')">✓ Realizada</button>')+
+            :'<button onclick="marcarDaFolha('+i+')">Abrir na agenda</button>')+
     '</div>').join('');
 }
 function marcarDaFolha(i){
   const arr=aulasDeHoje(), x=arr[i];
   if(!x||x.feita)return;
-  /* NAO passar creditoSlot aqui: ele deduz a duracao pelo intervalo ate o
-     proximo horario da grade, e como existem 14:30/15:30/19:30/20:30 ele trata
-     14:00, 15:00, 19:00 e 20:00 como meia hora. Aula de 1h descontava 0,5. */
-  aulaRealizada(x.aluno.id,x.modo,1,x.hora);
-  renderAulasDeHoje();
+  closeModal('ov-hoje');irAgendaOperacao(x.hora);
+}
+function irAgendaOperacao(hora){
+  if(fichaId)fecharFicha();
+  go('agenda',document.querySelector('.nav button:nth-child(2)'));
+  agDate=new Date();agView='dia';renderAgenda();
+  if(hora)document.querySelector('.slot[data-drop-h="'+hora+'"]')?.scrollIntoView({block:'center'});
+}
+function temAulaAgendadaHoje(id){
+  const d=new Date();
+  return comIndiceAgenda(()=>HORAS.some(h=>entriesFor(d,h).some(e=>e.alunoId===id&&['aula','grupo','personal'].includes(e.tipo))));
+}
+function lancarAulaAvulsaFicha(id,modo){
+  if(temAulaAgendadaHoje(id)){toast('Este aluno tem aula hoje. Registre a presença na Agenda.');return false;}
+  if(!DB.alunos.some(a=>a.id===id))return false;
+  if(!confirm('Registrar uma aula avulsa fora da Agenda? Esta ação desconta crédito.'))return false;
+  return aulaRealizada(id,modo);
 }
 function ultimasAulas(id,lim){
   return presencasDe(id).sort((a,b)=>String(b.data).localeCompare(String(a.data))).slice(0,lim||8);
@@ -9260,17 +9256,6 @@ chart:'<svg viewBox="0 0 24 24"><polyline points="3 17 9 11 13 15 21 7"/><polyli
    com tudo separado por assunto. Os botões chamam exatamente as mesmas funções
    de antes, com as mesmas travas (aula repetida no dia, desfazer, confirmação). */
 let fichaId=null;
-/* Botão da linha: só para quem tem pacote ativo. Quem é só de grupo lança
-   aula de grupo; o resto, aula particular — o mesmo botão principal do cartão. */
-function aulaRapidaDe(a){
-  if(!a||!ehAtivoAluno(a))return null;
-  const pf=perfilDe(a);if(pf==='torneio'||pf==='locacao')return null;
-  const p=Number(a.plano)||0,pg=Number(a.planoGrupo)||0;
-  if(unificado(a))return pacoteDoAluno(a)>0?{modo:'',rot:'Aula'}:null;
-  if(p>0)return {modo:'',rot:'Aula'};
-  if(pg>0)return {modo:'grupo',rot:'Grupo'};
-  return null;
-}
 function saldoLinhaAluno(a){
   const c=saldo(a,'creditos'),g=saldo(a,'credGrupo'),r=reposValidas(a),l=saldo(a,'locCred');
   const p=[];
@@ -9317,7 +9302,6 @@ function linhaAluno(a){
   if(resp)tags.push('<span class="al-tag cinza">👪 '+esc(a.parentesco||'Dependente')+' · paga '+esc(resp.nome)+'</span>');
   else if(deps.length)tags.push('<span class="al-tag cinza">👪 Responsável · '+deps.length+' dependente(s)</span>');
   if(perfilDe(a)==='torneio')tags.push('<span class="al-tag cinza">🏆 torneio</span>');
-  const rap=aulaRapidaDe(a);
   const hr=horarioFixoTxt(a);
   return `<div class="al-row${ativo?'':' inativo'}" id="al-${a.id}" onclick="abrirFicha('${a.id}')">
     <div class="al-info">
@@ -9325,7 +9309,7 @@ function linhaAluno(a){
       <div class="al-saldo" data-pulsa="${a.id}">${hr?'<span class="al-hora">'+esc(hr)+'</span> · ':''}${saldoLinhaAluno(a)}</div>
       ${tags.length?'<div class="al-tags">'+tags.join('')+'</div>':''}
     </div>
-    ${rap?`<button class="al-aula" title="Lançar aula de hoje" onclick="event.stopPropagation();aulaRealizada('${a.id}'${rap.modo?",'grupo'":''})">${BI.check}<small>${rap.rot}</small></button>`:'<span class="al-seta">›</span>'}
+    <span class="al-seta">›</span>
   </div>`;
 }
 /* Todos · Pendentes · Pagos, com quantos há em cada um dentro do que já está
@@ -9551,20 +9535,17 @@ function renderFicha(){
     +fxBotao('neutro',"usarRepos('"+id+"')",BI.undo+'Usar reposição')+'</div>';
   if(pend)h+='<div class="fic-sec fic-sec-pend"><div class="fic-sec-t">Pede atenção</div>'+pend+'</div>';
 
-  /* aula */
-  let aula=(!temGrupo&&grpPac)?fxBotao('prim',"aulaRealizada('"+id+"','grupo')",BI.check+'Aula realizada (−1)')
-    :fxBotao('prim',"aulaRealizada('"+id+"')",BI.check+(temGrupo?'Aula particular (−1)':'Aula realizada (−1)'));
-  let g2='';
-  if(temGrupo)g2+=fxBotao('prim2',"aulaRealizada('"+id+"','grupo')",BI.check+'Aula em grupo (−1)');
-  if(r>0&&!venc&&!creditosUnicos())g2+=fxBotao('neutro',"usarRepos('"+id+"')",BI.undo+'Usar reposição');
-  if(loc)g2+=fxBotao('prim2',"usarLocacao('"+id+"')",BI.key+'Locação feita (−1h)');
-  h+=fxSecao('Aula',aula+(g2?'<div class="fic-g2">'+g2+'</div>':''));
+  h+=fxSecao('Presença e locação',fxBotao('prim','irAgendaOperacao()',BI.check+'Abrir Agenda para registrar'));
+  const avulsa=ativo&&perfilDe(a)!=='locacao'&&perfilDe(a)!=='torneio'&&!temAulaAgendadaHoje(id)&&bancoSaldo(a,'creditos')?.modo!=='horario'
+    ?fxBotao('neutro',"lancarAulaAvulsaFicha('"+id+"'"+(grpPac&&!temGrupo?",'grupo'":"")+")",BI.check+(temGrupo?'Registrar avulsa particular':'Registrar aula avulsa'))
+      +(temGrupo?fxBotao('neutro',"lancarAulaAvulsaFicha('"+id+"','grupo')",BI.check+'Registrar avulsa em grupo'):'')
+    :'';
 
   /* dinheiro */
   let din='';
   if(devendo&&!ativo)din+=fxBotao('ok',"marcarPago('"+id+"')",BI.money+'Registrar pagamento');
   if(agDif&&!difere)din+=fxBotao('neutro',"cobrarPelaAgenda('"+id+"')",'📅 Cobrar pela agenda ('+fmt(ag.valor)+')');
-  if(loc)din+=fxBotao('neutro',"locacaoPaga('"+id+"')",BI.money+'Locação paga');
+
   /* Já renovado: mostra a data; renovarMes preserva o saldo numa segunda tentativa. */
   const renov=renovacoesDoMes(a);
   const ultRenov=renov.length?new Date(Math.max(...renov.map(x=>x.ts||0))):null;
@@ -9592,9 +9573,9 @@ function renderFicha(){
 
   /* ajustes: somam saldo sem aula nem pagamento — longe dos botões de aula,
      e cada um pede confirmação */
-  const ajustes=fxSecao('Ajustes de saldo','<p class="fic-nota">Somam saldo sem aula e sem pagamento. Pedem confirmação.</p><div class="fic-g2">'
+  const ajustes=fxSecao('Ajustes de saldo','<p class="fic-nota">Use só para corrigir o saldo sem registrar pagamento.</p><div class="fic-g2">'
     +(creditosUnicos()?'':fxBotao('neutro',"addRepos('"+id+"')",BI.plus+'Anotar reposição'))
-    +fxBotao('neutro',"addLocacao('"+id+"')",BI.keyplus+(loc?'+1h locação':'Começar locação'))+'</div>');
+    +fxBotao('neutro',"abrirCorrecaoSaldoFicha('"+id+"')",'Corrigir saldo')+'</div>');
 
   /* pedagógico */
   let ped=fxBotao('neutro',"openRegistroModal('"+id+"')",'📝 Registro da aula')
@@ -9603,7 +9584,7 @@ function renderFicha(){
   h+=fxSecao('Treino','<div class="fic-g2">'+ped+'</div>');
 
   /* Ações ocasionais ficam disponíveis sem alongar a ficha inicial. */
-  h+='<details class="fic-sec" id="fic-mais-acoes"><summary class="fic-sec-t" style="cursor:pointer;min-height:44px;display:list-item;padding-top:12px">Mais ações</summary>'+ajustes;
+  h+='<details class="fic-sec" id="fic-mais-acoes"><summary class="fic-sec-t" style="cursor:pointer;min-height:44px;display:list-item;padding-top:12px">Mais ações</summary>'+avulsa+ajustes;
 
   /* whatsapp */
   const wa=a.tel
@@ -9646,10 +9627,11 @@ function diaDoModal(){const pg=document.getElementById('pg-lanc');return (pg&&pg
 function dataValida(k){return /^\d{4}-\d{2}-\d{2}$/.test(String(k||''))&&!isNaN(new Date(k+'T12:00:00'));}
 function diaCurto(k){const p=String(k).split('-');return p[2]+'/'+p[1];}
 function lancarNovo(rec,txt){
-  rec.id='l'+Date.now();
+  rec.id='l'+Date.now()+(rec.locacaoCredito?'-loc-'+Math.random().toString(36).slice(2):'');
   if(!dataValida(rec.data))rec.data=dKey(new Date());
   rec.mes=rec.data.slice(0,7);
   DB.lancamentos.push(rec);
+  if(rec.locacaoCredito){const a=DB.alunos.find(a=>a.id===rec.alunoId);mover(a,'locCred',rec.horas,'Locação paga · '+duracaoLocTxt(rec.duracaoMin),rec.id);}
   if(rec.cat==='mensalidade'&&rec.alunoId)atualizarSituacaoExata(DB.alunos.find(a=>a.id===rec.alunoId),rec.competenciaMensalidade||rec.mes);
   persist();renderAll();
   const quando=rec.data===dKey(new Date())?'':' em '+diaCurto(rec.data);
@@ -9658,57 +9640,80 @@ function lancarNovo(rec,txt){
 }
 function desfazerLancNovo(id){
   if(!(DB.lancamentos||[]).some(l=>l.id===id)){toast('Esse lançamento já não está lá');return;}
-  delLanc(id);toast('Lançamento desfeito');
+  if(delLanc(id)!==false)toast('Lançamento desfeito');
 }
 function quickLanc(desc,valor,modal){
   quickLancFull(desc,valor,desc.includes('Locação')?'locacao':'avulsa',modal);
 }
 /* Botão rápido com categoria explícita (usado pelos botões que o João cria). */
 function quickLancFull(desc,valor,cat,modal,horas){
+  if(cat==='locacao'){abrirReceitaLocacao({desc,valor,horas,data:cxDiaLanc()});return;}
   if(acaoRepetida('q-'+desc+'-'+valor)){toast('Esse lançamento acabou de ser feito');return;}
   const v=Number(valor)||0,rec={desc,valor:v,cat:cat||'avulsa',modal:modal||'tenis',data:cxDiaLanc()};
   if(Number(horas)>0)rec.horas=Number(horas);
   lancarNovo(rec,desc+' · '+fmt(v)+' lançado');
 }
-/* ===== Locação no lançamento: tempo + valor =====
-   Escolheu "Locação", aparece o tempo locado (em horas, de meia em meia).
-   Mexer nas horas refaz o valor pela hora de Financeiro → Valores avulsos;
-   o João ainda pode digitar outro valor (desconto, combinado). O tempo fica
-   gravado no lançamento (horas) e aparece na linha da Caixa.
-   Não mexe em crédito de ninguém: pagar horas ADIANTADAS (que viram saldo)
-   continua sendo o "Locação paga" da ficha do aluno. */
-function precoHoraLocacao(){const v=Number((DB.precos||{}).locacao);return v>0?v:0;}
-function lancHorasLidas(px){
-  const el=document.getElementById(px+'-horas');const t=String(el?el.value:'').trim().replace(',','.');
-  if(!t)return 0;const h=Number(t);
-  const r=Math.round(h*2)/2;          // de meia em meia hora, como a agenda
-  return isFinite(h)&&r>0&&r<=24?r:null;
+/* Locação: calcula em minutos inteiros e arredonda apenas o total em centavos. */
+function precoHoraLocacao(){const v=Number((DB.precos||{}).locacao);return Number.isFinite(v)&&v>0?v:0;}
+function minutosTextoLocacao(val){
+  const t=String(val??'').trim().toLowerCase();
+  if(!t)return 0;
+  const hh=t.match(/^(\d{1,2})\s*(?::|h)\s*([0-5]?\d)(?:\s*min)?$/);
+  const soH=t.match(/^(\d{1,2})\s*h$/);
+  const n=hh?60*Number(hh[1])+Number(hh[2]):soH?60*Number(soH[1]):/^\d{1,2}(?:[.,]\d+)?$/.test(t)?Math.round(60*Number(t.replace(',','.'))):NaN;
+  return Number.isInteger(n)&&n>0&&n<=1440?n:null;
 }
+function duracaoLocEntrada(min){return Math.floor(min/60)+':'+String(min%60).padStart(2,'0');}
+function duracaoLocTxt(min){return (min>=60?Math.floor(min/60)+'h':'')+(min%60?(min>=60?' ':'')+min%60+' min':'');}
+function valorLocacaoPorMinutos(min,vh){
+  return Math.round(centavosPagamento(vh)*Math.max(60,min)/60)/100;
+}
+function lancMinutosLidos(px){return minutosTextoLocacao((document.getElementById(px+'-horas')||{}).value);}
+function lancHorasLidas(px){const m=lancMinutosLidos(px);return m===null?null:m/60;}
 function lancCatMudou(px,soMostrar){
-  const cat=(document.getElementById(px+'-cat')||{}).value,w=document.getElementById(px+'-horas-wrap');
-  if(!w)return;w.style.display=cat==='locacao'?'':'none';
-  if(cat==='locacao'&&!soMostrar){const el=document.getElementById(px+'-horas');if(el&&!el.value){el.value='1';lancHorasMudou(px);return;}}
+  const cat=(document.getElementById(px+'-cat')||{}).value,w=document.getElementById(px+'-horas-wrap');if(!w)return;
+  w.style.display=cat==='locacao'?'':'none';
+  if(px==='l'){
+    const temAluno=!!document.getElementById('l-aluno').value;
+    document.getElementById('l-loc-saldo-wrap').hidden=cat!=='locacao'||!temAluno;
+    document.getElementById('l-loc-saldo').disabled=!temAluno||cat!=='locacao';
+    if(!temAluno||cat!=='locacao')document.getElementById('l-loc-saldo').checked=false;
+    document.getElementById('l-salvar').textContent=cat==='locacao'?'Registrar pagamento de locação':cat==='mensalidade'?'Abrir formulário de mensalidade':'Lançar';
+  }
+  if(cat==='locacao'&&!soMostrar){const el=document.getElementById(px+'-horas');if(el&&!el.value){el.value='1:00';lancHorasMudou(px);return;}}
   lancHorasDica(px);
 }
 function lancHorasMudou(px){
-  const h=lancHorasLidas(px),vh=precoHoraLocacao(),v=document.getElementById(px+'-valor');
-  if(h&&vh&&v)v.value=String(Math.round(vh*h*100)/100);
+  const min=lancMinutosLidos(px),vh=precoHoraLocacao(),v=document.getElementById(px+'-valor');
+  if(v&&vh){v.value=min?valorLocacaoPorMinutos(min,vh).toFixed(2):'';}
   lancHorasDica(px);
 }
 function lancHorasPasso(px,d){
   const el=document.getElementById(px+'-horas');if(!el)return;
-  const h=Math.max(0.5,(lancHorasLidas(px)||0)+d);el.value=fmtCred(h);lancHorasMudou(px);
+  el.value=duracaoLocEntrada(Math.min(1440,Math.max(1,(lancMinutosLidos(px)||60)+Math.round(d*60))));lancHorasMudou(px);
 }
 function lancHorasDica(px){
   const el=document.getElementById(px+'-horas-dica');if(!el)return;
-  const h=lancHorasLidas(px),vh=precoHoraLocacao();
-  el.textContent=h===null?'Use horas maiores que zero: 1 · 1,5 · 2…'
-    :!vh?'Sem valor da hora: defina em Financeiro → Valores avulsos (ou digite o valor).'
-    :(h?fmtCred(h)+'h × '+fmt(vh)+'/h = '+fmt(vh*h)+' (pode trocar o valor acima)':'Valor da hora: '+fmt(vh));
+  const min=lancMinutosLidos(px),vh=precoHoraLocacao();
+  el.textContent=min===null?'Use horas:minutos (ex.: 1:47), de 0:01 até 24:00.'
+    :!vh?'Sem tarifa configurada. Defina em Financeiro → Valores avulsos ou informe o valor combinado.'
+    :min?duracaoLocTxt(min)+' · 1ª hora '+fmt(vh)+(min>60?' + '+(min-60)+' min':' (mínimo)')+' · total sugerido '+fmt(valorLocacaoPorMinutos(min,vh)):'Use horas:minutos (ex.: 1:47).';
+}
+function abrirReceitaLocacao(o={}){
+  openLancModal();
+  if(o.alunoId)document.getElementById('l-aluno').value=o.alunoId;
+  document.getElementById('l-cat').value='locacao';
+  if(o.data)document.getElementById('l-data').value=o.data;
+  if(o.horas>0)document.getElementById('l-horas').value=duracaoLocEntrada(Math.round(o.horas*60));
+  lancCatMudou('l');lancHorasMudou('l');
+  if(o.desc&&!o.horas)document.getElementById('l-desc').value=o.desc;
+  if(Number(o.valor)>0&&!precoHoraLocacao())document.getElementById('l-valor').value=Number(o.valor).toFixed(2);
+  document.getElementById('l-loc-saldo').checked=!!(o.credito&&document.getElementById('l-aluno').value);
 }
 function lancAlunoMudou(){
   const id=(document.getElementById('l-aluno')||{}).value,a=id&&DB.alunos.find(x=>x.id===id),c=document.getElementById('l-cat');
-  if(a&&a.perfil==='locacao'&&c&&c.value==='avulsa'){c.value='locacao';lancCatMudou('l');}
+  if(a&&a.perfil==='locacao'&&c&&c.value==='avulsa')c.value='locacao';
+  document.getElementById('l-loc-saldo').checked=false;lancCatMudou('l');
 }
 function quickLancCustom(i){const b=(DB.botoesLanc||[])[i];if(!b)return;quickLancFull(b.label,b.valor,b.cat,b.modal);}
 function quickLancFixo(i){const f=atalhosFixos()[i];if(!f)return;
@@ -9718,7 +9723,7 @@ function atalhosFixos(){
   return [
     {desc:'Avulsa Particular',rot:'Avulsa particular',valor:n(pr.avulsaPart,170)},
     {desc:'Avulsa Grupo',rot:'Avulsa grupo',valor:n(pr.avulsaGrupo,95)},
-    {desc:'Locação de Quadra',rot:'Locação 1h',valor:n(pr.locacao,70),horas:1},
+    {desc:'Locação de Quadra',rot:'Registrar locação',valor:n(pr.locacao,70),horas:1},
     {desc:'Personal avulso',rot:'Personal',valor:n(pr.personal,130),modal:'personal'}];
 }
 let cxEditando=false;
@@ -9764,31 +9769,52 @@ function openLancModal(){
   document.getElementById('l-desc').value='';document.getElementById('l-valor').value='';
   const sel=document.getElementById('l-aluno');
   if(sel){sel.innerHTML='<option value="">— ninguém —</option>'+DB.alunos.slice().sort((a,b)=>a.nome.localeCompare(b.nome)).map(a=>`<option value="${esc(a.id)}">${esc(a.nome)}</option>`).join('');sel.value='';}
+  document.getElementById('l-loc-saldo').checked=false;
   document.getElementById('l-cat').value='avulsa';
   const lh=document.getElementById('l-horas');if(lh)lh.value='';lancCatMudou('l');
   const dt=document.getElementById('l-data');if(dt)dt.value=diaDoModal();
   document.getElementById('ov-lanc').classList.add('on');
 }
 function saveLanc(){
+  if(!document.getElementById('ov-lanc').classList.contains('on'))return;
   const desc0=document.getElementById('l-desc').value.trim();
   const valor=Number(document.getElementById('l-valor').value);
   const alunoId=document.getElementById('l-aluno')?document.getElementById('l-aluno').value:'';
   const a=alunoId?DB.alunos.find(x=>x.id===alunoId):null;
-  const catSel=document.getElementById('l-cat').value,hSel=catSel==='locacao'?lancHorasLidas('l'):0;
-  const desc=desc0||(catSel==='locacao'?('Locação'+(hSel?' '+fmtCred(hSel)+'h':'')+(a?' · '+a.nome:'')):(a?a.nome:''));
-  if(!valor||!desc){toast('Informe o valor e a descrição (ou vincule um aluno)');return;}
-  if(valor<0){toast('Para saída, use "− Despesa"');return;}
+  const catSel=document.getElementById('l-cat').value,min=catSel==='locacao'?lancMinutosLidos('l'):0;
   const data=(document.getElementById('l-data')||{}).value||cxDiaLanc();
-  if(!dataValida(data)){toast('Escolha uma data válida');return;}
-  const rec={desc,valor,cat:document.getElementById('l-cat').value,data};
-  if(rec.cat==='locacao'){const h=lancHorasLidas('l');if(h===null){toast('Tempo locado: use horas maiores que zero (ex.: 1, 1,5, 2)');return;}if(h)rec.horas=h;}
-  if(a&&rec.cat==='mensalidade'&&ehDependenteFamilia(a)){toast('Mensalidade da família: vincule o recebimento ao responsável.');return;}
-  if(a){rec.alunoId=a.id;if(ehPersonalTipo(a.tipo))rec.modal='personal';}
+  if(!dataPagamentoValida(data)){toast('Escolha uma data válida');return;}
+  if(catSel==='mensalidade'){
+    if(!a){toast('Vincule um aluno para registrar a mensalidade por mês.');return;}
+    if(ehDependenteFamilia(a)){toast('Mensalidade da família: vincule o recebimento ao responsável.');return;}
+    closeModal('ov-lanc');registrarPagamento(a.id,{valor,mes:data.slice(0,7),data});return;
+  }
+  if(catSel==='locacao'&&!min){toast('Informe a duração da locação. Ex.: 1:47.');return;}
+  const desc=desc0||(catSel==='locacao'?('Locação '+duracaoLocTxt(min)+(a?' · '+a.nome:'')):(a?a.nome:''));
+  if(!Number.isFinite(valor)||valor<=0||!desc){toast('Informe um valor positivo e uma descrição (ou vincule um aluno)');return;}
+  const rec={desc,valor:centavosPagamento(valor)/100,cat:catSel,data};
+  if(catSel==='locacao'){
+    rec.horas=min/60;rec.duracaoMin=min;
+    if(document.getElementById('l-loc-saldo').checked){
+      if(!a||!ehDono()||_conflitoNuvem||window._espacoTrocou){toast('Confira o locatário e a sincronização antes de lançar saldo.');return;}
+      if(!confirm('Registrar '+fmtRs(rec.valor)+' de '+a.nome+' e adicionar '+duracaoLocTxt(min)+' ao saldo de locação?'))return;
+      rec.locacaoCredito=true;
+    }
+  }
+  if(a){rec.alunoId=a.id;if(ehPersonalTipo(a.tipo)&&catSel!=='locacao')rec.modal='personal';}
+  if(catSel==='locacao')rec.modal='tenis';
   closeModal('ov-lanc');
   lancarNovo(rec,'Receita lançada'+(a?(' · '+a.nome.split(' ')[0]):'')+' · '+fmt(valor));
 }
 function delLanc(id){
   const morta=(DB.lancamentos||[]).find(l=>l.id===id);
+  if(morta&&morta.locacaoCredito){
+    const a=DB.alunos.find(x=>x.id===morta.alunoId);
+    const mov=(DB.movs||[]).find(m=>m.ref===morta.id&&m.campo==='locCred'&&m.delta>0);
+    const titular=mov&&DB.alunos.find(x=>x.id===mov.alunoId);
+    if(!a||!titular||titularSaldo(a,'locCred')!==titular){toast('Confira o vínculo e o extrato antes de remover esta locação. Nada mudou.');return false;}
+    mover(a,'locCred',-Number(mov.delta),'Locação paga estornada',morta.id);
+  }
   if(morta)marcarRemovida('lancamentos',morta);   // para sair da nuvem também
   DB.lancamentos=DB.lancamentos.filter(l=>l.id!==id);
   if(morta&&morta.alunoId)atualizarSituacaoExata(DB.alunos.find(a=>a.id===morta.alunoId),morta.competenciaMensalidade||morta.mes);
@@ -9814,7 +9840,9 @@ function abrirLancEdit(id){
   document.getElementById('le-data').value=l.data||'';
   document.getElementById('le-cat').value=l.cat||'outro';
   document.getElementById('le-despcat').value=l.despCat||'';
-  const leh=document.getElementById('le-horas');if(leh)leh.value=Number(l.horas)>0?fmtCred(Number(l.horas)):'';
+  const leh=document.getElementById('le-horas');if(leh){leh.value=Number(l.horas)>0?duracaoLocEntrada(Math.round(Number(l.horas)*60)):'';leh.readOnly=!!l.locacaoCredito;}
+  document.getElementById('le-cat').disabled=!!l.locacaoCredito;
+  document.querySelectorAll('#le-horas-wrap button').forEach(b=>b.disabled=!!l.locacaoCredito);
   leTrocouCat();
   document.getElementById('ov-lanc-edit').classList.add('on');
 }
@@ -9840,7 +9868,8 @@ function salvarLancEdit(){
   if(!isFinite(bruto)||bruto<=0){toast('Informe um valor maior que zero');return;}
   if(!/^\d{4}-\d{2}-\d{2}$/.test(data)){toast('Escolha uma data válida');return;}
   const horasEd=cat==='locacao'?lancHorasLidas('le'):0;
-  if(horasEd===null){toast('Tempo locado: use horas maiores que zero (ex.: 1, 1,5, 2)');return;}
+  if(horasEd===null){toast('Tempo locado: use horas:minutos (ex.: 1:47).');return;}
+  if(l.locacaoCredito&&(cat!=='locacao'||Math.round(horasEd*60)!==Math.round(l.horas*60))){toast('Esta duração virou saldo. Remova o lançamento e refaça com a duração correta.');return;}
   const antes=l.mes,competenciaAntes=l.competenciaMensalidade||l.mes;
   l.desc=desc;
   l.valor=(cat==='despesa')?-Math.abs(bruto):Math.abs(bruto);
@@ -9849,7 +9878,7 @@ function salvarLancEdit(){
   l.cat=cat;
   if(cat==='despesa'){l.despCat=(document.getElementById('le-despcat').value||'').trim()||'Outros';}
   else delete l.despCat;
-  if(cat==='locacao'&&horasEd)l.horas=horasEd;else delete l.horas;
+  if(cat==='locacao'&&horasEd){l.horas=horasEd;l.duracaoMin=Math.round(horasEd*60);}else{delete l.horas;delete l.duracaoMin;}
   if(l.alunoId){const a=DB.alunos.find(a=>a.id===l.alunoId);atualizarSituacaoExata(a,competenciaAntes);atualizarSituacaoExata(a,l.competenciaMensalidade||l.mes);}
   logAct('Editar lançamento: '+desc);
   persist();renderAll();closeModal('ov-lanc-edit');
@@ -9860,9 +9889,9 @@ function salvarLancEdit(){
 function removerLancEdit(){
   const l=(DB.lancamentos||[]).find(x=>x.id===lancEditId);
   if(!l){closeModal('ov-lanc-edit');return;}
-  if(!confirm('Remover "'+l.desc+'" de '+fmt(Math.abs(Number(l.valor)||0))+'?\n\nIsso sai da Caixa e do Financeiro do mês.'))return;
+  if(!confirm('Remover "'+l.desc+'" de '+fmt(Math.abs(Number(l.valor)||0))+'?\n\nIsso sai da Caixa e do Financeiro do mês.'+(l.locacaoCredito?' Também estorna o saldo de locação lançado junto.':'')))return;
   logAct('Remover lançamento: '+l.desc);
-  delLanc(lancEditId);
+  if(delLanc(lancEditId)===false)return;
   closeModal('ov-lanc-edit');
   toast('Lançamento removido');
 }
@@ -9922,7 +9951,7 @@ function renderMovs(){
     }
     const saida=Number(l.valor)<0, nm=nomeDe(l);
     const vinc=(nm&&!(l.desc||'').includes(nm))?' · 🔗 '+esc(nm.split(' ')[0]):(nm?' · 🔗':'');
-    h+='<div class="cx-mv" onclick="abrirLancEdit(\''+argJs(l.id)+'\')"><div class="cx-mv-l"><b>'+esc(l.desc||'—')+'</b><span>'+esc(catDoLanc(l))+(Number(l.horas)>0&&l.cat==='locacao'?' · ⏱ '+esc(fmtCred(Number(l.horas)))+'h':'')+vinc+(l.formaPagamento?' · '+esc(l.formaPagamento):'')+(l.competenciaMensalidade?' · mensalidade '+esc(l.competenciaMensalidade):'')+'</span></div>'
+    h+='<div class="cx-mv" onclick="abrirLancEdit(\''+argJs(l.id)+'\')"><div class="cx-mv-l"><b>'+esc(l.desc||'—')+'</b><span>'+esc(catDoLanc(l))+(Number(l.horas)>0&&l.cat==='locacao'?' · ⏱ '+esc(duracaoLocTxt(Math.round(Number(l.horas)*60))):'')+vinc+(l.formaPagamento?' · '+esc(l.formaPagamento):'')+(l.competenciaMensalidade?' · mensalidade '+esc(l.competenciaMensalidade):'')+'</span></div>'
       +'<b class="cx-mv-v '+(saida?'out':'in')+'">'+(saida?'− ':'+ ')+fmt(Math.abs(Number(l.valor)||0))+'</b></div>';
   });
   el.innerHTML=h;
@@ -14640,7 +14669,7 @@ function renderAtividadesHoje(){
     let acoes='';
     if(it.a){
       const jaJoao=!!CF[it.a.id+'|'+dk+'|'+it.hora];
-      acoes='<button class="jh-conf'+(jaJoao?' ok':'')+'" onclick="confirmarInternoHoje(\''+it.a.id+'\',\''+it.hora+'\')"><i aria-hidden="true">✓</i>'+(jaJoao?'Confirmada':'Confirmar')+'</button>'
+      acoes='<button class="jh-conf'+(jaJoao?' ok':'')+'" onclick="confirmarInternoHoje(\''+it.a.id+'\',\''+it.hora+'\')"><i aria-hidden="true">✓</i>'+(jaJoao?'Horário confirmado':'Confirmar horário')+'</button>'
         +(it.a.tel?'<button class="jh-wa" onclick="confirmarAulaWaHoje(\''+it.a.id+'\',\''+it.hora+'\')" aria-label="Confirmar pelo WhatsApp com '+esc(nome)+'">'+WA+'</button>':'<span class="jh-wa vazio"></span>');
     }
     const jaAluno=it.a&&!!CONF_ALUNOS[(it.a.codigo||'')+'|'+dk+'|'+it.hora];
@@ -14784,7 +14813,7 @@ function renderConfirmAmanha(){
       var jaAluno=!!CONF_ALUNOS[(it.a.codigo||'')+'|'+dk+'|'+it.hora];
       var badge=jaAluno?'<span style="font-size:10.5px;color:#2E7D52;font-weight:800">✓ aluno confirmou</span>':'';
       right='<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end">'+badge
-        +'<button class="btn '+(jaJoao?'btn-ghost':'btn-clay')+'" style="padding:6px 10px;font-size:11.5px" onclick="confirmarInterno(\''+it.a.id+'\',\''+it.hora+'\')">'+(jaJoao?'✓ Confirmada':'✅ Confirmar')+'</button>'
+        +'<button class="btn '+(jaJoao?'btn-ghost':'btn-clay')+'" style="padding:6px 10px;font-size:11.5px" onclick="confirmarInterno(\''+it.a.id+'\',\''+it.hora+'\')">'+(jaJoao?'✓ Horário confirmado':'✅ Confirmar horário')+'</button>'
         +(it.a.tel?'<button class="btn btn-ghost" style="padding:6px 10px;font-size:11.5px" onclick="confirmarAulaWa(\''+it.a.id+'\',\''+it.hora+'\')">📲 WhatsApp</button>':'')
         +'</div>';
     } else if(cliente) right='<span class="ca-semvinc" style="font-size:11px">sem vínculo</span>';
