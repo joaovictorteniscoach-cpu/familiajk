@@ -1,5 +1,7 @@
 # Registro de mudanças — Gestão e App do Aluno
 
+- Cadastro no modo só créditos: três escolhas principais (particular, grupo e locação); formatos ficam no detalhe. O link de MFit não é editável aqui; valores já guardados e saldos antigos não são apagados. Opções de reposição do modelo anterior ficam fora dos controles de cadastro e agenda deste modo.
+
 Diário do que foi publicado, por quem, o que substituiu o quê e o que ficou
 pendente. Mais de uma inteligência trabalha neste repositório (Claude Code e
 Codex): **leia este arquivo antes de começar e acrescente uma entrada ao
@@ -7,6 +9,20 @@ terminar**, para uma não desfazer o trabalho da outra sem saber.
 Sem nomes reais de alunos ou de familiares aqui (o repositório é público).
 
 ---
+
+## 2026-12-06 · Codex: fechamento mensal sem dupla conferência
+
+- Gestão candidata `2026-12-06-1`: uma lista pesquisável abre o cartão de
+  mensalidade, créditos vigentes, presenças realizadas e próximas aulas.
+- O valor definido para a competência tem precedência; para o mês atual,
+  o cadastro vigente preenche quando não existe valor específico. Meses
+  anteriores sem registro não reutilizam a mensalidade de hoje.
+- A lista soma mensalidades, não recebimentos. O cartão identifica saldo
+  compartilhado uma vez e exclui aulas sem confirmação do bloco de realizadas.
+- Baixar imagem e abrir WhatsApp ficam visíveis na prévia do professor.
+  Compartilhar é opcional e não envia sozinho. As proteções de sincronização,
+  destinatário, pagamentos ambíguos e anotações antigas conflitantes continuam.
+- Sem migração, lançamentos de cobrança ou alterações de saldo, agenda e caixa.
 
 ## 2026-12-05 · Codex: preservar presenças na leitura da nuvem
 

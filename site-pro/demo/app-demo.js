@@ -19,7 +19,7 @@ const BOOKKEY='jvtenis-agendamentos';
    É o carimbo da PUBLICAÇÃO, não deste arquivo: os dois apps comparam com o
    mesmo valor na nuvem, então têm de andar iguais mesmo que só um mude.
    Ao publicar, suba os dois — ferramentas/checar-versao.py exige. */
-const VERSAO='2026-12-05-1';
+const VERSAO='2026-12-06-1';
 
 const AVATAR_GESTAO_KEY='jvt-demo-avatar-gestao-v1';
 function carregarAvatarGestao(){
@@ -1171,6 +1171,8 @@ async function salvarBancoSaldo(remover){
   }finally{ctx.salvando=false;}
 }
 function pintarPoliticaSaldoCad(){
+  const legado=!creditosUnicos();
+  ['a-repos-wrap','a-repos-regras'].forEach(id=>{document.getElementById(id).hidden=!legado;});
   const a=DB.alunos.find(x=>x.id===document.getElementById('a-id').value),t=titularSaldo(a,'repos');
   document.getElementById('a-repos-modalidade').value=t&&t.reposModalidade||'auto';
   document.getElementById('a-repos-validade').value=t&&t.reposValidade||'lotes';
@@ -1179,7 +1181,7 @@ function pintarPoliticaSaldoCad(){
     const id={creditos:'a-creditos',credGrupo:'a-credgrupo',repos:'a-repos',locCred:'a-loccred'}[cp];
     document.getElementById(id).readOnly=!!a&&titularSaldo(a,cp)!==a;
   });
-  ['a-repos-modalidade','a-repos-validade','a-repos-data'].forEach(id=>document.getElementById(id).disabled=!!a&&t!==a);
+  ['a-repos-modalidade','a-repos-validade','a-repos-data'].forEach(id=>document.getElementById(id).disabled=!legado||(!!a&&t!==a));
   document.getElementById('a-saldo-compartilhado').textContent=a?saldoCompartilhadoTxt(a):'';
 }
 
@@ -5671,7 +5673,7 @@ function toggleGrupoWrap(){
   w.style.display=isG?'block':'none';
   if(isG)atualizaGrupoPreco();
   const rw=document.getElementById('s-repo-wrap');
-  if(rw)rw.style.display=(t==='aula'||t==='grupo'||t==='personal')?'block':'none';   // reposição só para aulas
+  if(rw)rw.style.display=!creditosUnicos()&&(t==='aula'||t==='grupo'||t==='personal')?'block':'none';
   sincronizarFora(t);
 }
 /* Ao escolher Personal, a caixinha já vem marcada — é o caso comum. Continua
@@ -6034,7 +6036,6 @@ function openAlunoModal(id){
       document.getElementById('a-'+f).value=['creditos','repos'].includes(f)?saldo(a,f):a[f];
     });
     document.getElementById('a-cardlink').value=a.cardLink||'';
-    document.getElementById('a-mfit').value=a.mfitLink||'';
     document.getElementById('a-valoraula').value=a.valorAula||(a.tipo==='Personal'?130:160);
     document.getElementById('a-loccred').value=saldo(a,'locCred');
     const pw=document.getElementById('a-prof-wrap'),ps=document.getElementById('a-prof');
@@ -6057,7 +6058,6 @@ function openAlunoModal(id){
     document.getElementById('a-planogrupo').value=0;document.getElementById('a-credgrupo').value=0;document.getElementById('a-grupotipo').value='';
     document.getElementById('a-status').value='pendente';
     document.getElementById('a-cardlink').value='';
-    document.getElementById('a-mfit').value='';
     document.getElementById('a-valoraula').value=130;
     document.getElementById('a-loccred').value=0;
     document.getElementById('a-venc').value=10;
@@ -6068,11 +6068,9 @@ function openAlunoModal(id){
   if(id){const a=DB.alunos.find(x=>x.id===id);if(a)document.getElementById('a-mensalidade').value=Number(a.mensalidade)||0;}
   pintarFamiliaModal();
   pintarPoliticaSaldoCad();
-  /* Cadastro simples (07/11): a correção do saldo e as outras opções ficam
-     fechadas; "Mais opções" já abre para quem é do plano família. */
-  const aF=id&&DB.alunos.find(x=>x.id===id);
+  /* Saldo e opções avançadas não desviam do cadastro principal. */
   const corr=document.getElementById('a-corrigir');if(corr)corr.open=false;
-  const mais=document.getElementById('a-mais');if(mais)mais.open=!!(aF&&temFamilia(aF));
+  const mais=document.getElementById('a-mais');if(mais)mais.open=false;
   ['a-creditos','a-credgrupo','a-repos','a-loccred'].forEach(x=>{const e=document.getElementById(x);if(e&&!e._cad){e._cad=1;e.addEventListener('input',pintarSaldosCad);}});
   pintarFormCad();
   m.classList.add('on');
@@ -6260,6 +6258,20 @@ function pintarTiposCad(){
   const box=document.getElementById('a-tipos'),sel=document.getElementById('a-tipo');if(!box||!sel)return;
   const loc=cadSoLocacao(),atual=sel.value;
   const tipos=[...sel.options].map(o=>o.value).filter(v=>v!=='Grupo'||v===atual);
+  const modo=document.getElementById('a-modalidade-wrap');
+  const simples=creditosUnicos(),grupo=ehGrupoTipo(atual)||(cadVal('a-planogrupo')>0&&!cadVal('a-plano'));
+  if(modo)modo.hidden=!simples||loc;
+  if(simples){
+    const btn=(tipo,label,on)=>'<button type="button" class="'+(on?'on':'')+'" aria-pressed="'+on+'"'+(on?'':' onclick="escolherTipoCad(\''+argJs(tipo)+'\')"')+'>'+label+'</button>';
+    const partAtual=!grupo&&atual?atual:'Particular',grupoAtual=ehGrupoTipo(atual)?atual:'Dupla';
+    box.innerHTML=btn(partAtual,'Crédito particular',!loc&&!grupo)+btn(grupoAtual,'Crédito em grupo',!loc&&grupo)+btn('','Locação',loc);
+    const detalhe=document.getElementById('a-modalidade'),rotulo=document.getElementById('a-modalidade-lbl');
+    detalhe.replaceChildren(...tipos.filter(t=>ehGrupoTipo(t)===grupo).map(t=>new Option(t==='Grupo'?'Grupo (antigo)':t,t)));
+    detalhe.value=grupo?grupoAtual:partAtual;
+    rotulo.textContent=grupo?'Formato do grupo':'Modalidade particular';
+    return;
+  }
+
   box.innerHTML=tipos.map(t=>{const on=!loc&&t===atual;
     return '<button type="button" class="'+(on?'on':'')+'" aria-pressed="'+on+'" onclick="escolherTipoCad(\''+argJs(t)+'\')">'+(CAD_ICONE[t]||'📦')+' '+esc(t==='Grupo'?'Grupo (antigo)':t)+'</button>';}).join('')
     +'<button type="button" class="'+(loc?'on':'')+'" aria-pressed="'+loc+'" onclick="escolherTipoCad(\'\')">🔑 Só locação</button>';
@@ -6328,7 +6340,7 @@ function pintarSaldosCad(){
     const fp=saldoForaDoPacote({tipo:t,plano:pl,planoGrupo:pg,creditos:c,credGrupo:g});
     if(outro)h+=chip(outro,(campo==='credGrupo'?'particular(es)':'de grupo')+(outro<0&&!(fp&&fp.mesmoTipo)?' extra (aula de outro tipo)':' fora do pacote'));
   }
-  if(r)h+=chip(r,um(r,'reposição','reposições'));
+  if(r&&!creditosUnicos())h+=chip(r,um(r,'reposição','reposições'));
   if(l||cadSoLocacao())h+=chip(l,'h de locação');
   box.innerHTML=h||'<span class="hint">Sem saldo.</span>';
   /* Saldo fora do pacote (ex.: dupla antiga com −1 de grupo e 4 créditos):
@@ -6346,8 +6358,8 @@ function pintarSaldosCad(){
   const show=(id,v)=>{const e=document.getElementById(id);if(e)e.style.display=v?'':'none';};
   show('a-creditos-wrap',misto||campo==='creditos'||!!c);
   show('a-credgrupo-wrap',misto||campo==='credGrupo'||!!g);
-  const lc=document.getElementById('a-creditos-lbl');if(lc)lc.textContent=misto?'🎾 Créditos particulares':(campo==='creditos'?'Créditos do pacote':'🎾 Créditos particulares');
-  const lg=document.querySelector('#a-credgrupo-wrap label');if(lg)lg.textContent=misto||campo!=='credGrupo'?'👥 Créditos de grupo':'Créditos do pacote';
+  const lc=document.getElementById('a-creditos-lbl');if(lc)lc.textContent=campo==='creditos'&&ehGrupoTipo(t)?'Créditos em grupo':'Créditos particulares';
+  const lg=document.querySelector('#a-credgrupo-wrap label');if(lg)lg.textContent='Créditos em grupo';
 }
 function abrirJuntarSaldo(id){
   openAlunoModal(id);
@@ -6513,16 +6525,26 @@ async function saveAluno(){
     status:document.getElementById('a-status').value,
     diaVenc:Math.min(28,Math.max(1,Number(document.getElementById('a-venc').value)||10)),
     cardLink:document.getElementById('a-cardlink').value.trim(),
-    mfitLink:document.getElementById('a-mfit').value.trim(),
     perfil:document.getElementById('a-perfil').value,
     valorAula:Number(document.getElementById('a-valoraula').value)||(document.getElementById('a-tipo').value==='Personal'?130:160)
   };
-  if(data.reposUltimaFalta&&(!dataReposValida(data.reposUltimaFalta)||data.reposUltimaFalta>dKey(new Date()))){toast('Confira a data da última falta: ela não pode ser futura.');return;}
   const erroFamilia=validarFamiliaAluno(id,data.responsavelId);
   if(erroFamilia){toast(erroFamilia);return;}
   const anterior=id?DB.alunos.find(x=>x.id===id):null;
+  // O campo MFit saiu da interface. Não apaga links existentes ao salvar.
+  if(!anterior)data.mfitLink='';
+  if(creditosUnicos()){
+    // A ficha do novo modelo nunca altera saldo ou política de reposição antigos.
+    data.repos=Number(anterior&&anterior.repos)||0;
+    ['reposModalidade','reposValidade','reposUltimaFalta'].forEach(cp=>{
+      if(anterior&&Object.prototype.hasOwnProperty.call(anterior,cp))data[cp]=anterior[cp];
+      else if(anterior)delete data[cp];
+    });
+  }else if(data.reposUltimaFalta&&(!dataReposValida(data.reposUltimaFalta)||data.reposUltimaFalta>dKey(new Date()))){
+    toast('Confira a data da última falta: ela não pode ser futura.');return;
+  }
   if(anterior){
-    if(titularSaldo(anterior,'repos')!==anterior)['reposModalidade','reposValidade','reposUltimaFalta'].forEach(cp=>data[cp]=anterior[cp]||'');
+    if(!creditosUnicos()&&titularSaldo(anterior,'repos')!==anterior)['reposModalidade','reposValidade','reposUltimaFalta'].forEach(cp=>data[cp]=anterior[cp]||'');
     ['creditos','credGrupo','repos','locCred'].forEach(cp=>{if(titularSaldo(anterior,cp)!==anterior)data[cp]=Number(anterior[cp])||0;});
   }
   if(id&&(!anterior||JSON.stringify(anterior)!==_cadOrigem)||JSON.stringify(DB.pacoteUnico||null)!==_cadModo){
@@ -8705,23 +8727,31 @@ function abrirFechamento(){
         .map(a=>'<option value="'+esc(a.id)+'">'+esc(fmcNome(a))+'</option>').join('');
     if(antes&&Array.from(sa.options).some(o=>o.value===antes))sa.value=antes;
   }
-  renderFechamento();renderFilaFech();fmcRender();
+  renderFechamento();fmcRender();
 }
-/* Conferência do professor: anotações por aluno e mês, só neste aparelho.
-   Não são renovação, cobrança nem lançamento. Nunca escreve no DB, na agenda
-   ou no extrato. A anotação é separada dos valores oficiais. */
-const FMC_MODOS={habitual:'Pacote habitual',minimo:'Mínimo de 3 aulas',pausa:'Pausa neste mês'};
-let fmcFiltro='todos',fmcPagina=0,fmcEditando=null;
+/* Fechamento de leitura. Anotações antigas só são consultadas para evitar
+   compartilhar um fechamento que contraria uma pausa ou um acordo anotado. */
+let fmcPagina=0;
 function fmcMes(){return (document.getElementById('fc-mes')||{}).value||monthKey();}
 function fmcChave(mk){return KEY_DONO+'__conferencia-'+(window.AUTH_USER?.uid||'local')+'-'+mk;}
 function fmcAnotacoes(mk){try{return JSON.parse(lsGet(fmcChave(mk)))||{};}catch(e){return {};}}
-function fmcEhCobravel(a){return ehDoFechamento(a);}
+
 function fmcNome(a){
   const homonimo=DB.alunos.some(x=>x.id!==a.id&&x.nome.trim().toLowerCase()===a.nome.trim().toLowerCase());
   return a.nome+(homonimo?' · cadastro '+String(a.id).slice(-8):'');
 }
+function fcMoeda(v){return hideVals?'R$ ••••':'R$ '+v.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});}
+function fcValorCadastrado(a,mk){
+  const doMes=valorCombinadoEm(a,mk);
+  if(doMes!==null)return doMes;
+  // Sem registro histórico, nunca retroagir o valor vigente no cadastro.
+  if(mk!==mesReal())return null;
+  const v=a?.mensalidade;
+  if((typeof v!=='number'&&typeof v!=='string')||String(v).trim()===''||!Number.isFinite(Number(v))||Number(v)<0)return null;
+  return valorMensalidadeEm(a,mk);
+}
 function fcFinanceiro(a,mk,anot=fmcAnotacoes(mk)){
-  const total=valorCombinadoEm(a,mk), ativo=ehDoFechamento(a);
+  const total=fcValorCadastrado(a,mk), ativo=ehDoFechamento(a);
   const reg=Object.hasOwn(anot,a.id)?anot[a.id]:null;
   const equipe=[a,...dependentesFamilia(a)], ids=new Set(equipe.map(x=>x.id));
   const normaliza=n=>String(n||'').trim().toLocaleLowerCase('pt-BR');
@@ -8768,120 +8798,47 @@ function fcFinanceiro(a,mk,anot=fmcAnotacoes(mk)){
   if(legado==='pago'&&(total===null||cent<centavosPagamento(total)||(!cent&&total!==0))||legado==='parcial'&&!cent||total!==null&&cent>centavosPagamento(total))ambiguo=true;
   const motivo=!ativo?'Cadastro sem cobrança.':reg?.modo==='pausa'?'Pausa anotada na conferência.':
     ambiguo?'Há recebimento ou vínculo familiar a conferir.':
-    total===null?'O valor oficial deste mês ainda não foi registrado.':
-    reg&&centavosPagamento(reg.valor)!==centavosPagamento(total)?'A anotação não bate com o valor oficial do mês.':
+    total===null?'Não há mensalidade registrada para este mês.':
+    reg&&centavosPagamento(reg.valor)!==centavosPagamento(total)?'Uma anotação antiga diverge do cadastro.':
     total===0?'Não há mensalidade oficial para cobrar neste mês.':'';
   const falta=total===null||ambiguo?null:Math.max(0,centavosPagamento(total)-cent)/100;
   const status=!ativo||reg?.modo==='pausa'||total===0?'pausa':motivo?'rever':falta>0?'pendente':'pago';
   return {ativo,reg,total,recebido,falta,status,motivo,ambiguo,adiantado,semRegistro:ambiguo};
 }
-function fmcLinhas(mk){
-  const anot=fmcAnotacoes(mk);
-  return DB.alunos.filter(a=>!ehDependenteFamilia(a)&&perfilDe(a)!=='torneio').map(a=>{
-    const f=fcFinanceiro(a,mk,anot);
-    return {...f,a,combinado:!f.ativo?0:f.total};
-  }).sort((x,y)=>x.a.nome.localeCompare(y.a.nome,'pt-BR',{sensitivity:'base'}));
-}
-function fmcTrocarMes(){fmcEditando=null;fmcPagina=0;abrirFechamento();}
-function fmcFiltrar(f){fmcFiltro=f;fmcPagina=0;fmcRender();}
+function fmcTrocarMes(){fmcPagina=0;abrirFechamento();}
 function fmcBuscar(){fmcPagina=0;fmcRender();}
 function fmcVirar(d){fmcPagina=Math.max(0,fmcPagina+d);fmcRender();}
 function fmcRender(){
   const box=document.getElementById('fmc-lista');if(!box)return;
-  const mk=fmcMes(),linhas=fmcLinhas(mk),rotulo=fcRotuloMes(mk);
-  document.getElementById('fmc-titulo').textContent=rotulo;
-  const soma=k=>linhas.reduce((s,r)=>s+centavosPagamento(r[k]),0)/100;
-  const desp=(DB.lancamentos||[]).filter(l=>l.mes===mk&&Number(l.valor)<0).reduce((s,l)=>s-centavosPagamento(l.valor),0)/100;
-  const cartoes=[['Combinado no mês',soma('combinado'),''],['Pago para '+rotulo,linhas.filter(r=>!r.ambiguo).reduce((s,r)=>s+centavosPagamento(r.recebido),0)/100,'saldo'],
-    ['A receber confirmado',linhas.filter(r=>r.status==='pendente').reduce((s,r)=>s+centavosPagamento(r.falta),0)/100,'desp'],['Despesas no caixa',desp,'']];
-  document.getElementById('fmc-totais').innerHTML=cartoes.map(([l,v,c])=>'<div class="fin-card '+c+'"><div class="l">'+esc(l)+'</div><div class="v">'+fmt(v)+'</div></div>').join('');
-  const conferir=linhas.filter(r=>r.combinado===null).length,semRegistro=linhas.filter(r=>r.semRegistro).length;
-  document.getElementById('fmc-nota').textContent=(conferir?conferir+' sem valor confirmado não entram no combinado nem no saldo a receber. ':'')
-    +(semRegistro?semRegistro+' com situação marcada, mas sem valor de recebimento registrado: confira antes de cobrar. ':'')
-    +'O pago segue o mês da mensalidade. A despesa segue o mês do caixa. Créditos já pagos não são receita nova.';
-  document.querySelectorAll('[data-fmc]').forEach(b=>{b.classList.toggle('on',b.dataset.fmc===fmcFiltro);b.setAttribute('aria-pressed',String(b.dataset.fmc===fmcFiltro));});
+  const mk=fmcMes(),selecionado=document.getElementById('fc-aluno').value;
+  const linhas=DB.alunos.filter(ehDoFechamento).map(a=>({a,total:fcValorCadastrado(a,mk)}))
+    .sort((x,y)=>x.a.nome.localeCompare(y.a.nome,'pt-BR',{sensitivity:'base'}));
+  document.getElementById('fmc-titulo').textContent=fcRotuloMes(mk);
+  const semValor=linhas.filter(r=>r.total===null).length;
+  const soma=linhas.reduce((s,r)=>s+centavosPagamento(r.total),0)/100;
+  document.getElementById('fmc-totais').innerHTML='<div class="fin-card"><div class="l">'+
+    (semValor?'Total registrado no mês':'Total de mensalidades')+'</div><div class="v">'+fcMoeda(soma)+'</div></div>';
+  document.getElementById('fmc-nota').textContent=semValor?semValor+' sem valor registrado neste mês não entram no total.':'';
   const normaliza=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
   const busca=normaliza(document.getElementById('fmc-busca').value);
-  const vis=linhas.filter(r=>(fmcFiltro==='todos'||r.status===fmcFiltro)&&normaliza(r.a.nome).includes(busca));
+  const vis=linhas.filter(r=>normaliza(r.a.nome).includes(busca));
   const passo=6,ultima=Math.max(0,Math.ceil(vis.length/passo)-1);
   fmcPagina=Math.min(fmcPagina,ultima);
-  const status={pausa:'Sem cobrança',pago:'Quitado',pendente:'Pendente',rever:'A conferir'};
-  box.innerHTML=(vis.slice(fmcPagina*passo,(fmcPagina+1)*passo).map(r=>{
-    const tipo=!r.ativo?'Inativo':r.reg?FMC_MODOS[r.reg.modo]:r.combinado===null?'Valor ainda não confirmado':r.combinado===0?'Sem valor neste mês':'Valor registrado no mês';
-    const nota=(r.reg?(tipo+' · anotação local '+fmt(r.reg.valor)) : tipo)+(r.adiantado?' · pagamento adiantado':'')+(r.semRegistro?' · confira o recebimento':'');
-    const miolo='<span><b>'+esc(fmcNome(r.a))+'</b><small>'+esc(nota)+'</small></span>'
-      +'<span><b>'+(r.combinado===null?'—':fmt(r.combinado))+'</b><small>'+status[r.status]+'</small></span>';
-    return r.ativo?'<button type="button" class="fmc-linha fin-card" data-aluno="'+esc(r.a.id)+'" onclick="fmcAbrir(this.dataset.aluno)">'+miolo+'</button>'
-      :'<div class="fmc-linha fin-card">'+miolo+'</div>';
-  }).join('')||'<p class="empty">Nenhum aluno neste filtro.</p>')
+  box.innerHTML=(vis.slice(fmcPagina*passo,(fmcPagina+1)*passo).map(({a,total})=>
+    '<button type="button" class="fmc-linha fin-card" data-aluno="'+esc(a.id)+'" aria-pressed="'+String(selecionado===a.id)+
+    '" onclick="escolherFech(this.dataset.aluno)"><span><b>'+esc(fmcNome(a))+'</b>'+
+    (fcJaEnviado(a.id,mk)?'<small>Envio confirmado</small>':'')+'</span>'+
+    '<span><b>'+(total===null?'—':fcMoeda(total))+'</b></span></button>'
+  ).join('')||'<p class="empty">Nenhum aluno encontrado.</p>')
     +(vis.length>passo?'<div class="backup-row fmc-pag"><button type="button" class="btn btn-ghost" onclick="fmcVirar(-1)" '+(fmcPagina===0?'disabled':'')+'>Anterior</button><span>'+(fmcPagina+1)+' / '+(ultima+1)+'</span><button type="button" class="btn btn-ghost" onclick="fmcVirar(1)" '+(fmcPagina===ultima?'disabled':'')+'>Próxima</button></div>':'');
-  if(fmcEditando&&(hideVals||!linhas.some(r=>r.ativo&&r.a.id===fmcEditando.id)))fmcFechar();
 }
-function fmcFechar(){fmcEditando=null;document.getElementById('fmc-editor').replaceChildren();}
-function fmcAbrir(id){
-  if(hideVals){toast('Toque no ícone do olho para conferir os valores.');return;}
-  const mk=fmcMes(),r=fmcLinhas(mk).find(x=>x.a.id===id&&x.ativo);if(!r)return;
-  const {a,reg}=r, habitual=(Number(a.plano)||0)+(Number(a.planoGrupo)||0);
-  const campos=['creditos','credGrupo'].map(c=>({
-    saldo:saldo(a,c),
-    guardado:lotesCred(a,c).filter(l=>l.mes<mk&&venceCredito(l.mes)>=dKey(new Date())).reduce((t,l)=>t+l.qtd,0)
-  }));
-  const guardado=campos.reduce((t,c)=>t+c.guardado,0), saldoHoje=campos.reduce((t,c)=>t+c.saldo,0);
-  const loc=saldo(a,'locCred'), fim=vencimentoTxt(a,['creditos','credGrupo']);
-  fmcEditando={id,mk,base:r.combinado,habitual};
-  const editor=document.getElementById('fmc-editor');
-  const opcoes=Object.entries(FMC_MODOS).map(([k,v])=>'<option value="'+k+'">'+esc(v)+'</option>').join('');
-  editor.innerHTML='<form class="fin-card fmc-edicao" onsubmit="event.preventDefault();fmcSalvar()">'
-    +'<p class="sec-eyebrow">Prévia antes de salvar</p><h3 tabindex="-1" id="fmc-ed-titulo">'+esc(fmcNome(a))+'</h3>'
-    +'<p class="hint">Apenas '+esc(fcRotuloMes(mk))+'. Não altera pacote, saldo, validade, horários ou cobranças.</p>'
-    +'<div class="row2"><div class="field"><label for="fmc-modo">Combinado com o aluno</label><select id="fmc-modo" onchange="fmcPrevia()"><option value="">Escolha a opção</option>'+opcoes+'</select></div>'
-    +'<div class="field"><label for="fmc-valor">Valor combinado (R$)</label><input id="fmc-valor" type="text" inputmode="decimal" placeholder="Ex.: 510,00" oninput="fmcPrevia()"></div></div>'
-    +'<p id="fmc-antes-depois" aria-live="polite"></p>'
-    +'<p class="hint">Saldo atual: '+fmtCred(saldoHoje)+' crédito(s) de aula'
-    +(creditosUnicos()?' · '+fmtCred(guardado)+' de meses anteriores ainda válidos':'')
-    +(loc?' · '+fmtCred(loc)+'h de locação':'')+(fim?' · '+esc(fim):'')+'. A conferência não mexe nesse saldo.</p>'
-    +'<label class="fmc-confirma"><input id="fmc-confirma" type="checkbox" required> Já confirmei com o aluno.</label>'
-    +'<div class="backup-row"><button class="btn btn-clay" type="submit">Salvar conferência</button>'
-    +(reg?'<button type="button" class="btn btn-ghost" onclick="fmcSalvar(true)">Remover anotação</button>':'')
-    +'<button type="button" class="btn btn-ghost" onclick="fmcFechar()">Fechar</button></div>'
-    +'<p class="hint">Anotação salva somente neste aparelho. Renove manualmente no cadastro, se for o caso.</p></form>';
-  document.getElementById('fmc-modo').value=reg?.modo||'';
-  document.getElementById('fmc-valor').value=reg?String(reg.valor).replace('.',','):'';
-  fmcPrevia();
-  document.getElementById('fmc-ed-titulo').focus();
-}
-function fmcValor(){
-  if(document.getElementById('fmc-modo').value==='pausa')return 0;
-  const s=document.getElementById('fmc-valor').value.trim();
-  if(!/^\d{1,7}([,.]\d{1,2})?$/.test(s))return null;
-  const n=Number(s.replace(',','.'));return n>0?n:null;
-}
-function fmcPrevia(){
-  const e=fmcEditando;if(!e||hideVals)return;
-  const modo=document.getElementById('fmc-modo').value,i=document.getElementById('fmc-valor');
-  if(modo==='pausa'){i.value='0';i.disabled=true;}
-  else{if(i.disabled)i.value='';i.disabled=false;}
-  document.getElementById('fmc-confirma').checked=false;
-  const valor=fmcValor(),to=modo==='minimo'?'3 aulas':modo==='pausa'?'pausa':modo==='habitual'?'pacote habitual':'—';
-  document.getElementById('fmc-antes-depois').textContent='Pacote no cadastro: '+(e.habitual?fmtCred(e.habitual)+' aula(s)':'—')+
-    ' → '+to+' · '+(e.base===null?'Sem valor confirmado':fmt(e.base))+' → '+(valor===null?'—':fmt(valor))+'. Créditos preservados.';
-}
-function fmcSalvar(remover){
-  const e=fmcEditando;if(!e||e.mk!==fmcMes()||hideVals||!DB.alunos.some(a=>a.id===e.id&&fmcEhCobravel(a)))return;
-  const atual=fmcLinhas(e.mk).find(r=>r.a.id===e.id);
-  if(!atual||atual.combinado!==e.base){toast('O valor mudou enquanto você conferia. Confira de novo.');fmcFechar();fmcRender();return;}
-  const dados=fmcAnotacoes(e.mk);
-  if(remover){
-    if(!confirm('Remover só a anotação deste aluno para este mês? Nenhum dado do cadastro muda.'))return;
-    delete dados[e.id];
-  }else{
-    const modo=document.getElementById('fmc-modo').value,valor=fmcValor();
-    if(!Object.hasOwn(FMC_MODOS,modo)||valor===null){toast('Escolha a opção e informe o valor combinado.');return;}
-    if(!document.getElementById('fmc-confirma').checked){toast('Confirme com o aluno antes de salvar.');return;}
-    Object.defineProperty(dados,e.id,{value:{modo,valor},enumerable:true,configurable:true,writable:true});
-  }
-  if(!lsSet(fmcChave(e.mk),JSON.stringify(dados))){toast('Não consegui salvar a anotação neste aparelho.');return;}
-  fmcFechar();fmcRender();renderFechamento();renderFilaFech();toast(remover?'Anotação removida':'Conferência salva neste aparelho');
+function fcDescartarAnotacao(){
+  const id=document.getElementById('fc-aluno').value,mk=fmcMes(),chave=fmcChave(mk);
+  const dados=fmcAnotacoes(mk);
+  if(!id||!Object.hasOwn(dados,id)||!confirm('Remover somente a anotação antiga deste aparelho? Nenhum dado do aluno será alterado.'))return;
+  delete dados[id];
+  if(!lsSet(chave,JSON.stringify(dados))){toast('Não consegui remover a anotação.');return;}
+  renderFechamento();toast('Anotação removida deste aparelho.');
 }
 /* A agenda informa os horários e a presença confirma quais aconteceram.
    Faltas e avisos ficam nas suas próprias linhas de saldo. Chuva e
@@ -9015,154 +8972,68 @@ function fcDados(a,mk){
   const aulas=membros.flatMap(x=>fcAulasDoMes(x,mk).map(p=>({...p,alunoId:x.id,alunoNome:x.nome})));
   const feitas=aulas.filter(p=>p.marcada).reduce((t,p)=>t+(Number(p.custo)||1),0);
   const faltas=membros.reduce((s,x)=>s+fcFaltasDoMes(x,mk),0), avisados=membros.reduce((s,x)=>s+fcAvisadosDoMes(x,mk),0);
-  const combinado=valorCombinadoEm(a,mk),cheia=combinado===null?(Number(a.mensalidade)||0):combinado;
-  const desconto=combinado===null&&a.descRepos&&a.descRepos.mes===mk?(Number(a.descRepos.valor)||0):0;
   const agora=new Date(), financeiro=fcFinanceiro(a,mk);
   const confirmadas=aulas.filter(p=>p.marcada);
   const pendentes=aulas.filter(p=>!p.marcada&&fcHorarioEncerrado(p,agora));
-  const futuras=aulas.filter(p=>!fcHorarioEncerrado(p,agora));
-  return {aulas,feitas,faltas,avisados,cheia,total:Math.max(0,cheia-desconto),membros,financeiro,confirmadas,pendentes,futuras};
+  const futuras=aulas.filter(p=>!aulaJaAconteceu(p,agora));
+  const saldos=titularesUnicos(membros,'creditos').map(p=>({nome:p.nome,
+    compartilhado:!!bancoSaldo(p,'creditos'),total:saldo(p,'creditos')+saldo(p,'credGrupo')+reposValidas(p)}));
+  return {aulas,feitas,faltas,avisados,total:financeiro.total,membros,financeiro,confirmadas,pendentes,futuras,saldos};
 }
 function renderFechamento(){
   const box=document.getElementById('fech-export');if(!box)return;
-  const a=DB.alunos.find(x=>x.id===(document.getElementById('fc-aluno')||{}).value);
-  const mk=(document.getElementById('fc-mes')||{}).value||monthKey();
-  const h=document.getElementById('fc-envio-hint');
-  const btn=(id,disabled)=>{const b=document.getElementById(id);if(b)b.disabled=disabled;};
+  const a=DB.alunos.find(x=>x.id===(document.getElementById('fc-aluno')||{}).value&&ehDoFechamento(x));
+  const mk=fmcMes(),acoes=document.getElementById('fc-acoes');
   fcPrevia=null;
+  if(acoes)acoes.hidden=!a;
   if(!a){
     const obs=document.getElementById('fc-obs');if(obs){obs.value='';delete obs.dataset.contexto;}
-    box.innerHTML='<div class="empty">Escolha o aluno para ver a prévia antes de compartilhar.</div>';
-    if(h)h.textContent='A escolha do aluno só abre uma prévia.';
-    ['fc-baixar','fc-wa','fc-marcar','fc-registrar'].forEach(id=>btn(id,true));
-    renderConfMes();return;
+    box.replaceChildren();return;
   }
   const D=fcDados(a,mk), F=D.financeiro;
-  const motivo=fcBloqueioSync()||F.motivo;
-  const jaForam=D.confirmadas, pendentes=D.pendentes, aVir=D.futuras;
   const campoObs=document.getElementById('fc-obs');
   const contextoObs=JSON.stringify([espacoCadastro(),a.id,mk]);
-  if(campoObs&&campoObs.dataset.contexto!==contextoObs){campoObs.value='';campoObs.dataset.contexto=contextoObs;}
+  if(campoObs&&campoObs.dataset.contexto!==contextoObs){
+    campoObs.value='';campoObs.dataset.contexto=contextoObs;
+    const painel=document.getElementById('fc-compartilhar');if(painel)painel.open=false;
+  }
   const obs=campoObs?.value||'';
   fcPrevia=fcChavePrevia(a,mk,D,obs);
   fcAtualizarAcoes(a,mk,D);
-  const linhaAula=p=>'<div class="fx-linha"><span>'+fmtDataCurta(p.data)+'</span><span>'+
-    ((p.hora&&p.hora!=='—')?p.hora:'—')+'</span><span>'+
-    (D.membros.length>1?esc(p.alunoNome)+' · ':'')+(p.tipo==='reposicao'||p.repo?'reposição':(p.tipo==='grupo'?'grupo':'aula'))+'</span></div>';
-  const bloco=(titulo,lista,vazio)=>'<div class="fx-sec">'+titulo+'</div>'+(lista.length
-    ? lista.map(linhaAula).join('')
-    : '<div class="fx-linha" style="justify-content:center;color:#8A7B63">'+vazio+'</div>');
-  const venc=Number(a.diaVenc)||10;
-  const pix=(DB.pix||'').trim();
-  box.innerHTML=
-   '<div class="fx-card">'
+  const linha=(rotulo,val)=>'<div class="fx-linha"><span>'+rotulo+'</span><span>'+val+'</span></div>';
+  const linhaAula=p=>linha(esc(fmtDataCurta(p.data)),esc(((p.hora&&p.hora!=='—')?p.hora:'Sem horário')+
+    (D.membros.length>1?' · '+p.alunoNome:'')));
+  const bloco=(titulo,lista)=>'<div class="fx-sec">'+titulo+' · '+lista.length+'</div>'+
+    (lista.length?lista.map(linhaAula).join(''):linha('Nenhuma neste mês',''));
+  const anot=document.getElementById('fmc-anotacao');
+  if(anot)anot.innerHTML=F.reg&&(F.reg.modo==='pausa'||centavosPagamento(F.reg.valor)!==centavosPagamento(F.total))
+    ?'<p class="hint">Há uma anotação antiga neste aparelho ('+(F.reg.modo==='pausa'?'pausa':fmt(F.reg.valor))+'). O cartão usa o cadastro.</p>'+
+      '<button class="btn btn-ghost" type="button" onclick="fcDescartarAnotacao()">Remover anotação antiga</button>':'';
+  box.innerHTML='<div class="fx-card">'
    +'<div class="fx-topo"><img src="jv-icone-gestao.png" alt=""><div><b>ACADEMIA JOÃO VICTOR TÊNIS</b><span>Fechamento mensal</span></div></div>'
    +'<div class="fx-nome">'+esc(a.nome)+'</div>'
    +'<div class="fx-mes">'+fcRotuloMes(mk)+'</div>'
-   +bloco('Aulas realizadas',jaForam,'Nenhuma aula realizada neste mês.')
-   +(pendentes.length?bloco('Aulas que passaram, sem presença confirmada',pendentes,''):'')
-   +(aVir.length?bloco('Próximas aulas agendadas',aVir,''):'')
-   +'<div class="fx-sec">Saldos atuais do cadastro</div>'
-   +D.membros.map(pessoa=>{
-      const doPlano=(Number(pessoa.plano)||0)+(Number(pessoa.planoGrupo)||0);
-      const feitas=jaForam.filter(p=>p.alunoId===pessoa.id).reduce((t,x)=>t+(Number(x.custo)||0),0);
-      const saldoAtual=saldo(pessoa,'creditos')+saldo(pessoa,'credGrupo'),rep=reposValidas(pessoa);
-      const faltas=fcFaltasDoMes(pessoa,mk),avisados=fcAvisadosDoMes(pessoa,mk),venc=reposVencendo(pessoa);
-      const L=(rot,val,estilo)=>'<div class="fx-linha"'+(estilo||'')+'><span>'+rot+'</span><span></span><span>'+val+'</span></div>';
-      return (D.membros.length>1?'<div class="fx-sec">'+esc(pessoa.nome)+'</div>':'')
-        +(doPlano?L('Plano no cadastro',fmtCred(doPlano)):'')
-        +L('Créditos usados em aulas realizadas',fmtCred(feitas))
-        +L('Créditos atuais do plano',fmtCred(saldoAtual))
-        +(faltas>0?L('Faltas (aula consumida)',faltas,' style="color:#8A7B63"'):'')
-        +(avisados>0?L('Cancelou avisando (crédito preservado)',avisados,' style="color:#2E7D52"'):'')
-        +L('Reposições guardadas',fmtCred(rep))
-        +(venc>0?L('vencem '+prazoReposTxt(pessoa),fmtCred(venc),' style="color:#7A5B10"'):'')
-        +L('Total de aulas a usar',fmtCred(saldoAtual+rep),' style="font-weight:800;border-top:1px solid var(--border);padding-top:7px;margin-top:2px"');
-    }).join('')
-   +'<div class="fx-sec">Valores</div>'
-   +'<div class="fx-total"><span>Mensalidade oficial</span><b>'+(F.total===null?'A confirmar':fmtRs(F.total))+'</b></div>'
-   +(F.ambiguo?'<div class="fx-linha"><span>Recebimentos em conferência</span></div>':
-      '<div class="fx-linha"><span>Recebido neste mês de referência</span><span></span><span>'+fmtRs(F.recebido)+'</span></div>'
-      +(F.falta===null?'':'<div class="fx-total"><span>Saldo a pagar</span><b>'+fmtRs(F.falta)+'</b></div>'))
+   +'<div class="fx-total"><span>Mensalidade</span><b>'+(F.total===null?'Sem valor registrado':fcMoeda(F.total))+'</b></div>'
+   +'<div class="fx-sec">Créditos disponíveis hoje</div>'
+   +D.saldos.map(x=>linha(x.compartilhado?'Saldo compartilhado'+(D.saldos.length>1?' · '+esc(x.nome):''):
+     D.saldos.length>1?esc(x.nome):'Saldo de aulas',fmtCred(x.total))).join('')
+   +bloco('Aulas realizadas',D.confirmadas)
+   +bloco('Próximas aulas agendadas',D.futuras)
    +(obs?'<div class="fx-obs">'+esc(obs)+'</div>':'')
-   +(!motivo&&F.falta>0?'<div class="fx-sec">Pagamento</div>'
-     +'<div class="fx-linha"><span>Vencimento</span><span></span><span>dia '+venc+'</span></div>'
-     +(pix?'<div class="fx-linha"><span>Pix</span><span></span><span>'+esc(pix)+'</span></div>':'')
-     +(DB.pixNome?'<div class="fx-linha"><span>Em nome de</span><span></span><span>'+esc(DB.pixNome)+'</span></div>':''):'')
    +'</div>';
-  renderConfMes();
-}
-/* O painel de conciliação. Fica FORA do .fx-card que vira imagem: o cartão é
-   o que o aluno recebe, e esta conta é sua, para conferir. */
-function renderConfMes(){
-  const box=document.getElementById('fech-conf');if(!box)return;
-  const a=DB.alunos.find(x=>x.id===(document.getElementById('fc-aluno')||{}).value);
-  const mk=(document.getElementById('fc-mes')||{}).value||monthKey();
-  if(!a){box.innerHTML='';return;}
-  const C=fcConciliacao(a,mk);
-  const ln=(rot,val,cor,obs)=>'<div class="fx-linha"'+(cor?' style="color:'+cor+'"':'')+'>'
-    +'<span>'+rot+'</span><span style="flex:1;text-align:right;font-size:11px;color:#8A7B63">'+(obs||'')+'</span>'
-    +'<span style="min-width:46px;text-align:right"><b>'+val+'</b></span></div>';
-  const sinal=v=>(v>0?'+':'')+fmtCred(v);
-  box.innerHTML='<p class="sec-eyebrow" style="margin-top:20px">Conferência do mês — só para você</p>'
-   +'<div class="fx-card" style="box-shadow:none">'
-   +'<div class="fx-sec">Entrou</div>'
-   +ln('Renovação do mês',sinal(C.renovado+C.renovadoGrp),null,
-       C.renovadoGrp>0?(fmtCred(C.renovado)+' + '+fmtCred(C.renovadoGrp)+' grupo'):'')
-   +ln('Plano no cadastro',fmtCred(C.planoCad+C.planoGrp),
-       C.divergeRenovacao?'#C0392B':'#8A7B63',
-       C.divergeRenovacao?'não bate com a renovação':'confere')
-   +(C.reposEntrou?ln('Reposições que entraram',sinal(C.reposEntrou),'#2E7D52','sobra do mês anterior'):'')
-   +'<div class="fx-total"><span>Disponível no mês</span><b>'+fmtCred(C.contratado)+'</b></div>'
-   +'<div class="fx-sec">Já aconteceu</div>'
-   +ln('Marcou e fez',fmtCred(C.confirmadas),null,'confirmado no ✓')
-   +(C.faltas?ln('Marcou e faltou',String(C.faltas),'#8A7B63','consumiu a aula'):'')
-   +(C.avisados?ln('Cancelou avisando',String(C.avisados),'#2E7D52','não consumiu'):'')
-   +(C.reposUsadas?ln('Reposições usadas',fmtCred(C.reposUsadas),'#2E7D52',''):'')
-   +'<div class="fx-total"><span>Consumido até hoje</span><b>'+fmtCred(C.consumido)+'</b></div>'
-   +(C.semConfirmar?('<div class="fx-sec">Falta você dizer</div>'
-      +ln('Marcou e não confirmou',fmtCred(C.semConfirmar),'#7A5B10','aula já passou, sem ✓ nem ✗')):'')
-   +'<div class="fx-sec">Ainda vem</div>'
-   +ln('A realizar neste mês',fmtCred(C.aRealizar),'#8A7B63','fora da conta abaixo')
-   +'<div class="fx-sec">Diferença — só do que já passou</div>'
-   +ln(C.sobra>0?'Ainda tem a usar':(C.sobra<0?'Passou do disponível':'Fecha certo'),
-       fmtCred(Math.abs(C.sobra)),C.sobra<0?'#C0392B':(C.sobra>0?'#2E7D52':'#2E7D52'),
-       fmtCred(C.contratado)+' − '+fmtCred(C.consumido))
-   +(function(){
-      /* O cartão do aluno conta pelo plano: 4 no mês, 2 feitas, faltam 2. O
-         saldo guardado é outra conta, e quando as duas discordam é porque algo
-         entrou ou saiu fora do ritmo do mês — renovação que não foi lançada,
-         correção manual, aula que não debitou. A diferença fica AQUI, no seu
-         painel, e não no cartão que vai para o aluno. */
-      const plano=(Number(a.plano)||0)+(Number(a.planoGrupo)||0);
-      const feitas=C.confirmadas;
-      const peloPlano=Math.max(0,plano-feitas);
-      const saldoReal=saldo(a,'creditos')+saldo(a,'credGrupo');
-      if(!plano||peloPlano===saldoReal)return '';
-      const d=saldoReal-peloPlano;
-      return '<div class="fx-sec">Cartão × saldo</div>'
-        +ln('Restaria pelo plano',fmtCred(peloPlano),null,'plano '+fmtCred(plano)+' − '+fmtCred(feitas)+' feitas')
-        +ln('O saldo guardado tem',fmtCred(saldoReal),null,'créditos + grupo')
-        +ln(d>0?'Sobrando no saldo':'Faltando no saldo',fmtCred(Math.abs(d)),
-            d>0?'#7A5B10':'#C0392B','veja o extrato dele para achar a origem');
-    })()
-   +'<div class="fx-sec">Saldo hoje</div>'
-   +ln('Créditos',fmtCred(saldo(a,'creditos')))
-   +(Number(saldo(a,'credGrupo'))?ln('Grupo',fmtCred(saldo(a,'credGrupo'))):'')
-   +(Number(saldo(a,'repos'))?ln('Reposições',fmtCred(reposValidas(a))):'')
-   +'</div>'
-   +'<p class="hint">A diferença olha só o que já passou: disponível menos o que você confirmou e as faltas. Aula futura e aula que passou sem ✓ ficam de fora de propósito — elas ainda dependem de você marcar.</p>';
 }
 function fcTexto(a,mk,D,obs=''){
-  const f=D.financeiro;
-  return 'Olá '+a.nome.split(' ')[0]+'! 🎾 Segue o fechamento'+(D.membros.length>1?' da família':'')+' de '+fcRotuloMes(mk).toLowerCase()+'. '
-    +'Aulas realizadas: '+D.confirmadas.length+'. Aguardando confirmação: '+D.pendentes.length+'. Próximas agendadas: '+D.futuras.length+'. '
-    +'Mensalidade: '+(f.total===null?'a confirmar':fmtRs(f.total))+'. '
-    +(f.ambiguo?'Recebimentos em conferência. ':'Recebido: '+fmtRs(f.recebido)+'. ')
-    +(f.falta===null?'':'Saldo a pagar: '+fmtRs(f.falta)+'. ')
-    +(obs.trim()?obs.trim()+' ':'')+'Qualquer dúvida me chama!';
+  const aulas=l=>l.map(p=>fmtDataCurta(p.data)+(p.hora&&p.hora!=='—'?' às '+p.hora:'')+
+    (D.membros.length>1?' · '+p.alunoNome:'')).join('; ')||'nenhuma';
+  const creditos=D.saldos.map(x=>(D.saldos.length>1?x.nome+': ':'')+fmtCred(x.total)).join(' · ');
+  return 'Olá '+a.nome.split(' ')[0]+'! 🎾 Fechamento de '+fcRotuloMes(mk).toLowerCase()+':\n'
+    +'Mensalidade: '+(D.total===null?'sem valor registrado':fcMoeda(D.total))+'.\n'
+    +'Créditos disponíveis hoje: '+creditos+'.\n'
+    +'Aulas realizadas: '+aulas(D.confirmadas)+'.\nPróximas aulas: '+aulas(D.futuras)+'.'
+    +(obs.trim()?'\n'+obs.trim():'');
 }
 function fcBloqueioSync(){
+  if(hideVals)return 'Mostre os valores para compartilhar o fechamento.';
   return (_conflitoNuvem||_abriuSemConferir||_nuvemMuda||window._espacoTrocou||hasCloud()&&(cloudPending||lastCloudError))
     ?'Confira a sincronização em Mais → Segurança e dados antes de continuar.':'';
 }
@@ -9180,7 +9051,7 @@ function fcTelefone(a){
 let fcPrevia=null;
 function fcChavePrevia(a,mk,D,obs){
   return JSON.stringify([espacoCadastro(),a.id,mk,a.nome,fcTelefone(a),a.diaVenc,DB.pix,DB.pixNome,obs,D.financeiro,
-    D.confirmadas,D.pendentes,D.futuras,D.membros.map(x=>[x.id,x.nome,x.plano,x.planoGrupo,
+    D.confirmadas,D.pendentes,D.futuras,D.saldos,D.membros.map(x=>[x.id,x.nome,x.plano,x.planoGrupo,
       saldo(x,'creditos'),saldo(x,'credGrupo'),reposValidas(x),reposVencendo(x),fcFaltasDoMes(x,mk),fcAvisadosDoMes(x,mk)])]);
 }
 function fcAtualizarAcoes(a,mk,D){
@@ -9194,10 +9065,9 @@ function fcAtualizarAcoes(a,mk,D){
   const mudou=fcChavePrevia(a,mk,D,obs)!==fcPrevia;
   btn('fc-baixar',!!motivo);btn('fc-wa',!!motivo||!tel);
   btn('fc-marcar',!!motivo||fcJaEnviado(a.id,mk));
-  btn('fc-registrar',!fcPodeRegistrar(a,mk,F));
   if(h)h.textContent=motivo?'Somente prévia. '+motivo:
     mudou?'Os dados mudaram. Confira novamente a prévia antes de continuar.':
-    (tel?'Destino: '+fmcNome(a)+' · +'+tel+'. Abrir o WhatsApp não envia nem marca como enviado.':
+    (tel?'WhatsApp de '+fmcNome(a)+' · +'+tel+'. Nada é enviado automaticamente.':
       'Sem número válido e exclusivo no cadastro do responsável. Não será aberto o WhatsApp.');
 }
 function fcLiberado(){
@@ -9212,8 +9082,9 @@ function fcLiberado(){
 }
 function escolherFech(id){
   const sa=document.getElementById('fc-aluno');if(sa&&id)sa.value=id;
-  renderFechamento();
-  if(sa?.value)document.getElementById('fech-export')?.scrollIntoView({behavior:'smooth',block:'start'});
+  renderFechamento();fmcRender();
+  if(sa?.value){const cartao=document.getElementById('fech-visao');cartao?.focus({preventScroll:true});
+    cartao?.scrollIntoView({behavior:'smooth',block:'start'});}
 }
 async function baixarFechamento(){
   const p=fcLiberado();if(!p)return;
@@ -9248,44 +9119,7 @@ function marcarFechEnviado(){
   if(!DB.fechEnviado[p.mk])DB.fechEnviado[p.mk]={};
   DB.fechEnviado[p.mk][p.a.id]={em:Date.now(),confirmado:true};
   logAct('Fechamento confirmado como enviado: '+p.a.nome+' · '+p.mk);
-  persist();renderFilaFech();renderFechamento();
-}
-function fcPodeRegistrar(a,mk,F){
-  return !fcBloqueioSync()&&mk===mesReal()&&F.ativo&&!F.ambiguo&&!F.recebido&&
-    F.reg?.modo!=='pausa'&&F.total===null;
-}
-function fcRegistrarValor(){
-  const a=DB.alunos.find(x=>x.id===(document.getElementById('fc-aluno')||{}).value), mk=fmcMes();
-  if(!a||!fcPodeRegistrar(a,mk,fcFinanceiro(a,mk)))return;
-  const rotulo=fmcNome(a)+' · '+fcRotuloMes(mk);
-  const v=prompt('Informe o valor oficial da mensalidade (R$) para '+rotulo+'. Não registra pagamento nem altera agenda ou créditos.');
-  if(v===null)return;
-  if(!/^\d{1,7}([,.]\d{1,2})?$/.test(v.trim())){toast('Informe o valor no formato 510,00.');return;}
-  const valor=Number(v.trim().replace(',','.'));
-  if(!(valor>0)||!confirm('Registrar oficialmente '+fmtRs(valor)+' para '+rotulo+'? Confirme somente se você já combinou com o aluno. Nenhum pagamento, crédito ou horário será alterado.'))return;
-  if(fmcMes()!==mk||!DB.alunos.includes(a)||!fcPodeRegistrar(a,mk,fcFinanceiro(a,mk)))return;
-  guardarVersoes(JSON.stringify(DB));
-  a.valoresMensais={...a.valoresMensais,[mk]:valor};
-  logAct('Valor oficial de mensalidade registrado: '+a.nome+' · '+mk+' · '+fmtRs(valor));
-  persist();abrirFechamento();
-}
-function renderFilaFech(){
-  const box=document.getElementById('fc-fila');if(!box)return;
-  const mk=fmcMes(),anot=fmcAnotacoes(mk),env=DB.fechEnviado?.[mk]||{};
-  const todos=DB.alunos.filter(ehDoFechamento).map(a=>({a,f:fcFinanceiro(a,mk,anot)}))
-    .sort((x,y)=>x.a.nome.localeCompare(y.a.nome,'pt-BR',{sensitivity:'base'}));
-  const lista=todos.filter(({a,f})=>f.status==='pendente'||f.status==='rever'||fcJaEnviado(a.id,mk));
-  const n=lista.filter(({a})=>fcJaEnviado(a.id,mk)).length, pagos=todos.filter(({f})=>f.status==='pago').length;
-  const c=document.getElementById('fc-contador');
-  if(c)c.textContent='· '+n+' de '+lista.length+' com envio confirmado'+(pagos?' · '+pagos+' quitado(s)':'');
-  if(!lista.length){box.innerHTML='<div class="empty">Nenhum fechamento pendente ou a conferir neste mês.</div>';return;}
-  box.innerHTML=lista.map(({a,f})=>{
-    const ok=fcJaEnviado(a.id,mk);
-    const rotulo=ok?'Envio confirmado':env[a.id]?'Registro antigo, confirme se foi enviado':(f.motivo||'A enviar');
-    return '<div class="fq-linha'+(ok?' ok':'')+'"><span class="fq-mark" aria-hidden="true">'+(ok?'✓':'○')+'</span>'
-      +'<button type="button" class="fq-nome" data-aluno="'+esc(a.id)+'" onclick="escolherFech(this.dataset.aluno)">'+esc(fmcNome(a))
-      +'<small style="display:block">'+esc(rotulo)+'</small></button></div>';
-  }).join('');
+  persist();fmcRender();renderFechamento();
 }
 /* ===== Início: "O que pede ação" =====
    Só reúne o que o app já sabe: pendentes e reposições vêm de renderDash (que
@@ -9314,7 +9148,7 @@ function renderAcoes(pendAlunos,pendValor){
   }
 
   const comRepos=titularesUnicos(DB.alunos||[],'repos').filter(a=>saldo(a,'repos')>0);
-  if(comRepos.length){
+  if(!creditosUnicos()&&comRepos.length){
     const total=comRepos.reduce((t,a)=>t+saldo(a,'repos'),0);
     const vencendo=comRepos.filter(a=>reposVencendo(a)>0).length;
     itens.push({ico:'🔁',cls:' ouro',n:comRepos.length,
@@ -9742,7 +9576,7 @@ function renderFicha(){
   let descH='';
   if(dsc)descH='<div class="fic-desc">💸 Desconto deste mês: <b>'+fmtCred(dsc.qtd)+' reposição(ões) = '+fmt(dsc.valor)+'</b> · paga <b>'+fmt(valorDoMes(a))+'</b></div>'
     +(a.status!=='pago'?fxBotao('neutro',"desfazerDescontoRepos('"+id+"')",'↩︎ Desfazer desconto'):'');
-  else if(ativo&&a.status==='pendente'&&r>0){
+  else if(!creditosUnicos()&&ativo&&a.status==='pendente'&&r>0){
     const di=descReposInfo(a);
     if(di&&di.teto>0)din+=fxBotao('neutro',"descontarReposicoes('"+id+"')",'💸 Descontar reposições (até 25%)');
   }
@@ -9759,7 +9593,7 @@ function renderFicha(){
   /* ajustes: somam saldo sem aula nem pagamento — longe dos botões de aula,
      e cada um pede confirmação */
   const ajustes=fxSecao('Ajustes de saldo','<p class="fic-nota">Somam saldo sem aula e sem pagamento. Pedem confirmação.</p><div class="fic-g2">'
-    +fxBotao('neutro',"addRepos('"+id+"')",BI.plus+'Anotar reposição')
+    +(creditosUnicos()?'':fxBotao('neutro',"addRepos('"+id+"')",BI.plus+'Anotar reposição'))
     +fxBotao('neutro',"addLocacao('"+id+"')",BI.keyplus+(loc?'+1h locação':'Começar locação'))+'</div>');
 
   /* pedagógico */

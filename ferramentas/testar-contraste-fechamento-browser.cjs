@@ -72,20 +72,20 @@ let count=0;async function check(name,fn){await fn();count++;console.log('✅ '+
   });
   await check(theme+' competência histórica usa valor oficial, não desconto atual',async()=>{
    const r=await p.evaluate(()=>{const a=DB.alunos.find(x=>x.id==='solo');a.descRepos={mes:'2026-10',valor:100,qtd:1};renderFechamento();return {total:fcDados(a,'2026-10').total,outro:fcDados(a,'2026-09').total,texto:fcTexto(a,'2026-10',fcDados(a,'2026-10'))};});
-   assert.equal(r.total,640);assert.equal(r.outro,735);assert.match(r.texto,/640/);assert.doesNotMatch(r.texto,/desconto/i);
+   assert.equal(r.total,640);assert.equal(r.outro,null);assert.match(r.texto,/640/);assert.doesNotMatch(r.texto,/desconto/i);
   });
   await check(theme+' saldo do cadastro e família sem cobrança duplicada',async()=>{
    assert.deepEqual(await p.evaluate(async()=>{document.getElementById('fc-aluno').value='pai';renderFechamento();openAlunoModal('pai');document.getElementById('a-mensalidade').value='1375';const r1=await saveAluno();openAlunoModal('filho');document.getElementById('a-plano').value='5';document.getElementById('a-creditos').value='4';document.getElementById('a-repos').value='3';return [r1,await saveAluno()];}),[true,true]);
    const r=await p.evaluate(()=>({t:document.getElementById('fech-export').innerText,d:fcDados(DB.alunos.find(x=>x.id==='pai'),'2026-10'),filho:DB.alunos.find(x=>x.id==='filho')}));
    assert.equal(r.d.total,1200);assert.equal(r.filho.mensalidade,0);assert.equal(r.filho.creditos,4);assert.match(r.t,/1200|1\.200/);assert.match(r.t,/Dependente Teste/i);
-   assert.match(r.t,/Créditos atuais do plano\s+4/i);assert.match(r.t,/Reposições guardadas\s+3/i);assert.match(r.t,/Total de aulas a usar\s+7/i);
+   assert.match(r.t,/Créditos disponíveis hoje/i);assert.match(r.t,/Dependente Teste\s+7/i);
    const unchanged=await p.evaluate(()=>{const antes=JSON.stringify(DB);renderFechamento();return antes===JSON.stringify(DB);});assert.ok(unchanged,'prévia não altera dados');
   });
   for(const width of [320,390,1280]){
    await p.setViewportSize({width,height:844});
    await p.evaluate(()=>{go('fech',document.createElement('button'));document.getElementById('fc-obs').value='Observação de teste com texto comprido para conferir leitura no celular.';renderFechamento();});
    await check(theme+' contraste do fechamento e conferência '+width,async()=>{
-    const a=await p.evaluate(auditInBrowser,'#fech-export *,#fech-conf *');
+    const a=await p.evaluate(auditInBrowser,'#fech-export *');
     assert.deepEqual(a.filter(x=>x.fail),[],JSON.stringify(a.filter(x=>x.fail)));
     assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
     assert.ok(await p.evaluate(()=>[...document.querySelectorAll('#fech-export .fx-linha')].every(e=>e.scrollWidth<=e.clientWidth+1)));
@@ -107,6 +107,30 @@ let count=0;async function check(name,fn){await fn();count++;console.log('✅ '+
    assert.equal(r.fill,r.color);const a=await p.evaluate(auditInBrowser,'#ov-aluno label');assert.deepEqual(a.filter(x=>x.fail),[]);
   });
   await p.evaluate(()=>closeModal('ov-aluno'));
+  await check(theme+' cadastro só créditos esconde reposição e preserva dados antigos',async()=>{
+   const r=await p.evaluate(async()=>{
+    const a=DB.alunos.find(x=>x.id==='solo');
+    a.mfitLink='https://example.test/ficha-existente';a.repos=2;a.reposValidade='lotes';a.reposModalidade='part';
+    const legado=()=>['a-repos-wrap','a-repos-regras'].every(id=>!document.getElementById(id).hidden);
+    openAlunoModal('solo');const legadoVisivel=legado();closeModal('ov-aluno');
+    DB.creditosUnicos={ts:Date.now()};
+    guardarVersoes=async()=>true;
+    openAlunoModal('solo');
+    document.getElementById('a-mais').open=true;
+    const regrasOcultas=['a-repos-regras','a-repos-wrap'].every(id=>document.getElementById(id).hidden&&getComputedStyle(document.getElementById(id)).display==='none');
+    const escolhas=[...document.querySelectorAll('#a-tipos button')].map(b=>b.textContent.trim());
+    const semAcessorios=!document.getElementById('a-mfit')&&!document.querySelector('#ov-aluno .cad-novo-pacote');
+    const rotulos=['#a-creditos-lbl','#a-credgrupo-wrap label','label[for="a-loccred"]'].map(sel=>document.querySelector(sel)?.textContent.trim());
+    document.getElementById('a-repos').value='99';document.getElementById('a-repos-modalidade').value='grupo';
+    document.getElementById('a-tel').value='11999900077';
+    const salvo=await saveAluno();
+    fichaId='solo';renderFicha();
+    const semAcoesAntigas=!/Anotar reposição|Usar reposição|Descontar reposições/.test(document.getElementById('fic-corpo').textContent);
+    fichaId=null;delete DB.creditosUnicos;
+    return {legadoVisivel,regrasOcultas,semAcessorios,escolhas,rotulos,salvo,semAcoesAntigas,dados:[a.repos,a.reposValidade,a.reposModalidade,a.mfitLink,a.tel]};
+   });
+   assert.deepEqual(r,{legadoVisivel:true,regrasOcultas:true,semAcessorios:true,escolhas:['Crédito particular','Crédito em grupo','Locação'],rotulos:['Créditos particulares','Créditos em grupo','Locação (horas)'],salvo:true,semAcoesAntigas:true,dados:[2,'lotes','part','https://example.test/ficha-existente','11999900077']});
+  });
   if(process.env.JV_VISUAL_LOG==='1'){
    for(const page of ['fech','fin','alunos']){
     await p.evaluate(page=>go(page,document.createElement('button')),page);

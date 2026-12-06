@@ -173,8 +173,8 @@ async function shot(p,theme,key,locator){
     assert.match(await p.locator('#ficha-aluno').textContent(),/Recebido/);
     assert.match(await p.locator('#ficha-aluno').textContent(),/500/);
     await p.evaluate(()=>{fecharFicha();go('fech',document.createElement('button'));document.getElementById('fc-aluno').value='solo';renderFechamento();});
-    assert.match(await p.locator('#fech-export').textContent(),/Saldo a pagar/);
-    assert.match(await p.locator('#fech-export').textContent(),/500/);
+    assert.match(await p.locator('#fech-export').textContent(),/Mensalidade/);
+    assert.match(await p.locator('#fech-export').textContent(),/800/);
     assert.equal(await p.evaluate(()=>publicacaoLegadaEnxuta({alunos:[alunoPublicado(DB.alunos[0])]}).alunos[0].pagamentoMensal),null);
     await p.evaluate(()=>go('dash',document.createElement('button')));
    });
@@ -342,11 +342,11 @@ async function shot(p,theme,key,locator){
      document.getElementById('fc-mes').value=mk;abrirFechamento();window.fechoTesteAnterior=prev;
     });
     const ids=()=>p.locator('#fc-aluno option').evaluateAll(es=>es.map(e=>e.value).filter(Boolean));
-    const fila=()=>p.locator('#fc-fila .fq-nome').evaluateAll(es=>es.map(e=>e.dataset.aluno));
+    const fila=()=>p.locator('#fmc-lista [data-aluno]').evaluateAll(es=>es.map(e=>e.dataset.aluno));
     assert.deepEqual(await ids(),['a-parcial','exato-parcial','pago','exato-quitado','z-pendente']);
-    assert.deepEqual(await fila(),['a-parcial','exato-parcial','z-pendente']);
+    assert.deepEqual(await fila(),['a-parcial','exato-parcial','pago','exato-quitado','z-pendente']);
     assert.equal(await p.evaluate(()=>JSON.stringify(DB)),await p.evaluate(()=>window.fechoTesteAntes));
-    await contrast(p,'#fc-fila *');await shot(p,theme,'fechamento-filtrado','#pg-fech');
+    await contrast(p,'#fmc-lista *');await shot(p,theme,'fechamento-filtrado','#pg-fech');
     await p.evaluate(()=>{
      escolherFech('a-parcial');
      DB.alunos.find(a=>a.id==='a-parcial').status='pago';renderAll();
@@ -359,7 +359,7 @@ async function shot(p,theme,key,locator){
      document.getElementById('fc-mes').dispatchEvent(new Event('change'));
     });
     assert.deepEqual(await ids(),['a-parcial','exato-parcial','pago','exato-quitado','z-pendente']);
-    assert.deepEqual(await fila(),['a-parcial','pago','exato-quitado','z-pendente'],'mês anterior quitado por recibo sai da fila; não presume outros pagamentos');
+    assert.deepEqual(await fila(),['a-parcial','exato-parcial','pago','exato-quitado','z-pendente'],'a lista única mantém alunos visíveis sem presumir pagamento histórico');
     await p.evaluate(()=>{DB=JSON.parse(window.fechoDBAntes);document.getElementById('fc-mes').value=monthKey();abrirFechamento();});
    });
    await check(theme+': nuvem confirmada fica discreta; detalhes permanecem em Segurança e dados',async()=>{
