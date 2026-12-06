@@ -49,11 +49,16 @@ async function contrast(p){return p.evaluate(()=>{
     const allIssues=[];
     for(const mode of ['contas','invest']){
       await p.evaluate(m=>setMode(m),mode);
-      const ids=await p.locator('#tabs button[data-id]').evaluateAll(es=>es.map(e=>e.dataset.id));
-      ok(mode+': todas as abas numa faixa só, sem função duplicada',await p.locator('#tabs>button').count()===ids.length&&ids.length===new Set(ids).size&&ids.length===(mode==='contas'?15:12));
+      const nav=['#mobile-nav','#despesas-links','#more-links'];
+      const ids=await p.locator(nav.map(s=>s+' button[data-id]').join(',')).evaluateAll(es=>es.map(e=>e.dataset.id));
+      const expected=await p.evaluate(m=>(m==='contas'?TABS_CONTAS:TABS_INVEST).concat(TABS_SHARED).map(x=>x[0]),mode);
+      assert.deepEqual(ids.slice().sort(),expected.sort());
+      ok(mode+': todos os destinos no menu, sem duplicatas',await p.locator('#mobile-nav>button:visible').count()===(mode==='contas'?4:5));
       for(const id of ids){
-        const btn=p.locator('#tabs button[data-id="'+id+'"]');
-        await btn.click();
+        const tab=' button[data-id="'+id+'"]',primary=p.locator(nav[0]+tab),despesas=p.locator(nav[1]+tab);
+        if(await primary.count())await primary.click();
+        else if(await despesas.count()){await p.locator('#mobile-nav .jk-despesas-nav').click();await despesas.click();}
+        else{await p.locator('#more-button').click();await p.locator(nav[2]+tab).click();}
         ok(mode+' / '+id,await p.locator('section[data-tab="'+id+'"].on').isVisible()&&await p.locator('section[data-tab].on').count()===1);
         allIssues.push(...(await contrast(p)).map(x=>({page:id,...x})));
       }
@@ -72,20 +77,20 @@ async function contrast(p){return p.evaluate(()=>{
     await p.evaluate(()=>{openFalar();document.getElementById('fl-texto').value='gastei 40 reais de uber';onFalarTexto(1);falarLancar();});
     ok('Não duplica o mesmo lançamento',await p.evaluate(()=>D.contas.transacoes.length)===before+1);
     const shared=await p.evaluate(()=>JSON.parse(decodeURIComponent(escape(atob(shareURL().split('#d=')[1])))));
-    ok('Link de compartilhamento preservado, sem campo de senha',shared.contas.transacoes.length===before+1&&await p.locator('input[type=password]').count()===0);
-    const data=await p.evaluate(()=>JSON.parse(JSON.stringify(D)));data.nomes.preta='Teste de sincronização';remote={updatedAt:Date.now(),data:JSON.stringify(data)};
+    ok('Link de compartilhamento preservado, sem campo de senha',shared.contas.transacoes.length===before+1&&!shared.cloud.url&&!('password' in shared.cloud)&&!('apiKey' in shared.cloud));
+    const data=await p.evaluate(()=>{D.nomes.preta='Teste de sincronização';return syncData();});remote={updatedAt:Date.now(),data:JSON.stringify(data)};
     await p.evaluate(()=>{document.getElementById('cl-url').value='https://familia-teste.invalid/jk.json';document.getElementById('cl-on').checked=true;cloudApply();});
-    await p.waitForFunction(()=>cloudReadyUrl===D.cloud.url);
+    await p.waitForFunction(()=>cloudSync?.url===D.cloud.url);
     ok('Conectar busca primeiro: nenhuma escrita automática',requests.every(x=>x==='GET')&&await p.evaluate(()=>D.nomes.preta==='Teste de sincronização'));
     await p.evaluate(()=>cloudPush());ok('Enviar explícito funciona após sincronizar',requests.at(-1)==='PUT');
     denied=true;requests=[];
     await p.evaluate(()=>{document.getElementById('cl-url').value='https://familia-teste.invalid/negado.json';cloudApply();});
-    await p.waitForFunction(()=>document.getElementById('cl-status').textContent.includes('403'));
+    await p.waitForFunction(()=>document.getElementById('cl-status').textContent.includes('recusou o acesso'));
     await p.evaluate(()=>schedulePush());
-    ok('Erro de acesso preserva dados e bloqueia envio automático',await p.evaluate(()=>cloudReadyUrl===''&&D.nomes.preta==='Teste de sincronização')&&requests.every(x=>x==='GET'));
+    ok('Erro de acesso preserva dados e bloqueia envio automático',await p.evaluate(()=>cloudSync===null&&D.nomes.preta==='Teste de sincronização')&&requests.every(x=>x==='GET'));
     denied=false;remote=null;requests=[];
     await p.evaluate(()=>{document.getElementById('cl-url').value='https://familia-teste.invalid/vazio.json';cloudApply();});
-    await p.waitForFunction(()=>document.getElementById('cl-status').textContent.includes('nuvem vazia'));
+    await p.waitForFunction(()=>document.getElementById('cl-status').textContent.includes('Nuvem vazia'));
     ok('Nuvem vazia não substitui dados nem envia exemplos',requests.every(x=>x==='GET')&&await p.evaluate(()=>D.contas.transacoes.length)===before+1);
     await p.evaluate(()=>{document.getElementById('cl-on').checked=false;cloudApply();});
     ok('Sem exceções durante os fluxos',errors.length===0);

@@ -49,7 +49,7 @@ const CASOS=[
 ['PAG*JOSEDASILVA',-30,'Outros'],['PAGSEGURO *ACAI',-25,'Alimentação'],['SUMUP *SORVETERIA',-18,'Alimentação'],
 ['STONE*BAR DO ZE',-60,'Alimentação'],['CIELO*LANCHONETE',-30,'Alimentação'],
 ['PAGAMENTO FATURA CARTAO',-3000,'Cartão de crédito','cartao'],['PGTO FATURA NUBANK',-2500,'Cartão de crédito','cartao'],
-['APLICACAO CDB',-1000,'Outros','invest'],['RESGATE TESOURO DIRETO',1000,'Entradas'],['PIX RECEBIDO ALUNO EXEMPLO',300,'Entradas'],
+['APLICACAO CDB',-1000,'Outros','invest'],['RESGATE TESOURO DIRETO',1000,'Entradas','resgate'],['PIX RECEBIDO ALUNO EXEMPLO',300,'Entradas'],
 ['SALARIO',5000,'Entradas'],['RENDIMENTO POUPANCA',12,'Entradas'],
 ['GAS NATURAL COMPAGAS',-90,'Moradia'],['GASOLINA',-200,'Combustível'],['NET SERVICOS',-130,'Moradia'],['NETSHOES',-200,'Compras'],
 ['MC DONALDS',-40,'Alimentação'],['BURGER KING',-45,'Alimentação'],['STARBUCKS',-25,'Alimentação'],['CAFE DO PONTO',-12,'Alimentação'],
@@ -225,6 +225,73 @@ Compra no débito R$ 60,50`,
     ok('conta do Nubank com "Pagamento de fatura": não vira fatura e entradas continuam entradas',
       !conta.fat&&conta.v[0]===250&&conta.v[2]===180&&conta.fonte.every(f=>f==='conta'),conta);
 
+    const mixed=await p.evaluate(()=>{
+      const raw='<STMTRS><BANKID>001<ACCTID>1111<STMTTRN><DTPOSTED>20261129<TRNAMT>999<FITID>a<NAME>Crédito em conta</STMTTRN>'+
+        '<STMTTRN><DTPOSTED>20261130<TRNAMT>500<FITID>b<NAME>RESGATE CDB</STMTTRN></STMTRS>'+
+        '<CCSTMTRS><BANKID>001<ACCTID>2222<STMTTRN><DTPOSTED>20261130<TRNAMT>-123<FITID>c<NAME>SUPERMERCADO CONDOR</STMTTRN>'+
+        '<STMTTRN><DTPOSTED>20261130<TRNAMT>23<FITID>d<NAME>ESTORNO SUPERMERCADO</STMTTRN></CCSTMTRS>';
+      showExtratoPreview(parseOFX(raw),raw);
+      const out=extratoTxns.map(x=>[x.amount,x.fonte,x.tipo,txIgnorado(x)]);
+      document.getElementById('ex-fatura').checked=false;applyExtrato();
+      const after=extratoTxns.map(x=>[x.amount,x.fonte,x.tipo,txIgnorado(x)]);
+      closeExtrato();return {out,after};
+    });
+    const expected=[[999,'conta','normal',false],[500,'conta','resgate',true],[-123,'cartao','normal',false],[23,'cartao','estorno',true]];
+    ok('OFX misto preserva sinal e origem por linha; estorno e resgate não entram em receita',
+      JSON.stringify(mixed.out)===JSON.stringify(expected)&&JSON.stringify(mixed.out)===JSON.stringify(mixed.after),mixed);
+    const aporte=await p.evaluate(()=>{
+      D.contas.nomesInvest=['CORRETORA EXEMPLO'];D.contas.limiteAporte=2500;
+      const csv='Data;Descrição;Valor\n30/11/2026;PIX APLICAÇÃO CORRETORA EXEMPLO;-3000,00\n30/11/2026;PIX CORRETORA EXEMPLO;-3500,00';
+      showExtratoPreview(parseCSV(csv),csv);
+      const before=extratoTxns.map(x=>[x.tipo,x.aporte]);
+      exAporteEscolha(1,'cartao');const fatura=extratoTxns[1].tipo;
+      exAporteEscolha(1,'invest');const confirmado=extratoTxns[1].aporte;
+      D.contas.nomesInvest=[];closeExtrato();return {before,fatura,confirmado};
+    });
+    ok('Aporte explícito acima do corte é aporte; transferência sem descrição pede escolha',
+      JSON.stringify(aporte.before)==='[["invest",true],["revisao",false]]'&&aporte.fatura==='cartao'&&aporte.confirmado,aporte);
+
+    const conciliacao=await p.evaluate(()=>{
+      const before=structuredClone(D.contas.transacoes);
+      D.contas.transacoes=[
+        {_k:'compra-teste',date:'01/11/2026',mes:'nov/26',amount:-100,cat:'Mercado',pes:'ambos',desc:'Mercado Exemplo',fonte:'cartao',bankScope:'teste-1'},
+        {_k:'estorno-teste',date:'01/12/2026',mes:'dez/26',amount:30,cat:'Mercado',nc:true,desc:'Estorno Mercado',tipoMovimento:'estorno',bankScope:'teste-1'},
+        {_k:'estorno-demais',date:'02/12/2026',mes:'dez/26',amount:80,cat:'Mercado',nc:true,desc:'Estorno Mercado',tipoMovimento:'estorno',bankScope:'teste-1'},
+        {_k:'outra-conta',date:'02/12/2026',mes:'dez/26',amount:10,cat:'Mercado',nc:true,desc:'Estorno Mercado',tipoMovimento:'estorno',bankScope:'teste-2'}
+      ];
+      abrirVinculoEstorno(1);document.getElementById('estorno-compra').value='0';vincularEstorno();
+      const all=D.contas.transacoes,liquido=txSoma(all),dividido=gastoPessoa(all,'preto');
+      abrirVinculoEstorno(2);const excede=document.getElementById('estorno-compra').options.length===1;
+      document.getElementById('estorno-dialog').close();
+      abrirVinculoEstorno(3);const separado=document.getElementById('estorno-compra').options.length===1;
+      document.getElementById('estorno-dialog').close();
+      abrirVinculoEstorno(1);desvincularEstorno();
+      const original=txSoma(all)[0].amount;
+      const out={liquido:liquido[0].amount,entradas:liquido.filter(t=>t.amount>0).length,dividido,excede,separado,original,compra:all[0].amount};
+      D.contas.transacoes=before;renderCategorias();return out;
+    });
+    ok('Estorno parcial abate no mês da compra, respeita divisão e não vira receita; excesso e outra conta bloqueados',
+      conciliacao.liquido===-70&&conciliacao.dividido===35&&conciliacao.entradas===0&&conciliacao.excede&&conciliacao.separado&&conciliacao.original===-100&&conciliacao.compra===-100,conciliacao);
+    const faturas=await p.evaluate(()=>{
+      const saved={cards:D.contas.cartoes,pagos:D.contas.pagos,mes:D.contas.mesSel,lista:D.patrimonio.faturasPendentes,hist:D.patrimonio.hist};
+      D.contas.cartoes=[{id:'cartao-teste',nome:'Cartão teste',valor:600,_inicio:'2026-11',_mudancas:{'2026-12':{valor:400}}}];
+      D.contas.pagos={};D.contas.mesSel='2026-12';D.patrimonio.faturasPendentes=[];
+      D.patrimonio.hist=[{mes:'nov/26',invest:1000,bens:1000,dividas:600,liquido:1400}];
+      renderFaturasAnteriores();const antes=cartaoAberto();
+      const setField=(k,val)=>document.getElementById(k).value=val;
+      setField('pat-fatura-cartao','cartao-teste');setField('pat-fatura-mes','2026-11');setField('pat-fatura-valor','250');registrarFaturaAnterior();
+      const adicionado=cartaoAberto();
+      setField('pat-fatura-valor','200');registrarFaturaAnterior();const atualizado=cartaoAberto();
+      const n=D.patrimonio.faturasPendentes.length;
+      D.contas.mesSel='2026-11';const semDuplicar=cartaoAberto();D.contas.mesSel='2026-12';
+      const confirmAntes=window.confirm;window.confirm=()=>true;try{encerrarFaturaAnterior(0);}finally{window.confirm=confirmAntes;}
+      const encerrada=cartaoAberto(),hist=D.patrimonio.hist[0].liquido;
+      D.contas.cartoes=saved.cards;D.contas.pagos=saved.pagos;D.contas.mesSel=saved.mes;D.patrimonio.faturasPendentes=saved.lista;D.patrimonio.hist=saved.hist;
+      return {antes,adicionado,atualizado,n,semDuplicar,encerrada,hist};
+    });
+    ok('Fatura anterior confirmada entra no patrimônio uma vez, não altera foto antiga e sai ao encerrar',
+      faturas.antes===400&&faturas.adicionado===650&&faturas.atualizado===600&&faturas.n===1&&faturas.semDuplicar===600&&faturas.encerrada===400&&faturas.hist===1400,faturas);
+
     /* 4. nada é gravado sem tocar em Salvar; salvar não duplica */
     const grav=await p.evaluate(()=>{
       const csv='date,title,amount\n2026-10-03,Loja Exemplo - Parcela 1/4,100.00\n2026-10-05,Ifood,40.00';
@@ -340,6 +407,60 @@ Compra no débito R$ 60,50`,
       exApplyPago();return {tags,paga:luz?pagoGet(luz.id):null};});
     ok('"COPEL" no extrato é reconhecida como a conta de Luz; gasolina não vira a conta do gás',/^Luz/.test(fixa.tags[0])&&fixa.tags[1]==='',fixa);
     ok('"✓ Marcar contas pagas" marca a Luz pela COPEL',fixa.paga===true,fixa);
+    const combinado=await p.evaluate(()=>{
+      D.contas.transacoes=[];D.contas.catMemory={};D.contas.pesMemory={};
+      const csv='Data;Estabelecimento;Portador;Valor;Parcela\n30/11/2026;SUPERMERCADO CONDOR;KASSIANA EXEMPLO;R$ 123,00;-';
+      showExtratoPreview(parseCSV(csv),csv,'csv');
+      const reconhecido=extratoTxns[0].pes;
+      exSetLinha(0,'cat','Serviços');exSetLinha(0,'pes','preto');exSaveTx();
+      const raw='<STMTRS><BANKID>001<ACCTID>1111<STMTTRN><DTPOSTED>20261130<TRNAMT>-123<FITID>c<NAME>SUPERMERCADO CONDOR</STMTTRN></STMTRS>'+
+        '<CCSTMTRS><BANKID>001<ACCTID>2222<STMTTRN><DTPOSTED>20261130<TRNAMT>-123<FITID>c<NAME>SUPERMERCADO CONDOR</STMTTRN>'+
+        '<STMTTRN><DTPOSTED>20261130<TRNAMT>-123<FITID>c2<NAME>SUPERMERCADO CONDOR</STMTTRN>'+
+        '<STMTTRN><DTPOSTED>20261201<TRNAMT>23<FITID>d<NAME>ESTORNO SUPERMERCADO</STMTTRN></CCSTMTRS>';
+      showExtratoPreview(parseOFX(raw),raw,'ofx');
+      exAllowDuplicate(2,true);exSetLinha(3,'cat','Serviços');exSetLinha(3,'pes','preta');
+      const prev=extratoTxns.map(x=>[x.tipo,x.fonte,x.duplicate,!!x.jaTem,x.amount]);
+      exSaveTx();const salvos=D.contas.transacoes.map(t=>[t.formato,t.portador,t.pes,t.cat,t.tipoMovimento]);
+      abrirVinculoEstorno(3);
+      const alvo=Array.from(document.getElementById('estorno-compra').options).find(o=>o.value==='2');
+      if(alvo){document.getElementById('estorno-compra').value=alvo.value;vincularEstorno();}
+      const liquidos=txSoma(D.contas.transacoes).map(t=>[t.mes,t.amount]);
+      return {reconhecido,prev,salvos,liquidos};
+    });
+    ok('Integração: portador e edição sobrevivem, OFX misto não confunde débito com compra de cartão, duplicata é revisável e estorno abate no mês original',
+      combinado.reconhecido==='preta'&&combinado.prev[0][2]===''&&combinado.prev[1][2]==='possible'&&combinado.prev[1][3]&&
+      !combinado.prev[2][3]&&combinado.prev[3][0]==='estorno'&&combinado.salvos[0].join()==='csv,preta,preto,Serviços,normal'&&
+      combinado.salvos[3][0]==='ofx'&&combinado.salvos[3][2]==='preta'&&combinado.liquidos.length===3&&combinado.liquidos.some(r=>r[0]==='nov/26'&&r[1]===-100),combinado);
+    const homonimos=await p.evaluate(()=>{
+      D.contas.transacoes=[];D.contas.catMemory={};D.contas.pesMemory={};
+      const csv='Data;Estabelecimento;Portador;Valor;Parcela\n30/11/2026;SUPERMERCADO CONDOR;KASSIANA EXEMPLO;R$ 123,00;-\n30/11/2026;SUPERMERCADO CONDOR;JOAO EXEMPLO;R$ 123,00;-';
+      showExtratoPreview(parseCSV(csv),csv,'csv');
+      const prev=extratoTxns.map(x=>x.jaTem);
+      exSaveTx();return {prev,gravados:D.contas.transacoes.map(x=>x.portador)};
+    });
+    ok('Cartões de titulares diferentes: mesmo nome, dia e valor não escondem nenhuma compra',
+      !homonimos.prev.some(Boolean)&&homonimos.gravados.join()==='preta,preto',homonimos);
+    await p.evaluate(()=>{
+      D.contas.transacoes=[];D.contas.nomesInvest=['CORRETORA EXEMPLO'];
+      showExtratoPreview([
+        {date:'01/12/2026',desc:'DESCRIÇÃO EXTENSA COM NOMEDEESTABELECIMENTOEXCEPCIONALMENTELONGO',amount:-999999999.99},
+        {date:'02/12/2026',desc:'PIX CORRETORA EXEMPLO',amount:-3500}
+      ],'Extrato da conta','csv');
+    });
+    for(const width of [320,375,390,430]){
+      await p.setViewportSize({width,height:844});
+      const layout=await p.evaluate(()=>{
+        const table=document.getElementById('tbl-extrato'),clip=table.parentElement;
+        const elems=[...table.querySelectorAll('.ex-sel select,.ex-transfer select,.ex-desc,td:last-child')];
+        const cells=elems.filter(e=>{const b=e.getBoundingClientRect();return b.width>0&&
+          (b.left<-1||b.right>innerWidth+1||e.scrollWidth>e.clientWidth+2||
+          (e.tagName==='SELECT'&&parseFloat(getComputedStyle(e).fontSize)<16));})
+          .map(e=>[e.tagName,e.className,e.textContent.slice(0,55),e.clientWidth,e.scrollWidth]);
+        return {cells,overflow:clip.scrollWidth>clip.clientWidth+2,controlCount:table.querySelectorAll('select').length};
+      });
+      ok('Prévia de importação a '+width+' px: rótulos, valor longo e campos sem corte',!layout.cells.length&&!layout.overflow&&layout.controlCount>=5,layout);
+    }
+    await p.evaluate(()=>closeExtrato());
     ok('sem erros de JavaScript',!errors.length,errors);
   }finally{await browser.close();server.close();}
   console.log('\n'+pass+' verificações de extratos e categorias · '+fail+' falha(s)');

@@ -354,24 +354,30 @@ table.tbl.livre td:last-child{width:42%}
 <section data-tab="c-painel">
 
   <div class="summary-grid">
-    <button class="summary-card highlight" onclick="document.getElementById('due-card').scrollIntoView({behavior:'smooth',block:'start'})"><span class="summary-label" id="ch-eyebrow">A pagar</span><strong class="bignum" id="ch-apagar">—</strong><small>Contas ainda em aberto</small></button>
-    <button class="summary-card" onclick="abrirComposicao()"><span class="summary-label"><span class="metric-icon" data-icon="casa"></span>Contas do mês</span><strong id="ch-total">—</strong><small>Casa + pessoais</small></button>
-    <details class="income-details"><summary>Renda e previsão de saldo</summary><div class="income-metrics">    <button class="summary-card" onclick="irPara('c-conselhos')"><span class="summary-label"><span class="metric-icon" data-icon="analise"></span>Saldo previsto</span><strong id="ch-saldo">—</strong><small id="ch-saldo-hint">Renda menos contas</small></button>
-    <button class="summary-card" onclick="irPara('c-conselhos')"><span class="summary-label"><span class="metric-icon" data-icon="recebidos"></span>Renda prevista</span><strong id="ch-renda">—</strong><small>Mensal cadastrada</small></button></div></details>
+    <button type="button" class="summary-card" onclick="abrirTotalMes('previsto')"><span class="summary-label">Previsto</span><strong id="ch-total">—</strong></button>
+    <button type="button" class="summary-card" onclick="abrirTotalMes('pago')"><span class="summary-label">Pago</span><strong id="ch-pago">—</strong></button>
+    <button type="button" class="summary-card highlight" onclick="abrirTotalMes('aberto')"><span class="summary-label" id="ch-eyebrow">A pagar</span><strong class="bignum" id="ch-apagar">—</strong></button>
+
   </div>
-  <div class="month-progress"><div class="progress-caption"><span>Mês organizado</span><b><span id="ch-percent">0%</span> pago</b></div><div class="progressbar"><i id="ch-bar" style="width:0%"></i></div><div class="paid-caption"><span>Já pago</span><span id="ch-pago">—</span></div></div>
+  <div class="month-progress"><div class="progress-caption"><span>Contas da casa e pessoais</span><b><span id="ch-percent">0%</span> pago</b></div><div class="progressbar"><i id="ch-bar" style="width:0%"></i></div><p class="note">Toque num valor para conferir os lançamentos.</p></div>
   <div class="dashboard-columns">
     <div>
       <div class="card due-card" id="due-card"><div class="section-heading"><h2>Próximos pagamentos</h2></div><p class="sub">Casa, pessoais e empresas · em ordem de vencimento</p><div id="dueList"></div><button type="button" class="text-button" onclick="baixarAgendaVenc()">📅 Lembrar na agenda do celular</button><p class="note" id="agenda-nota">Cria um arquivo de agenda com o dia de cada conta: o celular avisa na véspera e no dia, mesmo com o app fechado. Vai só o nome e o dia — nenhum valor.</p></div>
 
-      <details class="import-panel" id="import-panel"><summary>Importar extrato</summary><div class="import-options"><button class="iconbtn" onclick="pickExtrato()">Arquivo OFX / CSV</button><button class="iconbtn" onclick="openPasteExtrato()">Colar texto</button><button class="iconbtn" onclick="pickFotoExtrato()">Foto do extrato</button></div><p class="note">Confira os lançamentos antes de salvar.</p></details>
+
     </div>
     <div>
-      <details class="house-split" id="month-breakdown"><summary>Composição das contas do mês</summary><div id="month-breakdown-list"></div></details>
+      <div class="card jk-composicao" id="month-breakdown"><h2>Composição do previsto</h2><p class="note">Casa e contas pessoais. Cartões e empresas ficam separados em Despesas.</p><div id="jk-composicao-bar" class="jk-composicao-bar" aria-hidden="true"></div><div id="month-breakdown-list"></div></div>
+      <button type="button" class="summary-card jk-recebido" onclick="irPara('c-recebidos')"><span class="summary-label">Recebido no mês</span><strong id="ch-recebido">—</strong><small>Entradas registradas</small></button>
       <details class="house-split"><summary>Divisão das contas da casa</summary><div class="split"><div><div class="k" id="ch-nome-preta">Kassiana</div><div class="v goldc" id="ch-preta">—</div></div><div><div class="k" id="ch-nome-preto">João</div><div class="v goldc" id="ch-preto">—</div></div></div><button class="text-button" onclick="irPara('c-casa')">Ajustar divisão ›</button></details>
-      <div class="grid two dashboard-charts"><div class="card"><h2>Por grupo</h2><p class="sub">Inclui as empresas</p><div class="chartbox" style="height:220px"><canvas id="grupoChart"></canvas></div></div><div class="card"><h2>Pagamentos</h2><p class="sub">Casa e contas pessoais</p><div class="chartbox" style="height:220px"><canvas id="pagoChart"></canvas></div></div></div>
+
     </div>
   </div>
+  <details class="income-details"><summary>Renda e previsão de saldo</summary><div class="income-metrics">
+      <button class="summary-card" onclick="irPara('c-conselhos')"><span class="summary-label">Saldo previsto</span><strong id="ch-saldo">—</strong><small id="ch-saldo-hint">Renda menos contas</small></button>
+      <button class="summary-card" onclick="irPara('c-conselhos')"><span class="summary-label">Renda prevista</span><strong id="ch-renda">—</strong><small>Mensal cadastrada</small></button>
+    </div></details>
+  <details class="import-panel" id="import-panel"><summary>Importar extrato</summary><div class="import-options"><button class="iconbtn" onclick="pickExtrato()">Arquivo OFX / CSV</button><button class="iconbtn" onclick="openPasteExtrato()">Colar texto</button><button class="iconbtn" onclick="pickFotoExtrato()">Foto do extrato</button></div><p class="note">Confira os lançamentos antes de salvar.</p></details>
 </section>
 
 <section data-tab="c-casa">
@@ -478,6 +484,18 @@ table.tbl.livre td:last-child{width:42%}
     <p class="note">A taxa é o juro <b>ao mês</b> que o banco cobra — está no contrato ou no app do banco. Com ela o app calcula em quantos meses a dívida acaba e quanto de juro ainda será pago. Se aparecer “nunca quita”, a parcela não cobre nem os juros.</p>
   </div>
 
+  <div class="card">
+    <h2>Faturas de meses anteriores</h2>
+    <p class="note">Registre só o saldo que ainda está em aberto e não veio na fatura atual nem foi incluído em outra dívida.</p>
+    <form class="row" onsubmit="event.preventDefault();registrarFaturaAnterior()">
+      <label>Cartão <select id="pat-fatura-cartao" required></select></label>
+      <label>Mês da fatura <input id="pat-fatura-mes" type="month" required></label>
+      <label>Saldo separado (R$) <input id="pat-fatura-valor" type="number" min="0.01" step="0.01" required></label>
+      <button class="iconbtn" type="submit">Registrar saldo</button>
+    </form>
+    <p class="note" role="status" id="pat-fatura-aviso"></p>
+    <div class="scroll"><table class="tbl" id="pat-faturas-lista"></table></div>
+  </div>
   <div class="card">
     <h2>Evolução</h2><div class="sub">Feche o mês para guardar uma foto do patrimônio e acompanhar a linha subir.</div>
     <div class="chartbox" id="pat-chartbox" style="display:none"><canvas id="patChart"></canvas></div>
@@ -593,9 +611,9 @@ table.tbl.livre td:last-child{width:42%}
       <label style="margin-top:14px">Contas de investimento (uma por linha)</label>
       <textarea id="nomes-invest" rows="3" style="width:100%;background:var(--surface2);border:1px solid var(--line);color:var(--text);font-family:inherit;font-size:12.5px;padding:8px;border-radius:9px" oninput="setNomesInvest(this.value)"></textarea>
       <div class="hint">O PIX que sai da conta para <b>cá</b> não é gasto: é <b>aporte</b>. Fica anotado na aba Aportes e entra na coluna “aportado” da evolução mensal — é o que separa o que rendeu do que você pôs lá dentro. Escreva o nome como ele aparece no extrato (o seu nome completo, a corretora, o que for).</div>
-      <label style="margin-top:14px">Acima de quanto é pagamento de fatura (R$)</label>
+      <label style="margin-top:14px">Valor a partir do qual revisar a transferência (R$)</label>
       <input id="lim-aporte" type="number" step="50" class="cell" style="max-width:160px;text-align:left" oninput="setLimiteAporte(this.value)">
-      <div class="hint" id="lim-aporte-hint">O pagamento da fatura do cartão sai da mesma conta e para o mesmo nome do aporte — o que separa os dois é o tamanho. Abaixo do corte vira aporte; acima vira <b>pagamento de fatura</b>, fora da soma (as compras já vieram da própria fatura).</div>
+      <div class="hint" id="lim-aporte-hint">A partir desse valor, uma transferência para a corretora sem identificação clara pede revisão. O valor sozinho não distingue aporte de pagamento de fatura.</div>
       <label style="margin-top:14px">Minhas regras — <i>trecho do nome</i> = <i>categoria</i> (uma por linha)</label>
       <textarea id="regras-txt" rows="6" style="width:100%;background:var(--surface2);border:1px solid var(--line);color:var(--text);font-family:inherit;font-size:12.5px;padding:8px;border-radius:9px" oninput="setMinhasRegras(this.value)"></textarea>
       <div class="hint" id="regras-hint">Para o que só você sabe o que é: <code>fulano da silva = Empresa</code>. Vale para as próximas importações também. Corrigir a categoria de um lançamento na lista abaixo cria a regra sozinho.</div>
@@ -889,8 +907,24 @@ table.tbl.livre td:last-child{width:42%}
 <nav class="mobile-nav" id="mobile-nav" aria-label="Navegação rápida"></nav>
 <dialog id="more-dialog" class="more-dialog"><div class="sheet-heading"><h2 id="more-title">Mais opções</h2><button class="iconbtn" onclick="document.getElementById('more-dialog').close()" aria-label="Fechar menu">×</button></div><div id="more-links"></div></dialog>
 
+<dialog id="despesas-dialog" class="more-dialog jk-gold-dialog" aria-labelledby="despesas-title"><div class="sheet-heading"><h2 id="despesas-title">Despesas</h2><button class="iconbtn" onclick="document.getElementById('despesas-dialog').close()" aria-label="Fechar Despesas">×</button></div><div id="despesas-links"></div></dialog>
+<dialog id="total-mes-dialog" class="more-dialog jk-gold-dialog" aria-labelledby="total-mes-title"><div class="sheet-heading"><h2 id="total-mes-title">Contas do mês</h2><button class="iconbtn" onclick="document.getElementById('total-mes-dialog').close()" aria-label="Fechar contas do mês">×</button></div><p class="note" id="total-mes-meta"></p><div id="total-mes-list"></div></dialog>
 <dialog id="entry-dialog" class="more-dialog"><div class="sheet-heading"><h2>Novo lançamento</h2><button class="iconbtn" onclick="document.getElementById('entry-dialog').close()" aria-label="Fechar lançamento">×</button></div><div class="entry-options" id="entry-options"></div></dialog>
 <div id="undo-toast" class="undo-toast" role="status" hidden><span id="undo-message"></span><button class="iconbtn" onclick="undoLatest()">Desfazer</button><button class="iconbtn" onclick="openTrash()">Ver lixeira</button><button class="iconbtn" onclick="this.parentElement.hidden=true" aria-label="Fechar aviso">×</button></div>
+<dialog id="estorno-dialog" class="more-dialog" aria-labelledby="estorno-titulo">
+  <h2 id="estorno-titulo">Vincular estorno à compra</h2>
+  <p class="note" id="estorno-texto"></p>
+  <form onsubmit="event.preventDefault();vincularEstorno()">
+    <label for="estorno-compra">Compra original</label>
+    <select id="estorno-compra" required></select>
+    <p id="estorno-aviso" class="note" role="status"></p>
+    <div class="row">
+      <button class="iconbtn primary" type="submit">Confirmar vínculo</button>
+      <button class="iconbtn" id="estorno-desvincular" type="button" onclick="desvincularEstorno()">Desvincular</button>
+      <button class="iconbtn" type="button" onclick="document.getElementById('estorno-dialog').close()">Cancelar</button>
+    </div>
+  </form>
+</dialog>
 <dialog id="trash-dialog" class="more-dialog"><div class="sheet-heading"><h2>Lixeira</h2><button class="iconbtn" onclick="document.getElementById('trash-dialog').close()" aria-label="Fechar lixeira">×</button></div><p class="note">Até 20 exclusões recentes. Restaurar traz de volta somente os itens excluídos, preservando as outras alterações.</p><div id="trash-list"></div></dialog>
 <div id="ocrToast" style="display:none;position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:var(--surface2);border:1px solid var(--line);color:var(--text);padding:10px 16px;border-radius:22px;font-size:13px;z-index:60;box-shadow:0 8px 24px -8px rgba(0,0,0,.6)"></div>
 
@@ -947,7 +981,7 @@ table.tbl.livre td:last-child{width:42%}
       <select id="ex-mes-sem" class="cell txt" onchange="exSetMesSemData(this.value)"></select>
       <div class="hint" id="ex-semdata-hint"></div>
     </div>
-    <label style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);margin:2px 0 4px;cursor:pointer"><input type="checkbox" id="ex-fatura" onchange="exToggleFatura()" style="width:auto"> É fatura de cartão — tratar tudo como gasto</label>
+    <label style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);margin:2px 0 4px;cursor:pointer"><input type="checkbox" id="ex-fatura" onchange="exToggleFatura()" style="width:auto"> É fatura de cartão (para arquivos sem indicação de origem)</label>
     <label style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);margin:0 0 4px;cursor:pointer"><input type="checkbox" id="ex-cartao" checked onchange="exToggleFatura()" style="width:auto"> Não contar pagamento de fatura do cartão <span class="tag">as compras já estão em Cartões</span></label>
     <label style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);margin:0 0 8px;cursor:pointer"><input type="checkbox" id="ex-invest" checked onchange="exToggleFatura()" style="width:auto"> Não contar investimento / transferência minha <span class="tag">não é gasto</span></label>
     <div class="field" style="margin:2px 0 10px">
@@ -1101,8 +1135,32 @@ function valorDe(t,quem){
    A categoria é o próprio controle: pôr um lançamento em "Cartão de crédito"
    tira ele da soma, e tirar de lá devolve. Sem caixinha escondida. */
 const CAT_FORA_DA_SOMA=["Cartão de crédito"];
-function naoSoma(t){return !!(t&&(t.nc===true||CAT_FORA_DA_SOMA.includes(t.cat)));}
-function txSoma(txs){return (txs||[]).filter(t=>!naoSoma(t));}
+function naoSoma(t){return !!(t&&(t.nc===true||t.estornoDe||CAT_FORA_DA_SOMA.includes(t.cat)));}
+function centavos(valor){const v=Number(valor);return Number.isFinite(v)?Math.round(v*100):0;}
+function idMov(t){return t?._k||t?.id||'';}
+function estornoElegivel(e,t){
+  return (e?.tipoMovimento==='estorno'||ehEstornoIdentificado(e?.desc))&&centavos(e.amount)>0&&
+    centavos(t?.amount)<0&&!naoSoma(t)&&t.mes&&t.mes!=='—'&&
+    !(e.bankScope&&t.bankScope&&e.bankScope!==t.bankScope)&&
+    !!dataNorm(e.date)&&!!dataNorm(t.date)&&chaveData(t.date)<=chaveData(e.date);
+}
+function mapaEstornos(){
+  const all=D?.contas?.transacoes||[],movs=new Map(),creditos=new Map();
+  for(const t of all){const id=idMov(t);if(id)movs.set(id,movs.has(id)?null:t);}
+  for(const e of all){
+    if(!e.estornoDe)continue;
+    const t=movs.get(e.estornoDe);
+    if(t&&estornoElegivel(e,t))creditos.set(e.estornoDe,(creditos.get(e.estornoDe)||0)+centavos(e.amount));
+  }
+  return creditos;
+}
+function txSoma(txs){
+  const estornos=mapaEstornos();
+  return (txs||[]).filter(t=>!naoSoma(t)).map(t=>{
+    const abate=estornos.get(idMov(t));
+    return abate&&t.amount<0?{...t,amount:Math.min(0,centavos(t.amount)+abate)/100}:t;
+  });
+}
 function gastoPessoa(txs,quem){return txSoma(txs).filter(t=>t.amount<0).reduce((s,t)=>s+valorDe(t,quem),0);}
 /* aprende de quem é, pelo nome — igual ao aprendizado da categoria */
 function pesDe(desc,padrao){
@@ -1387,6 +1445,7 @@ function migratePatrimonio(o,novo){
   if(!Array.isArray(o.bens))o.bens=novo?structuredClone(DEFAULT.patrimonio.bens):[];
   if(!Array.isArray(o.dividas))o.dividas=novo?structuredClone(DEFAULT.patrimonio.dividas):[];
   if(!Array.isArray(o.hist))o.hist=[];
+  if(!Array.isArray(o.faturasPendentes))o.faturasPendentes=[];
   o.bens.forEach(b=>{if(!b.id)b.id=uid();if(!TIPOS_BEM.includes(b.tipo))b.tipo="Outro";if(b.valor==null)b.valor=0;});
   o.dividas.forEach(d=>{if(!d.id)d.id=uid();['saldo','parcela','taxa'].forEach(k=>{if(d[k]==null)d[k]=0});});
   return o;
@@ -1539,7 +1598,21 @@ function pagoMes(){return pagoCasa()+pagoPessProprio('joao')+pagoPessProprio('es
 function bensTotal(){return (D.patrimonio.bens||[]).reduce((s,b)=>s+(+b.valor||0),0)}
 function dividasTotal(){return (D.patrimonio.dividas||[]).reduce((s,d)=>s+(+d.saldo||0),0)}
 /* o que a família deve: financiamentos + a fatura de cartão em aberto */
-function cartaoAberto(){return billsForMonth('cartoes').filter(c=>!pagoGet(c.id)).reduce((s,c)=>s+(+c.valor||0),0)}
+function mesFaturaValido(m){return /^\d{4}-(?:0[1-9]|1[0-2])$/.test(m);}
+function faturaAnteriorConta(f,mes){
+  return f&&mesFaturaValido(f.mes)&&f.mes<mes&&(!f.encerradaEm||mes<f.encerradaEm)&&
+    !pagoGet(f.cartaoId,f.mes)&&centavos(f.saldo)>0;
+}
+function cartaoAberto(){
+  const mes=selMonthKey(),vistos=new Set();
+  const atual=billsForMonth('cartoes',mes).filter(c=>!pagoGet(c.id,mes)).reduce((s,c)=>s+Math.max(0,centavos(c.valor)),0);
+  const anterior=(D.patrimonio.faturasPendentes||[]).reduce((s,f)=>{
+    if(!faturaAnteriorConta(f,mes))return s;
+    const chave=JSON.stringify([f.cartaoId,f.mes]);if(vistos.has(chave))return s;vistos.add(chave);
+    return s+centavos(f.saldo);
+  },0);
+  return (atual+anterior)/100;
+}
 function passivoTotal(){return dividasTotal()+cartaoAberto()}
 /* o que a família tem: investimentos + bens */
 function ativoTotal(){return invTotal()+bensTotal()}
@@ -1637,7 +1710,8 @@ function setMode(m){
   document.getElementById('ms-invest').classList.toggle('on',m==='invest');
   buildTabs(m);
 }
-const PRIMARY_TABS={contas:['c-painel','c-casa','c-categorias'],invest:['i-painel','i-carteira','i-aportes']};
+const PRIMARY_TABS={contas:['c-painel'],invest:['i-painel','i-carteira','i-aportes']};
+const DESPESAS_TABS=['c-casa','c-joao','c-esposa','c-empresa','c-cartao','c-categorias'];
 const lastTabByMode={};
 function openMore(){document.getElementById('more-dialog').showModal();}
 function openEntry(){
@@ -1647,7 +1721,7 @@ function openEntry(){
   choices.forEach(([kind,label,hint])=>{
     const b=document.createElement('button');b.innerHTML=esc(label)+'<span>'+esc(hint)+'</span>';b.onclick=()=>startEntry(kind);box.appendChild(b);
   });
-  const spoken=document.createElement('button');spoken.innerHTML='Falar ou escrever<span>Registrar um gasto ou recebimento por frase</span>';spoken.onclick=()=>{document.getElementById('entry-dialog').close();openFalar();};box.appendChild(spoken);
+  const spoken=document.createElement('button');spoken.id='jk-voz-no-lancar';spoken.innerHTML='Falar ou escrever<span>Lançar ou consultar por voz ou texto</span>';spoken.onclick=()=>{document.getElementById('entry-dialog').close();if(window.JKVoz?.abrir)window.JKVoz.abrir(true);else openFalar();};box.appendChild(spoken);
   document.getElementById('entry-dialog').showModal();
 }
 function buildTabs(m){
@@ -1660,11 +1734,24 @@ function buildTabs(m){
       const b=document.createElement('button');b.className=target===n?'tab':'';b.dataset.id=id;b.innerHTML=navIcon(id)+'<span>'+esc(label(id))+'</span>';b.onclick=()=>switchTab(id);target.appendChild(b);
     }
   });
+  const despesas=document.getElementById('despesas-links');despesas.replaceChildren();
+  if(mode==='contas'){
+    for(const target of [n,mobile]){
+      const b=document.createElement('button');b.className=target===n?'tab jk-despesas-nav':'jk-despesas-nav';
+      b.innerHTML=navIcon('recebidos')+'<span>Despesas</span>';b.setAttribute('aria-haspopup','dialog');
+      b.onclick=()=>document.getElementById('despesas-dialog').showModal();target.appendChild(b);
+    }
+    for(const id of DESPESAS_TABS){
+      const b=document.createElement('button');b.dataset.id=id;b.className='iconbtn';
+      b.innerHTML=navIcon(id)+'<span>'+esc(id==='c-joao'?pesNome('preto'):id==='c-esposa'?pesNome('preta'):label(id))+'</span>';
+      b.onclick=()=>{document.getElementById('despesas-dialog').close();switchTab(id);};despesas.appendChild(b);
+    }
+  }
   const novo=document.createElement('button');novo.id='nav-novo';novo.className='nav-novo';novo.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Lançar</span>';novo.setAttribute('aria-label',mode==='invest'?'Lançar aporte':'Novo lançamento');if(mode==='contas')novo.setAttribute('aria-haspopup','dialog');novo.onclick=openEntry;mobile.appendChild(novo);
   for(const target of [n,mobile]){
     const b=document.createElement('button');b.id=target===n?'sidebar-more':'more-button';b.className=target===n?'tab':'';b.innerHTML=navIcon('more')+'<span>Mais</span>';b.setAttribute('aria-haspopup','dialog');b.onclick=openMore;target.appendChild(b);
   }
-  const used=new Set(primary);
+  const used=new Set(mode==='contas'?[...primary,...DESPESAS_TABS]:primary);
   const groups=GRUPOS_TABS[mode].concat([['Ajuda e conexão',TABS_SHARED.map(t=>t[0])]]);
   const addGroup=(title,items)=>{
     if(!items.length)return;
@@ -1722,7 +1809,9 @@ function switchTab(id,btn){
   document.querySelectorAll('section[data-tab]').forEach(s=>s.classList.toggle('on',s.dataset.tab===id));
   document.querySelectorAll('#tabs .tab, #mobile-nav [data-id], #more-links [data-id]').forEach(t=>{const active=t.dataset.id===id;t.classList.toggle('active',active);if(active)t.setAttribute('aria-current','page');else t.removeAttribute('aria-current');});
   lastTabByMode[D.mode==='invest'?'invest':'contas']=id;
-  ['more-button','sidebar-more'].forEach(key=>{const more=document.getElementById(key);if(more)more.classList.toggle('active',!PRIMARY_TABS[D.mode==='invest'?'invest':'contas'].includes(id));});
+  const emDespesas=D.mode==='contas'&&DESPESAS_TABS.includes(id);
+  document.querySelectorAll('.jk-despesas-nav').forEach(b=>{b.classList.toggle('active',emDespesas);if(emDespesas)b.setAttribute('aria-current','true');else b.removeAttribute('aria-current');});
+  ['more-button','sidebar-more'].forEach(key=>{const more=document.getElementById(key);if(more)more.classList.toggle('active',!emDespesas&&!PRIMARY_TABS[D.mode==='invest'?'invest':'contas'].includes(id));});
   /* a aba escolhida fica à vista na faixa de cima (só rola de lado) */
   const at=document.querySelector('#tabs .tab.active');
   if(at&&at.parentElement&&at.parentElement.scrollWidth>at.parentElement.clientWidth){
@@ -2018,8 +2107,8 @@ function allBills(){
   /* aba/emp: por onde essa conta se edita — é o que faz a lista de vencimentos
      virar atalho em vez de só aviso */
   billsForMonth('casa').forEach(b=>{const q=quemPagaCasa(b.id);arr.push({grupo:q?'Casa · '+q:'Casa',aba:'c-casa',id:b.id,nome:b.nome,valor:b.valor,venc:b.venc});});
-  billsForMonth('joao').filter(b=>!ligacaoCasa(b)).forEach(b=>arr.push({grupo:'João',aba:'c-joao',id:b.id,nome:b.nome,valor:b.valor,venc:b.venc}));
-  billsForMonth('esposa').filter(b=>!ligacaoCasa(b)).forEach(b=>arr.push({grupo:'Kassiana',aba:'c-esposa',id:b.id,nome:b.nome,valor:b.valor,venc:b.venc}));
+  billsForMonth('joao').filter(b=>!ligacaoCasa(b)).forEach(b=>arr.push({grupo:pesNome('preto'),aba:'c-joao',id:b.id,nome:b.nome,valor:b.valor,venc:b.venc}));
+  billsForMonth('esposa').filter(b=>!ligacaoCasa(b)).forEach(b=>arr.push({grupo:pesNome('preta'),aba:'c-esposa',id:b.id,nome:b.nome,valor:b.valor,venc:b.venc}));
   billsForMonth('empresa').forEach(b=>arr.push({grupo:'Empresa JV',aba:'c-empresa',emp:'jv',id:b.id,nome:b.nome,valor:b.valor,venc:b.venc}));
   billsForMonth('empresaKS').forEach(b=>arr.push({grupo:'Studio Kassiana',aba:'c-empresa',emp:'ks',id:b.id,nome:b.nome,valor:b.valor,venc:b.venc}));
   return arr;
@@ -2028,7 +2117,7 @@ function renderDue(){
   const box=document.getElementById('dueList');if(!box)return;
   let bills=allBills().filter(b=>!pagoGet(b.id)&&(+b.valor||0)>0).map(b=>({...b,d:dueInfo(parseDay(b.venc))}));
   bills.sort((a,b)=>{const x=a.d==null?999:a.d,y=b.d==null?999:b.d;return x-y;});
-  if(!bills.length){box.innerHTML='<p class="note">🎉 Tudo pago por aqui! Nenhuma conta em aberto.</p>';return;}
+  if(!bills.length){box.innerHTML='<p class="note">Nenhum vencimento em aberto nesta lista.</p>';return;}
   const lines=[];
   bills.forEach(b=>{
     let cls='',when='sem dia',wc='mut';
@@ -2070,6 +2159,24 @@ function setMonth(k){
 }
 function stepMonth(d){const x=selMonthDate();x.setMonth(x.getMonth()+d);setMonth(keyOf(x));}
 function goToday(){setMonth(curMonthKey());}
+function abrirTotalMes(tipo){
+  const labels={previsto:'Previsto',pago:'Pago',aberto:'A pagar'};
+  if(!labels[tipo])return;
+  const linhas=allBills().filter(b=>['c-casa','c-joao','c-esposa'].includes(b.aba))
+    .filter(b=>tipo==='previsto'||(tipo==='pago')===pagoGet(b.id));
+  const total=tipo==='previsto'?contasMes():tipo==='pago'?pagoMes():Math.max(0,contasMes()-pagoMes());
+  set('total-mes-title',labels[tipo]+' · '+brl(total));
+  set('total-mes-meta',fmtMonth(selMonthDate())+' · Casa e contas pessoais. Cartões e empresas não entram neste total.');
+  const wrap=document.getElementById('total-mes-list');wrap.replaceChildren();
+  for(const b of linhas){
+    const btn=document.createElement('button');btn.type='button';btn.className='breakdown-row';
+    const span=document.createElement('span');span.textContent=b.nome||b.grupo;
+    const value=document.createElement('strong');value.textContent=brl(b.valor);
+    btn.append(span,value);btn.onclick=()=>{document.getElementById('total-mes-dialog').close();abrirConta(b.aba,b.emp||'',b.id);};wrap.append(btn);
+  }
+  if(!linhas.length){const empty=document.createElement('p');empty.className='note';empty.textContent='Nenhum lançamento para este filtro.';wrap.append(empty);}
+  document.getElementById('total-mes-dialog').showModal();
+}
 function drawConPainel(){
   const atual=selMonthKey()===curMonthKey();
   set('ch-mes',fmtMonth(selMonthDate()));
@@ -2082,19 +2189,23 @@ function drawConPainel(){
   set('ch-saldo-hint',renda>0?'Renda menos contas':'Cadastre a renda mensal');
   document.getElementById('ch-saldo').classList.toggle('down',renda>0&&saldo<0);
   set('ch-nome-preta',D.nomes.preta);set('ch-nome-preto',D.nomes.preto);
-  set('ch-total',brl(tot));set('ch-pago',brl(pago));set('ch-percent',Math.round(tot?Math.min(100,pago/tot*100):0)+'%');
-  document.getElementById('ch-bar').style.width=(tot?Math.min(100,pago/tot*100):0)+'%';
+  set('ch-total',brl(tot));set('ch-pago',brl(pago));set('ch-recebido',brl(recebidoMes()));set('ch-percent',Math.round(tot>0?Math.min(100,Math.max(0,pago/tot*100)):0)+'%');
+  document.getElementById('ch-bar').style.width=(tot>0?Math.min(100,Math.max(0,pago/tot*100)):0)+'%';
   /* a conta da casa que um dos dois paga já está em "Casa": aqui só o que é só de cada um, para a soma fechar com o total */
   const parts=[['Casa','c-casa',casaTotal()], [pesNome('preto'),'c-joao',pessProprio('joao')], [pesNome('preta'),'c-esposa',pessProprio('esposa')]];
-  document.getElementById('month-breakdown-list').innerHTML=parts.map(([name,tab,value])=>'<button class="breakdown-row" onclick="irPara(\''+tab+'\')"><span>'+esc(name)+'</span><strong>'+brl(value)+'</strong></button>').join('');
+  const pal=['#d6aa60','#5ecab1','#80aef0'],bar=document.getElementById('jk-composicao-bar');
+  bar.replaceChildren();
+  const mostrarBarra=tot>0&&parts.every(p=>p[2]>=0);bar.hidden=!mostrarBarra;
+  if(mostrarBarra)parts.forEach((p,i)=>{if(p[2]>0){const el=document.createElement('i');el.style.flexGrow=p[2];el.style.backgroundColor=pal[i];bar.append(el);}});
+  const composition=document.getElementById('month-breakdown-list');composition.replaceChildren();
+  parts.forEach(([name,tab,value],i)=>{
+    const btn=document.createElement('button');btn.type='button';btn.className='breakdown-row';
+    const label=document.createElement('span'),dot=document.createElement('i');dot.style.backgroundColor=pal[i];
+    const text=document.createElement('span');text.textContent=name;label.append(dot,text);
+    const num=document.createElement('strong');num.textContent=brl(value);
+    btn.append(label,num);btn.onclick=()=>irPara(tab);composition.append(btn);
+  });
   set('ch-preta',brl(casaPretaTotal()));set('ch-preto',brl(casaPretoTotal()));
-  const gl=['Casa','João','Kassiana','Empresa JV','Studio Kassiana'],gv=[casaTotal(),pessProprio('joao'),pessProprio('esposa'),pessTotal('empresa'),pessTotal('empresaKS')];
-  destroy('grupo');charts.grupo=new Chart(document.getElementById('grupoChart'),{type:'doughnut',
-    data:{labels:gl,datasets:[{data:gv,backgroundColor:PAL,borderColor:COL.ink,borderWidth:3}]},
-    options:{cutout:'60%',plugins:{legend:{position:'bottom',labels:{boxWidth:10,padding:8}},tooltip:{callbacks:{label:c=>c.label+': '+brl(c.raw)}}}}});
-  destroy('pago');charts.pago=new Chart(document.getElementById('pagoChart'),{type:'doughnut',
-    data:{labels:['Já pago','Falta pagar'],datasets:[{data:[pago,Math.max(0,tot-pago)],backgroundColor:[COL.up,COL.gold],borderColor:COL.ink,borderWidth:3}]},
-    options:{cutout:'60%',plugins:{legend:{position:'bottom'},tooltip:{callbacks:{label:c=>c.label+': '+brl(c.raw)}}}}});
   renderDue();
 }
 
@@ -2167,8 +2278,43 @@ function refreshPatrimonio(){
   });
   save();
 }
+function renderFaturasAnteriores(){
+  const sel=document.getElementById('pat-fatura-cartao'),input=document.getElementById('pat-fatura-mes');
+  const tabela=document.getElementById('pat-faturas-lista');
+  if(!sel||!input||!tabela)return;
+  const anterior=sel.value;
+  sel.replaceChildren(new Option('Selecione o cartão',''),...D.contas.cartoes.filter(c=>c.nome).map(c=>new Option(c.nome,c.id)));
+  if(Array.from(sel.options).some(o=>o.value===anterior))sel.value=anterior;
+  input.max=keyOf(new Date(new Date().getFullYear(),new Date().getMonth()-1,1));
+  tabela.innerHTML='<tr><th>Cartão</th><th>Mês</th><th>Saldo registrado</th><th>Situação</th></tr>'+
+    (D.patrimonio.faturasPendentes||[]).map((f,i)=>{
+      if(!f||!mesFaturaValido(f.mes))return '';
+      const liquidada=!!f.encerradaEm||pagoGet(f.cartaoId,f.mes);
+      return '<tr><td class="name">'+esc(D.contas.cartoes.find(c=>c.id===f.cartaoId)?.nome||f.nome||'Cartão')+'</td><td>'+
+        esc(f.mes)+'</td><td>'+brl(f.saldo)+'</td><td>'+
+        (liquidada?'Encerrada':'<button type="button" class="iconbtn" onclick="encerrarFaturaAnterior('+i+')">Encerrar saldo</button>')+'</td></tr>';
+    }).join('');
+}
+function registrarFaturaAnterior(){
+  const id=v('pat-fatura-cartao'),mes=v('pat-fatura-mes'),saldo=centavos(v('pat-fatura-valor'))/100;
+  const card=D.contas.cartoes.find(c=>c.id===id);
+  const aviso=t=>set('pat-fatura-aviso',t);
+  if(!card||!mesFaturaValido(mes)||mes>=curMonthKey()||!(saldo>0)){aviso('Escolha um cartão, um mês anterior e um saldo maior que zero.');return;}
+  if(pagoGet(id,mes)){aviso('Esse mês já está marcado como pago em Cartões. Confira antes de registrar.');return;}
+  const list=D.patrimonio.faturasPendentes||(D.patrimonio.faturasPendentes=[]);
+  const registro=list.find(f=>f?.cartaoId===id&&f.mes===mes);
+  if(registro?.encerradaEm){aviso('Esse saldo já foi encerrado. Confira a fatura antes de registrar outra dívida.');return;}
+  if(registro){registro.saldo=saldo;}
+  else list.push({id:'fatura:'+id+':'+mes,cartaoId:id,nome:card.nome,mes,saldo});
+  save();renderFaturasAnteriores();refreshPatrimonio();aviso('Saldo atualizado no patrimônio, sem duplicar a fatura do mês.');
+}
+function encerrarFaturaAnterior(i){
+  const f=D.patrimonio.faturasPendentes?.[i];
+  if(!f||f.encerradaEm||!confirm('O saldo está quitado ou já foi incluído em outra fatura ou dívida?'))return;
+  f.encerradaEm=curMonthKey();save();renderFaturasAnteriores();refreshPatrimonio();
+}
 function drawPatrimonio(){
-  renderBens();renderDividas();renderPatHist();
+  renderBens();renderDividas();renderPatHist();renderFaturasAnteriores();
   refreshPatrimonio();
   destroy('pat');
   const hist=D.patrimonio.hist||[];
@@ -4456,7 +4602,7 @@ function ehAporteDesc(desc){
 
      [ Nomes, CPF ou CNPJ da família ]
      [ Contas de investimento ]
-     [ Acima de quanto é pagamento de fatura (R$) ]
+     [ Valor a partir do qual revisar a transferência (R$) ]
      [ Minhas regras — trecho do nome = categoria ]
 
    Qualquer outra seção é ignorada — dá para deixar recados e listas de
@@ -4564,7 +4710,7 @@ function aplicaBlocoRegras(txt){
     alert('Não achei nenhuma das quatro listas nesse arquivo.\n\n'
       +'Ele precisa ter as seções entre colchetes, assim:\n'
       +'[ Nomes, CPF ou CNPJ da família ]\n[ Contas de investimento ]\n'
-      +'[ Acima de quanto é pagamento de fatura (R$) ]\n[ Minhas regras ]');
+      +'[ Valor a partir do qual revisar a transferência (R$) ]\n[ Minhas regras ]');
     return false;
   }
   const linhas=[];
@@ -4651,10 +4797,7 @@ function limiteAporte(){const v=+((D.contas||{}).limiteAporte);return v>0?v:2500
 function setLimiteAporte(v){
   const n=+v;D.contas.limiteAporte=(n>0)?n:2500;save();
   const h=document.getElementById('lim-aporte-hint');
-  if(h)h.textContent='Abaixo de '+brl(limiteAporte())+' é aporte; acima é pagamento de fatura.';
-}
-function ehPagamentoFaturaValor(desc,amount){
-  return ehAporteDesc(desc)&&Math.abs(+amount||0)>=limiteAporte();
+  if(h)h.textContent='A partir de '+brl(limiteAporte())+', uma transferência sem descrição clara pede conferência.';
 }
 function ehTransfPropria(desc){
   const d=norm(desc);
@@ -4721,13 +4864,25 @@ function invMatch(d,k){
   const fim=(/\s$/.test(k)||kk.length<=4)?'([^a-z]|$)':'';
   return new RegExp('(^|[^a-z0-9])'+kk.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+fim).test(d);
 }
+function ehResgateIdentificado(desc){
+  const d=norm(desc);
+  return /\bresgate\b/.test(d)&&(/\b(?:cdb|rdb|lci|lca|tesouro|poupanca|fundo|investimentos?)\b/.test(d)||ehAporteDesc(desc));
+}
+function ehEstornoIdentificado(desc){
+  return /\b(?:estorno|reembolso|devolucao (?:de compra|de pix|pix)|cancelamento de compra)\b/.test(norm(desc));
+}
+function ehAplicacaoIdentificada(desc){
+  return /\b(?:aplicacao|aporte)\b/.test(norm(desc))&&!ehPagamentoFatura(desc);
+}
 function tipoTx(desc,amount){
   if(ehLinhaSaldo(desc))return 'saldo';      /* saldo do dia não é movimentação */
   /* Dinheiro que anda entre você e a Kassiana (ou entre suas próprias contas)
      não é gasto NEM entrada — nos DOIS sentidos. Antes só a saída era vista:
      o que ela mandava de volta entrava como receita e inflava o mês. */
+  if(amount>0&&ehResgateIdentificado(desc))return 'resgate';
+  if(amount>0&&ehEstornoIdentificado(desc))return 'estorno';
   if(ehTransfPropria(desc))return 'invest';
-  if(amount>0)return 'normal';               /* entradas nunca são fatura/aplicação */
+  if(amount>0)return 'normal';
   const d=norm(desc);
   if(ehPagamentoFatura(desc))return 'cartao';
   /* "HAVAN FUNDO DE INVESTIMENTO EM DIREITOS CREDITORIOS" é o nome de quem
@@ -4738,6 +4893,8 @@ function tipoTx(desc,amount){
   return 'normal';
 }
 const TX_ROTULO={cartao:'fatura do cartão',invest:'investimento / dinheiro entre vocês',
+  resgate:'resgate de investimento, não é renda',estorno:'estorno, não é receita; confira a compra original',
+  revisao:'transferência sem identificação suficiente',creditoCartao:'crédito do cartão a conferir',
   saldo:'linha de saldo, não é lançamento',jalancado:'já lançado antes'};
 
 /* Linhas que o banco imprime no extrato mas NÃO são movimentação: saldo do dia,
@@ -4776,6 +4933,7 @@ function pareceBinario(t){
 /* fora da SOMA, mas ainda assim gravado — você precisa ver que o pagamento
    da fatura aconteceu, só não quer ele somando duas vezes */
 function txNaoConta(x){
+  if(['resgate','estorno','revisao','creditoCartao'].includes(x.tipo))return true;
   if(x.tipo==='cartao')return !((document.getElementById('ex-cartao')||{}).checked===false);
   if(x.tipo==='invest')return !((document.getElementById('ex-invest')||{}).checked===false);
   return false;
@@ -4796,7 +4954,7 @@ function txAmount(x){return Number(x.amount??x.valor??0).toFixed(2);}
 function txKey(x){
   if(x.duplicateAcceptedKey)return x.duplicateAcceptedKey;
   if(x.bankId&&x.bankScope)return 'v2:id:'+JSON.stringify([x.bankScope,x.bankId]);
-  return 'v2:txt:'+JSON.stringify([txDate(x),txAmount(x),norm(x.desc),x.bankId||'',x.bankScope||'']);
+  return 'v2:txt:'+JSON.stringify([txDate(x),txAmount(x),norm(x.desc),x.bankId||'',x.bankScope||'',x.fonte||'',x.portador||'']);
 }
 /* Só o identificador bancário com a conta confirma repetição. Sem ele, pede revisão. */
 /* Repetido entre FORMATOS: o mesmo extrato mandado em PDF e depois em OFX
@@ -4820,7 +4978,9 @@ function txMatch(a,b,estrito){
   if(b.duplicateAcceptedKey)return a._k===b.duplicateAcceptedKey?'confirmed':'';
   const mesmaOrigem=!(a.bankScope&&b.bankScope&&a.bankScope!==b.bankScope);
   if(a.bankId&&a.bankScope&&b.bankId&&b.bankScope&&mesmaOrigem)return a.bankId===b.bankId?'confirmed':'';
-  if(mesmaOrigem&&a.bankId&&b.bankId&&a.bankId!==b.bankId)return '';
+  if(a.bankId&&b.bankId&&(!mesmaOrigem||a.bankId!==b.bankId))return '';
+  if(a.fonte&&b.fonte&&a.fonte!==b.fonte)return '';
+  if(a.portador&&b.portador&&a.portador!==b.portador)return '';
   if(txAmount(a)!==txAmount(b))return '';
   const da=txDate(a),db=txDate(b);
   const desc=norm(a.desc||a.ativo),other=norm(b.desc||b.ativo);
@@ -4832,7 +4992,7 @@ function txMatch(a,b,estrito){
   if(estrito||!da||da!==db)return '';
   return nomesParecidos(a.desc||a.ativo,b.desc||b.ativo)?'possible':'';
 }
-let exDuplicateChoices={},exPreviewPage=0;
+let exDuplicateChoices={},exAporteChoices={},exPreviewPage=0;
 function exPage(delta){exPreviewPage=Math.max(0,Math.min(Math.ceil(extratoTxns.length/300)-1,exPreviewPage+delta));renderExtratoPreview();}
 function exAllowDuplicate(index,include){
   if(include)exDuplicateChoices[index]=exDuplicateChoices[index]||'v2:extra:'+uid();else delete exDuplicateChoices[index];
@@ -4980,7 +5140,7 @@ let exFormato='';
 function showExtratoPreview(t,bruto,formato){
   exFormato=formato||'';
   if(!t||!t.length){alert('Não identifiquei transações. Dicas: exporte OFX (mais confiável), confira o texto colado, ou tire uma foto mais nítida. Você também pode me enviar a imagem no chat que eu transcrevo com precisão.');return;}
-  extratoOrig=t.map(x=>({...x}));exDuplicateChoices={};exEscolha={};exPreviewPage=0;
+  extratoOrig=t.map(x=>({...x}));exDuplicateChoices={};exAporteChoices={};exEscolha={};exPreviewPage=0;
   document.getElementById('ex-source').value=D.contas.exOrigem||'';
   const ehFat=pareceFatura(t);
   const cb=document.getElementById('ex-fatura');if(cb)cb.checked=ehFat;
@@ -5013,41 +5173,44 @@ function applyExtrato(){
   const fat=(document.getElementById('ex-fatura')||{}).checked;
   /* remove lançamentos repetidos DENTRO do próprio arquivo (extrato exportado com sobreposição de período) */
   const vistos=[];
-  /* Na fatura, a compra tem um sinal e o crédito (pagamento da fatura,
-     estorno) tem o outro. Qual é qual depende do banco: no PDF a compra vem
-     sem sinal, no OFX vem negativa, na planilha do Nubank vem positiva. O
-     sinal da MAIORIA é o da compra; o do contrário é crédito. Antes o
-     "Pagamento recebido" de R$ 2.500 do Nubank virava um gasto de R$ 2.500. */
-  const nNeg=extratoOrig.filter(x=>!x.cred&&x.amount<0).length,nPos=extratoOrig.filter(x=>!x.cred&&x.amount>0).length;
+  // OFX fornece conta/cartão por bloco e sinal por linha. A escolha global é
+  // usada somente para formatos que não identificam a fonte de cada linha.
+  const semTipo=extratoOrig.filter(x=>typeof x.fatura!=='boolean'&&!x.cred&&!ehEstornoIdentificado(x.desc)&&!ehPagamentoFatura(x.desc));
+  const nNeg=semTipo.filter(x=>x.amount<0).length,nPos=semTipo.filter(x=>x.amount>0).length;
   const sinalCompra=nPos>nNeg?1:-1;
   extratoTxns=extratoOrig.map((x,index)=>{
-    let amt=x.amount;
-    const cred=!!x.cred||(fat&&amt!==0&&Math.sign(amt)!==sinalCompra);
-    if(fat)amt=-Math.abs(amt);
-    /* de quem: o que vocês ensinaram vale primeiro; depois quem passou o
-       cartão (portador); por fim o dono do arquivo */
+    const ofx=typeof x.fatura==='boolean',card=ofx?x.fatura:fat;
+    const estorno=ehEstornoIdentificado(x.desc)&&(card||x.amount>0);
+    const cred=card&&(estorno||!!x.cred||(ofx?x.amount>0:x.amount!==0&&Math.sign(x.amount)!==sinalCompra));
+    const amt=estorno?Math.abs(x.amount):card&&!ofx?-Math.abs(x.amount):x.amount;
     const y={date:x.date,desc:x.desc,amount:amt,cat:categorize(x.desc,amt),tipo:tipoTx(x.desc,amt),
-             pes:pesDe(x.desc,x.portador||D.contas.exPessoa),bankId:x.bankId||'',bankScope:x.bankScope||D.contas.exOrigem||'',
-             previewIndex:index,formato:exFormato,portador:x.portador||''};
-    /* Na fatura, o valor impresso com menos na frente é crédito a seu favor:
-       o pagamento da fatura e os estornos. Não é gasto — e não pode virar um,
-       senão o mês conta o pagamento como se fosse compra. */
-    if(fat&&cred){y.tipo='cartao';y.cat='Cartão de crédito';y.amount=-Math.abs(amt);}
-    y.aporte=y.amount<0&&ehAporteDesc(y.desc)&&Math.abs(y.amount)<limiteAporte();
-    /* de onde veio o lançamento: a fatura do cartão ou o extrato da conta.
-       É o que permite depois olhar só o cartão e ver onde a fatura se
-       desmancha, categoria por categoria. */
-    y.fonte=fat?'cartao':'conta';
-    /* acima do corte, a transferência é o pagamento da fatura: continua fora
-       da soma (as compras já vieram da própria fatura), mas com o nome certo */
-    if(y.amount<0&&ehPagamentoFaturaValor(y.desc,y.amount)){y.tipo='cartao';y.cat='Cartão de crédito';}
+             pes:pesDe(x.desc,x.portador||D.contas.exPessoa),bankId:x.bankId||'',bankScope:x.bankScope||D.contas.exOrigem||'',previewIndex:index,formato:exFormato,portador:x.portador||'',
+             fonte:card?'cartao':'conta'};
+    if(estorno){y.tipo='estorno';y.cat=categorize(x.desc,-Math.abs(amt));}
+    else if(cred&&y.tipo!=='saldo'){
+      if(!ofx||ehPagamentoFatura(x.desc)||/\bpagamentos?\b/.test(norm(x.desc))){y.tipo='cartao';y.cat='Cartão de crédito';}
+      else{y.tipo='creditoCartao';y.cat='Outros';}
+    }
+    y.aporte=false;
+    if(!card&&amt<0&&y.tipo!=='cartao'&&y.tipo!=='saldo'&&ehAporteDesc(y.desc)){
+      const claro=ehAplicacaoIdentificada(y.desc);
+      if(!claro&&Math.abs(amt)>=limiteAporte())y.revisarAporte=true;
+      const escolha=exAporteChoices[index];
+      if(y.revisarAporte&&escolha==='cartao'){y.tipo='cartao';y.cat='Cartão de crédito';}
+      else if(y.revisarAporte&&escolha!=='invest'){y.tipo='revisao';y.cat='Outros';}
+      else{y.tipo='invest';y.aporte=true;}
+    }
     /* cada lançamento vai para o SEU mês, lido da data da linha. O que veio
        sem data só entra depois que você disser em qual mês ele cai. */
     y.mes=mesFromDate(y.date);
     if(y.mes==='—'&&exMesSemData)y.mes=exMesSemData;
     /* o que você escolheu nesta linha, na própria prévia, manda */
     const esc1=exEscolha[index];
-    if(esc1&&esc1.cat){y.cat=esc1.cat;if(esc1.cat==='Cartão de crédito'&&y.amount<0)y.tipo='cartao';else if(y.tipo==='cartao'&&!(fat&&cred))y.tipo='normal';}
+    if(esc1&&esc1.cat){
+      y.cat=esc1.cat;
+      // A categoria pode ser editada sem transformar um estorno, crédito ou aporte em gasto.
+      if(y.tipo==='normal'&&esc1.cat==='Cartão de crédito'&&y.amount<0)y.tipo='cartao';
+    }
     if(esc1&&esc1.pes)y.pes=esc1.pes;
     const salvos=D.contas.transacoes.map(t=>[t,txMatch(t,y)]),doArquivo=vistos.map(t=>[t,txMatch(t,y,true)]);
     const todos=salvos.concat(doArquivo),conf=todos.find(m=>m[1]==='confirmed'),poss=todos.find(m=>m[1]==='possible');
@@ -5064,6 +5227,9 @@ function applyExtrato(){
   renderExtratoPreview();
 }
 function exToggleFatura(){applyExtrato();}
+function exAporteEscolha(i,tipo){
+  exAporteChoices[i]=tipo==='invest'||tipo==='cartao'?tipo:'';applyExtrato();
+}
 /* escolhas feitas na prévia, linha a linha (somem ao abrir outro arquivo) */
 let exEscolha={};
 /* a linha do extrato é a conta fixa? Pelo nome ("ALUGUEL" × "Aluguel") ou
@@ -5105,20 +5271,19 @@ function renderExtratoPreview(){
   let notas=[];
   if(jaTem)notas.push('<b>'+jaTem+' repetidos ou possíveis duplicidades</b> fora da importação; confira abaixo');
   if(saldos)notas.push(saldos+' linha(s) de saldo do banco (não são movimentação)');
-  if(outrosFora.length)notas.push(outrosFora.length+' fora da conta ('+brl(foraVal)+') — fatura de cartão e investimento');
+  if(outrosFora.length)notas.push(outrosFora.length+' fora dos totais ('+brl(foraVal)+') — faturas, investimentos, estornos ou itens a conferir');
   const aps=t.filter(x=>x.aporte&&!x.jaTem);
   if(aps.length)notas.push('<b>'+aps.length+' aporte(s)</b> para a sua corretora ('
     +brl(aps.reduce((s,x)=>s+Math.abs(+x.amount||0),0))+') — vão para a aba Aportes');
-  const fats=t.filter(x=>!x.jaTem&&(+x.amount||0)<0&&ehPagamentoFaturaValor(x.desc,x.amount));
-  if(fats.length)notas.push(fats.length+' acima de '+brl(limiteAporte())+' ('
-    +brl(fats.reduce((s,x)=>s+Math.abs(+x.amount||0),0))+') — pagamento da fatura, não aporte');
+  const revisar=t.filter(x=>!x.jaTem&&x.tipo==='revisao').length;
+  if(revisar)notas.push(revisar+' transferência(s) sem confirmação: escolha aporte ou fatura na linha');
   /* quanto do gasto é de cada um — "dos dois" conta metade para cada */
   const gp=q=>cont.filter(x=>x.amount<0).reduce((s,x)=>s+valorDe(x,q),0);
   if(cont.some(x=>x.amount<0))notas.unshift('de '+esc(pesNome('preto'))+' '+brl(gp('preto'))+' · de '+esc(pesNome('preta'))+' '+brl(gp('preta'))+' (o que é dos dois, metade para cada)');
   const fixas=t.filter(x=>x.contaFixa&&!txIgnorado(x));
   if(fixas.length)notas.push(fixas.length+' batem com contas do mês ('+[...new Set(fixas.map(x=>x.contaFixa.split(' (')[0]))].slice(0,4).map(esc).join(', ')+') — use “✓ Marcar contas pagas”');
   document.getElementById('ex-sum').innerHTML=cont.length+' transações novas · <b class="down">saídas '+brl(saidas)+'</b> · <b class="up">entradas '+brl(entradas)+'</b>'
-    +(notas.length?('<br><span class="mut" style="font-size:11px">'+notas.join(' · ')+'</span>'):'');
+    +(notas.length?('<br><span class="mut" style="font-size:12px">'+notas.join(' · ')+'</span>'):'');
   /* Antes de salvar você vê em quantos meses o arquivo se divide. É o que
      evita o extrato do ano inteiro cair num mês só sem ninguém perceber. */
   const salv=txSalvaveis(),porMes={};
@@ -5148,6 +5313,7 @@ function renderExtratoPreview(){
     const ig=txIgnorado(x);
     h+='<tr'+(ig?' class="linha-fora"':'')+'><td class="name" style="font-size:11px">'+esc(x.date||'—')+'</td>'
       +'<td class="name" style="font-size:11px"><div class="ex-desc">'+esc(x.desc||'')+(ig?'<div class="tag">fora: '+TX_ROTULO[x.tipo]+'</div>':'')
+        +(x.revisarAporte&&!x.jaTem?'<label class="ex-transfer">Tipo da transferência <select onchange="exAporteEscolha('+x.previewIndex+',this.value)"><option value="">Conferir depois</option><option value="invest"'+(x.aporte?' selected':'')+'>Aporte</option><option value="cartao"'+(x.tipo==='cartao'?' selected':'')+'>Pagamento de fatura</option></select></label>':'')
         +(x.dupCom?'<div class="tag">parece repetido — '+esc(x.dupCom)+'</div>':'')
         +(x.duplicate==='possible'?'<label class="duplicate-choice"><input type="checkbox" '+(x.duplicateAcceptedKey?'checked ':'')+'onchange="exAllowDuplicate('+x.previewIndex+',this.checked)"> É outro lançamento; incluir</label>':x.duplicate==='confirmed'?'<div class="tag">Mesmo identificador bancário</div>':'')
         +(x.contaFixa?'<div class="tag">é a conta '+esc(x.contaFixa)+' — “✓ Marcar contas pagas” marca ela</div>':'')
@@ -5299,29 +5465,14 @@ function limparExemplos(){
     +' ano(s) de exemplo saíram.\nDá para desfazer em Resumo → versões guardadas.');
 }
 function aportesDoExtrato(){
-  const todas=(D.contas.transacoes||[]).filter(t=>(+t.amount||0)<0&&ehAporteDesc(t.desc));
-  const achados=todas.filter(t=>Math.abs(+t.amount||0)<limiteAporte());
-  const faturas=todas.filter(t=>Math.abs(+t.amount||0)>=limiteAporte());
-  if(!nomesInvest().length){
-    alert('Antes disso, escreva o nome da sua conta de investimento em\n'
-      +'Categorias → 👤 nomes da família → "Contas de investimento".\n\n'
-      +'É o nome como ele aparece no extrato quando você manda o PIX.');
-    return;
-  }
+  if(!nomesInvest().length){alert('Cadastre o nome da sua conta de investimento em Categorias → nomes da família.');return;}
+  const todas=(D.contas.transacoes||[]).filter(t=>(+t.amount||0)<0&&fonteDe(t)!=='cartao'&&ehAporteDesc(t.desc)&&!ehPagamentoFatura(t.desc));
+  const achados=todas.filter(t=>t.tipoMovimento==='invest'||
+    (!t.tipoMovimento&&t.cat!=='Cartão de crédito'&&(ehAplicacaoIdentificada(t.desc)||Math.abs(+t.amount||0)<limiteAporte())));
   const r=lancaAportes(achados);
-  /* as altas ficam marcadas como pagamento de fatura, fora da soma */
-  let arrumadas=0;
-  faturas.forEach(t=>{if(t.cat!=='Cartão de crédito'){t.cat='Cartão de crédito';t.nc=true;arrumadas++;}});
-  if(arrumadas){save();safeRun(renderCategorias);}
-  alert(!todas.length
-    ? 'Nenhuma transferência para a sua corretora nos lançamentos importados.'
-    : ((r.n?(r.n+' aporte(s) anotado(s), somando '+brl(r.total)+'.'
-        +'\nA coluna "aportado" da evolução mensal e anual já foi atualizada.')
-      :(achados.length?('Esses '+achados.length+' aporte(s) já estavam anotados — nada repetido.')
-        :'Nenhum aporte abaixo de '+brl(limiteAporte())+'.'))
-      +(faturas.length?('\n\n'+faturas.length+' transferência(s) acima de '+brl(limiteAporte())
-        +' foram tratadas como pagamento da fatura do cartão'
-        +(arrumadas?(' ('+arrumadas+' remarcada(s) agora)'):'')+', fora da soma.'):'')));
+  const pendentes=todas.length-achados.length;
+  alert(r.n+' aporte(s) anotado(s), total '+brl(r.total)+'.'
+    +(pendentes?'\n'+pendentes+' transferência(s) não foram convertidas. Confira a finalidade antes de lançar.':''));
 }
 function exSaveTx(){
   if(!extratoTxns.length)return;let n=0,fora=0,remarcados=0;const novosAportes=[];
@@ -5335,7 +5486,7 @@ function exSaveTx(){
     const nc=txNaoConta(x);
     D.contas.transacoes.push({_k:key,date:x.date||'',mes:x.mes||mesFromDate(x.date),desc:x.desc||'',bankId:x.bankId||'',bankScope:x.bankScope||'',
       amount:x.amount,cat:x.cat||categorize(x.desc,x.amount),pes:x.pes||'ambos',nc:nc,
-      fonte:x.fonte||'conta',formato:x.formato||''});
+      fonte:x.fonte||'conta',tipoMovimento:x.tipo,formato:x.formato||'',portador:x.portador||''});
     n++;if(nc)fora++;
     if(x.aporte)novosAportes.push(x);
   });
@@ -5959,6 +6110,40 @@ function catPesOk(t){return catFiltroPes==='todos'||t.pes===catFiltroPes||(t.pes
 function catVal(t){return catFiltroPes==='todos'?Math.abs(+t.amount||0):valorDe(t,catFiltroPes);}
 /* lançamento sem marca é do extrato da conta: é de onde vinha tudo antes */
 function fonteDe(t){return (t&&t.fonte==='cartao')?'cartao':'conta';}
+let estornoAtivo=null;
+function abrirVinculoEstorno(i){
+  const all=D.contas.transacoes||[],e=all[i];if(!e||centavos(e.amount)<=0||!(e.tipoMovimento==='estorno'||ehEstornoIdentificado(e.desc)))return;
+  estornoAtivo=e;
+  const dialog=document.getElementById('estorno-dialog'),sel=document.getElementById('estorno-compra');
+  const abates=mapaEstornos();
+  const opcoes=all.map((t,index)=>({t,index})).filter(({t})=>estornoElegivel(e,t)&&
+    -(centavos(t.amount))-(abates.get(idMov(t))||0)+(e.estornoDe&&e.estornoDe===idMov(t)?centavos(e.amount):0)>=centavos(e.amount));
+  opcoes.sort((a,b)=>chaveData(b.t.date).localeCompare(chaveData(a.t.date)));
+  sel.replaceChildren(new Option('Selecione a compra',''),...opcoes.map(({t,index})=>
+    new Option(String(t.desc||'Compra').slice(0,75)+' · '+t.date+' · '+brl(-t.amount),String(index))));
+  const vinculo=e.estornoDe&&opcoes.find(({t})=>idMov(t)===e.estornoDe);
+  if(vinculo)sel.value=String(vinculo.index);
+  document.getElementById('estorno-desvincular').hidden=!e.estornoDe;
+  set('estorno-texto',String(e.desc||'Estorno')+' · '+brl(e.amount)+'. O crédito abate a categoria no mês da compra, sem alterar os lançamentos originais.');
+  set('estorno-aviso',opcoes.length?'Confirme só se for a mesma compra.':'Não há compra elegível. Confira se ela foi importada.');
+  dialog.showModal();
+}
+function vincularEstorno(){
+  const all=D.contas.transacoes||[],e=estornoAtivo,choice=v('estorno-compra');
+  const t=choice!==''?all[Number(choice)]:null;
+  const aviso=txt=>set('estorno-aviso',txt);
+  if(!all.includes(e)||!t||!estornoElegivel(e,t)){aviso('Confira o estorno e selecione uma compra válida.');return;}
+  let id=idMov(t);
+  if(id&&all.filter(x=>idMov(x)===id).length!==1){aviso('A compra tem um identificador duplicado. Confira os lançamentos.');return;}
+  const parte=(mapaEstornos().get(id)||0)-(id&&e.estornoDe===id?centavos(e.amount):0);
+  if(parte+centavos(e.amount)>-centavos(t.amount)){aviso('O abatimento somado passaria do valor da compra.');return;}
+  if(!id){t.id=uid();id=t.id;}
+  e.estornoDe=id;save();document.getElementById('estorno-dialog').close();renderCategorias();
+}
+function desvincularEstorno(){
+  if(!D.contas.transacoes.includes(estornoAtivo))return;
+  delete estornoAtivo.estornoDe;save();document.getElementById('estorno-dialog').close();renderCategorias();
+}
 function renderCategorias(){
   const all=D.contas.transacoes||[];
   const meses=catMonths();if(!meses.includes(catFiltroMes))catFiltroMes='Todos';
@@ -5980,9 +6165,8 @@ function renderCategorias(){
   const ef=document.getElementById('cat-fora');
   if(ef)ef.innerHTML=txFora.length
     ? ('<b>'+txFora.length+' lançamento(s) fora da soma</b> — '+brl(foraVal)
-      +'. É a fatura do cartão e o dinheiro que você mandou para você mesmo: as compras '
-      +'daquela fatura já foram contadas uma a uma, então somar o pagamento contaria o mês duas vezes. '
-      +'Para incluir algum, troque a categoria dele na lista abaixo.'+avisoForaPorEngano(txFora))
+      +'. Inclui pagamentos de fatura, transferências e estornos. Estorno vinculado reduz a categoria no mês da compra.'
+      +avisoForaPorEngano(txFora))
     : '';
   const es=document.getElementById('cat-saldo');if(es){es.textContent=brl(entrada-gasto);es.className='v '+((entrada-gasto)>=0?'up':'down');}
   /* quando você olha só o cartão, o número de cima é a própria fatura —
@@ -5991,7 +6175,7 @@ function renderCategorias(){
   if(nf){
     const temCartao=(D.contas.transacoes||[]).some(t=>fonteDe(t)==='cartao');
     nf.innerHTML=catFiltroFonte==='cartao'
-      ? ('<b>Fatura do cartão'+(catFiltroMes==='Todos'?'':' de '+esc(catFiltroMes))+': '+brl(gasto)+'</b> em '
+      ? ('<b>Gastos no cartão'+(catFiltroMes==='Todos'?'':' de '+esc(catFiltroMes))+': '+brl(gasto)+'</b> em '
          +txC.filter(t=>t.amount<0).length+' compra(s). O gráfico abaixo mostra onde ela foi parar.')
       : (catFiltroFonte==='conta'
         ? 'Só o que passou pela conta do banco — as compras do cartão estão na fatura.'
@@ -6040,7 +6224,8 @@ function renderCategorias(){
       +'<select class="cell txt" style="width:100%;max-width:140px;font-size:11px;margin-top:4px" onchange="setTxPes('+i+',this.value)">'
         +PES_VALIDO.map(pp=>'<option value="'+pp+'"'+(pp===(t.pes||'ambos')?' selected':'')+'>'+esc(pesNome(pp))+'</option>').join('')+'</select></td>'
     +'<td class="'+(naoSoma(t)?'mut':(t.amount<0?'down':'up'))+'">'+brl(t.amount)
-      +(naoSoma(t)?'<div class="tag">fora da soma</div>':'')+'</td>'
+      +(t.estornoDe?'<div class="tag">estorno vinculado</div>':naoSoma(t)?'<div class="tag">fora da soma</div>':'')
+      +((t.tipoMovimento==='estorno'||(+t.amount>0&&ehEstornoIdentificado(t.desc)))?'<button type="button" class="iconbtn" onclick="abrirVinculoEstorno('+i+')">'+(t.estornoDe?'Rever vínculo':'Vincular compra')+'</button>':'')+'</td>'
     +'<td><button class="iconbtn" style="padding:2px 8px" onclick="delTx('+i+')">×</button></td></tr>';});
   if(!all.length)r+='<tr><td class="mut" colspan="4">Nenhuma transação importada ainda. Use o card “Automático — importar extrato” no Painel, ou o botão “importar extrato” acima.</td></tr>';
   document.getElementById('tbl-cat-lanc').innerHTML=r;
@@ -6329,7 +6514,6 @@ function irConta(aba,emp){
   return irPara(aba);
 }
 
-function abrirComposicao(){const el=document.getElementById('month-breakdown');el.open=true;el.scrollIntoView({behavior:'smooth',block:'center'});}
 function abrirConta(aba,empresa,id){
   if(!irConta(aba,empresa))return;
   const key=aba==='c-empresa'?empCur().bills:aba.replace('c-',''),table=aba==='c-empresa'?'tbl-empresa':'tbl-'+key;
