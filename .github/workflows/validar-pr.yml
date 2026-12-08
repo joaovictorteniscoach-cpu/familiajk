@@ -40,6 +40,7 @@ jobs:
           node ferramentas/testar-preservacao-extrato.cjs
           node ferramentas/testar-escolha-copia-nuvem.cjs
           node ferramentas/testar-retomada-segura.cjs
+          node ferramentas/testar-protecao-presencas.cjs
           node ferramentas/checar-sintaxe.js site-pro/index.html
           node ferramentas/checar-sintaxe.js site-pro/sistema.html
           node ferramentas/checar-sintaxe.js site-pro/curso.html
@@ -140,6 +141,7 @@ jobs:
           node ferramentas/testar-ferramentas-agenda-browser.cjs
           node ferramentas/testar-conexao-nuvem-aluno-browser.cjs
           node ferramentas/testar-creditos-marcas-browser.cjs
+          node ferramentas/testar-religar-marca-browser.cjs
           node ferramentas/testar-conciliacao-saldos-browser.cjs
           node ferramentas/testar-telas-leves-browser.cjs
           node ferramentas/testar-avisos-celular-browser.cjs

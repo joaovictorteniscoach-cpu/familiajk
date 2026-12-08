@@ -14,6 +14,39 @@ Sem nomes reais de alunos ou de familiares aqui (o repositório é público).
 
 ---
 
+## 2026-12-08 · Claude: Gestão — ✓ sumido com o desconto ainda no extrato (versão 2026-12-08-1, pedido do João: "Corrigir")
+
+Achado da revisão de #296–#310 (só lista), corrigido a pedido do João.
+
+- **Problema:** quando a marca da aula some (cópia antiga da nuvem, por exemplo) e o "−1"
+  continua no extrato, a Agenda recusava o ✓ desde #308 (para não descontar de novo), a
+  conferência dizia "sem descontar crédito… marque o ✓" (errado: já tinha descontado) e o
+  Fechamento contava a aula como não feita. O dinheiro estava certo; faltava o caminho de volta.
+- **Agora** (`togglePresencaUm` → `refDoDescontoSemMarca`/`marcaDoDesconto`/`recolocarMarcaDescontada`):
+  tocar no ○ pergunta "já foi descontada no extrato em DD/MM… OK = recolocar o ✓ sem descontar
+  de novo". OK guarda versão antes (`guardarVersoes`; se falhar, nada muda), põe a marca igual à
+  que o ✓ normal gravaria (tipo, custo, `partes`, `bancoRef`/`marcasRefs` da aula conjunta) mais
+  `religada:<data>`, e mostra "desfazer" (`desfazerMarcaRecolocada`, tira só a marca). Nenhum
+  saldo e nenhuma linha do extrato mudam. Tirar o ✓ depois devolve uma vez, como sempre.
+  Cancelar não muda nada. Torneio fica de fora (não desconta).
+- **Conferência** (`achadosDoAluno` + `descontoAtivoDaAula`, só lista): separa "já descontada no
+  extrato, mas sem ✓ (toque no ○: o app recoloca sem descontar de novo)" de "sem ✓ nem falta,
+  sem descontar crédito".
+- **Botão "desfazer" dos avisos (achado ao montar a prévia):** em toda a Gestão ele não
+  respondia ao toque (`.toast` tem `pointer-events:none` e o botão herdava) e, no celular, o
+  aviso comprido passava da tela e escondia o botão. Agora `.toast.show button` recebe o toque
+  só enquanto o aviso aparece (escondido não pega toque) e `toastDesfazer` põe `tst-desfazer`
+  (quebra a linha dentro da tela; `toast()` tira). Vale para todos os avisos com desfazer
+  (aula registrada, saldo compartilhado, ligar horário…): o que eles desfazem não mudou.
+- Testes: `testar-protecao-presencas.cjs` atualizado (antes esperava a recusa) e agora roda no
+  `validar-pr` (não rodava em lugar nenhum); novo `testar-religar-marca-browser.cjs` (12
+  verificações: cancelar, confirmar, desfazer, versão que falha, e a marca recolocada igual à do
+  ✓ normal em aula, grupo, reposição, meia reposição + extra, horário de reposição e locação).
+- Não houve entrada aqui para #303, #305 e #310 (Codex/Claude, 04–06/12); o resumo de cada uma
+  está no próprio PR.
+
+---
+
 ## 2026-12-08 · Claude: Família JK — posição da B3 por pessoa e conferir lançamentos (pedido do João)
 
 **Pedido explícito do João para o `app-familia/`:** revisar os últimos lançamentos (o que
