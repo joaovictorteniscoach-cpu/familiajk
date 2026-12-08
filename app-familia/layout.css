@@ -190,3 +190,13 @@ input.cat-busca{width:100%;max-width:440px;text-align:left;min-height:44px;font-
 #extratoModal .ex-sel select{display:block;width:100%;max-width:none;font-size:12px}
 #extratoModal .ex-desc{display:block;text-align:left;white-space:normal}
 #extratoModal .ex-desc .tag,#extratoModal .ex-desc .duplicate-choice{display:block;margin-top:3px}
+/* carteira: de quem é cada ativo; janela da posição da B3 */
+select.nac-dono{display:block;margin-top:4px;font-size:11px;max-width:160px}
+.b3-sair{display:flex;gap:8px;align-items:flex-start;margin:10px 0 0;font-size:12.5px;line-height:1.4}
+.b3-sair input{margin-top:2px;flex:0 0 auto}
+/* conferir lançamentos (aba Categorias): só lista */
+.conf-box{background:var(--surface2);border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-size:13px;line-height:1.45}
+.conf-box h4{margin:14px 0 4px;font-size:13.5px}
+.conf-box ul{margin:4px 0 0;padding-left:18px}
+.conf-box li{margin:6px 0}
+.conf-box .conf-ok{color:var(--up)}

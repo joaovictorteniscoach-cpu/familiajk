@@ -14,6 +14,31 @@ Sem nomes reais de alunos ou de familiares aqui (o repositório é público).
 
 ---
 
+## 2026-12-08 · Claude: Família JK — posição da B3 por pessoa e conferir lançamentos (pedido do João)
+
+**Pedido explícito do João para o `app-familia/`:** revisar os últimos lançamentos (o que
+falta e o que está certo) e um jeito mais prático de sincronizar os investimentos das duas contas.
+
+- **Conferir lançamentos** (Categorias → 🔎; `achadosLancamentos`/`renderConferir`): **só lista**
+  — possível repetido salvo (mesmo dia/valor, nome parecido), gasto em Outros agrupado pelo
+  nome, Pix entre os dois somando, fora da soma que parece compra, conta do mês paga no
+  extrato e aberta no app (`linhaEhConta`), lançamento sem data. "ver na lista" só preenche a busca.
+  Os dados reais ficam nos celulares e na nuvem da família; o Claude não tem acesso a eles.
+- **Posição da B3** (Carteira → 🏦; `pickB3`/`posicoesB3`/`planoB3`/`aplicarB3`): lê todas as
+  abas do Excel da Área do Investidor (ações, FII, ETF, Tesouro, renda fixa; valor na curva,
+  vencimento no nome), pergunta de quem é o arquivo e atualiza só os ativos daquela pessoa
+  (`id` `b3:<dono>:<nome>`, `dono`, `fonte:'b3'`, `inst`). Ativo de antes sem dono só vira
+  dela/dele se o nome bater de verdade (`nomesB3Batem`; exemplos nunca). O que sumiu da B3
+  aparece listado e sai só com a caixa marcada; `guardarVersao` antes. Sem senha, sem conexão
+  com a B3 (é o arquivo que eles baixam). Dono editável na Carteira (`setDonoNac`); Painel mostra
+  "Nacional por pessoa" (`nacPorDono`). ETF nos EUA e Binance seguem como antes.
+- Formato exato do Excel da B3 não pôde ser conferido num arquivo real: leitura por nome de
+  coluna, com tolerância. Se um arquivo real não ler, ajustar `posicoesB3`.
+- Teste `testar-extratos-familiajk.cjs`: 52 verificações (dados fictícios). Base da família
+  idêntica; nada muda sozinho em lançamento salvo.
+
+---
+
 ## 2026-12-06 · Codex: fechamento mensal sem dupla conferência
 
 - Gestão candidata `2026-12-06-1`: uma lista pesquisável abre o cartão de
