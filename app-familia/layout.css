@@ -200,3 +200,12 @@ select.nac-dono{display:block;margin-top:4px;font-size:11px;max-width:160px}
 .conf-box ul{margin:4px 0 0;padding-left:18px}
 .conf-box li{margin:6px 0}
 .conf-box .conf-ok{color:var(--up)}
+/* cotação automática (Carteira) */
+.cot-box{background:var(--surface2);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:16px}
+.cot-topo{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.cot-chaves summary{cursor:pointer;font-size:13px;margin-top:6px}
+.cot-chaves label{display:block;font-size:12px;margin:6px 0 4px;color:var(--muted)}
+.cot-chaves input{width:100%;max-width:420px;text-align:left}
+.cot-qtd{display:flex;gap:6px;margin-top:4px}
+.cot-qtd input{flex:1 1 0;min-width:0;font-size:11px}
+.cot-tag{color:var(--up)}

@@ -14,6 +14,33 @@ Sem nomes reais de alunos ou de familiares aqui (o repositório é público).
 
 ---
 
+## 2026-12-08 · Claude: Família JK — cotação automática dos investimentos (pedido do João)
+
+**Pedido explícito do João para o `app-familia/`:** usar o valor cotado hoje de cada
+investimento (dólar, criptos e o resto), sem atualizar valor à mão; ele só mantém o que tem.
+
+- `atualizarCotacoes` (Carteira → "Cotação automática"): dólar pela AwesomeAPI
+  (`economia.awesomeapi.com.br`), criptos pela tabela pública de preços da Binance
+  (`api.binance.com`, reserva `data-api.binance.vision`; par em R$, senão USDT × dólar);
+  ações/FIIs/ETFs daqui pela brapi.dev e ETFs dos EUA pela finnhub.io **só com chave grátis**
+  guardada no celular (`jk-cot-chaves` no localStorage, fora da base, do backup e da nuvem).
+  Valor = quantidade × preço. Renda fixa não tem cotação (fica o valor da B3/XP do mês).
+- Roda ao abrir, ao voltar ao app e a cada 15 min, mas só cota de novo após 1 hora, e a hora da
+  última cotação vai na nuvem (`D.invest.cotacao.*Em`) — o outro celular não cota em cima, para
+  não haver conflito. Espera a nuvem terminar de sincronizar. Sem internet: não mexe em nada.
+- Quantidade e código: campos novos `qtd`/`sym` (Binance) e `tk`/`qtd` (Nacional); a posição
+  da B3 já traz código e quantidade das ações/FIIs/ETFs; a foto da Binance passa a guardar a
+  quantidade. Cada ativo cotado mostra "cotado hoje hh:mm · preço".
+- Não foi possível testar os serviços reais neste ambiente (bloqueado): testes com respostas
+  simuladas no formato documentado de cada um. Se um serviço mudar, o app mantém o último valor
+  e avisa no quadro.
+- Feito depois de #312 (proteger a importação da B3, que exige escolher o titular, não tira
+  nada sozinho e deixa linha ambígua para conferir): mantido como está; só acrescenta código
+  e quantidade (`tk`/`qtd`) às posições prontas.
+- Teste `testar-extratos-familiajk.cjs`. Base da família idêntica.
+
+---
+
 ## 2026-12-08 · Claude: Gestão — ✓ sumido com o desconto ainda no extrato (versão 2026-12-08-1, pedido do João: "Corrigir")
 
 Achado da revisão de #296–#310 (só lista), corrigido a pedido do João.
