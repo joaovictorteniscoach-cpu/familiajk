@@ -19,7 +19,7 @@ const BOOKKEY='jvtenis-agendamentos';
    É o carimbo da PUBLICAÇÃO, não deste arquivo: os dois apps comparam com o
    mesmo valor na nuvem, então têm de andar iguais mesmo que só um mude.
    Ao publicar, suba os dois — ferramentas/checar-versao.py exige. */
-const VERSAO='2026-12-06-2';
+const VERSAO='2026-12-08-1';
 
 const AVATAR_GESTAO_KEY='jvt-avatar-gestao-v1';
 function carregarAvatarGestao(){
@@ -4189,7 +4189,7 @@ function toggleHide(){
 }
 function dKey(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
 let _toastTimer=null;
-function toast(t){const e=document.getElementById('toast');e.textContent=t;e.classList.add('show');
+function toast(t){const e=document.getElementById('toast');e.textContent=t;e.classList.remove('tst-desfazer');e.classList.add('show');
   clearTimeout(_toastTimer);_toastTimer=setTimeout(()=>e.classList.remove('show'),2200);}
 /* Aviso com "desfazer". O toast comum usa textContent e nao comporta botao;
    este usa innerHTML e fica mais tempo no ar, porque exige uma decisao. */
@@ -4197,6 +4197,7 @@ let _desfazerFn=null;
 function toastDesfazer(txt,fn){
   const e=document.getElementById('toast');if(!e)return toast(txt);
   _desfazerFn=fn;
+  e.classList.add('tst-desfazer');
   e.innerHTML=esc(txt)+' <button onclick="rodarDesfazer()" style="margin-left:10px;background:rgba(255,255,255,.22);border:none;color:inherit;font:inherit;font-weight:800;padding:4px 11px;border-radius:8px;cursor:pointer">desfazer</button>';
   e.classList.add('show');
   clearTimeout(_toastTimer);_toastTimer=setTimeout(()=>{e.classList.remove('show');_desfazerFn=null;},6000);
@@ -5134,12 +5135,8 @@ function togglePresencaUm(entryId){
        agenda, que tem dia e hora certos. */
     bancoRef=!isTor?chaveBancoAula(a,entry,agDate):'';
     const jaTemMarcaConjunta=bancoRef&&(DB.presencas||[]).some(p=>p.bancoRef===bancoRef&&!ehAvisou(p));
-    if(!isTor&&!jaTemMarcaConjunta
-      &&(Object.keys(estornoPorRef(a,k,null)).length
-        ||(bancoRef&&Object.keys(estornoPorRef(a,bancoRef,null)).length))){
-      toast('Esta aula já tem um desconto no extrato. Nenhum crédito novo foi descontado. Confira o extrato antes de remarcar.');
-      return;
-    }
+    const refAtivo=!isTor&&!jaTemMarcaConjunta?refDoDescontoSemMarca(a,k,bancoRef):'';
+    if(refAtivo)return recolocarMarcaDescontada(entry,a,agDate,k,refAtivo,bancoRef);
     if(!isTor&&!isLoc){
       const dupsM=(DB.presencas||[]).filter(p=>p.alunoId===a.id&&p.data===dKey(agDate)&&p.manual&&!p.extra&&!ehMarca(p)
                                               &&(p.tipo||p.modo||'aula')!=='locacao'&&(p.tipo||p.modo)!=='torneio');
@@ -5208,6 +5205,67 @@ function togglePresencaUm(entryId){
       (DB.movs||[]).filter(m=>m.ref===bancoRef).forEach(m=>{if(!m.marcaRef)m.marcaRef=k;m.marcasRefs=[...new Set((m.marcasRefs||[]).concat(k))];});
     }
   persist();renderAgenda();renderAlunos();renderDash();
+}
+/* ===== ✓ sumido com o desconto ainda no extrato (08/12, pedido do João) =====
+   Se o ✓ de uma aula sumiu e o desconto dela continua no extrato, o ✓ não
+   desconta de novo (05/12). Antes não havia volta: a aula ficava com ○, o
+   fechamento a dava como não feita e a conferência mandava marcar. Agora o
+   toque pergunta e só recoloca a marca, ligada ao desconto que já existe.
+   Nenhum saldo muda. Versão salva antes; "desfazer" tira só a marca
+   recolocada, sem mexer no extrato. Desmarcar depois, pelo ○, devolve o
+   crédito como em qualquer aula. */
+function refDoDescontoSemMarca(a,k,bancoRef){
+  if(Object.keys(estornoPorRef(a,k,null)).length)return k;
+  if(bancoRef&&Object.keys(estornoPorRef(a,bancoRef,null)).length)return bancoRef;
+  return '';
+}
+/* A marca que o ✓ teria gravado, refeita a partir do que saiu no extrato. */
+function marcaDoDesconto(a,entry,date,k,ref,bancoRef){
+  const partes=estornoPorRef(a,ref,null),campos=Object.keys(partes);
+  const custo=credExato(campos.reduce((t,cp)=>t+partes[cp],0));
+  const loc=entry.tipo==='locacao',grp=entry.tipo==='grupo',repo=!!entry.repo;
+  const tipo=loc?'locacao':(partes.repos&&(repo||campos.length===1))?'reposicao':grp?'grupo':'aula';
+  const reg={k,alunoId:a.id,data:dKey(date),hora:entry.hora,tipo,custo,religada:dKey(new Date())};
+  if(!loc){const natural=ordemDoDebito(a,grp,repo).ordem[0];if(campos.length!==1||campos[0]!==natural)reg.partes=partes;}
+  if(bancoRef)reg.bancoRef=bancoRef;
+  const saida=movimentosDaMarca(a,ref).filter(m=>Number(m.delta)<0).sort((x,y)=>(x.ts||0)-(y.ts||0))[0];
+  const dia=saida&&saida.ts?dKey(new Date(saida.ts)):'';
+  return {reg,custo,loc,quando:dia?dia.slice(8,10)+'/'+dia.slice(5,7):''};
+}
+async function recolocarMarcaDescontada(entry,a,dataAula,k,ref,bancoRef){
+  const date=new Date(dataAula),m=marcaDoDesconto(a,entry,date,k,ref,bancoRef);
+  const quanto=m.loc?duracaoLocTxt(Math.round(m.custo*60))+' de locação':qtdAulaTxt(m.custo);
+  if(!confirm('Esta aula de '+a.nome+' já foi descontada no extrato'+(m.quando?' em '+m.quando:'')+' ('+quanto+'), mas está sem o ✓.\n\n'
+    +'OK = recolocar o ✓ sem descontar de novo\nCancelar = deixar como está\n\n'
+    +'Nenhum saldo muda. Antes, o app guarda uma versão.')){
+    toast('Nada mudou. A aula continua sem ✓ e o extrato ficou como estava.');return false;
+  }
+  const antes=JSON.stringify(DB);
+  if(!await guardarVersoes(antes)||JSON.stringify(DB)!==antes){toast('Não foi possível guardar a versão anterior. Nada mudou.');return false;}
+  // Conferir de novo: entre a pergunta e agora, outra cópia pode ter chegado.
+  if((DB.presencas||[]).some(p=>p.k===k)||refDoDescontoSemMarca(a,k,bancoRef)!==ref){
+    toast('A aula mudou enquanto você confirmava. Confira na agenda.');renderAgenda();return false;
+  }
+  if(!DB.presencas)DB.presencas=[];
+  DB.presencas.push(m.reg);
+  const elos=bancoRef?(DB.movs||[]).filter(x=>x.ref===bancoRef).map(x=>({x,marcaRef:x.marcaRef,marcasRefs:x.marcasRefs})):[];
+  elos.forEach(({x})=>{if(!x.marcaRef)x.marcaRef=k;x.marcasRefs=[...new Set((x.marcasRefs||[]).concat(k))];});
+  logAct('Recolocar ✓ sem novo desconto: '+a.nome+' · '+m.reg.data+' '+m.reg.hora);
+  persist();renderAgenda();renderAlunos();renderDash();
+  toastDesfazer('✓ recolocado · '+a.nome+' · nenhum crédito descontado',()=>desfazerMarcaRecolocada(m.reg,elos));
+  return true;
+}
+function desfazerMarcaRecolocada(reg,elos){
+  const i=(DB.presencas||[]).indexOf(reg);
+  if(i<0){toast('Essa marca já não está lá.');return;}
+  marcarRemovida('presencas',reg);DB.presencas.splice(i,1);
+  (elos||[]).forEach(({x,marcaRef,marcasRefs})=>{
+    if(marcaRef===undefined)delete x.marcaRef;else x.marcaRef=marcaRef;
+    if(marcasRefs===undefined)delete x.marcasRefs;else x.marcasRefs=marcasRefs;
+  });
+  logAct('Desfazer ✓ recolocado: '+(DB.alunos.find(x=>x.id===reg.alunoId)||{}).nome);
+  persist();renderAgenda();renderAlunos();renderDash();
+  toast('Desfeito · o ✓ saiu e o extrato ficou como estava');
 }
 
 /* Filtro por tipo: a legenda de cores virou filtro. Só esconde na tela —
@@ -12650,6 +12708,14 @@ function aulasSemMarca(a){
   [mesAnteriorDe(mk),mk].forEach(m=>{try{fcAulasDoMes(a,m).forEach(x=>{if(!x.marcada&&aulaJaAconteceu(x))out.push(x);});}catch(e){}});
   return out;
 }
+/* A aula sem ✓ que ainda tem desconto ativo no extrato (só lê). */
+function descontoAtivoDaAula(a,x){
+  try{
+    const dia=new Date(x.data+'T12:00:00');
+    const e=entriesFor(dia,x.hora).find(y=>y.alunoId===a.id&&presId(y,dia)===x.k);
+    return !!refDoDescontoSemMarca(a,x.k,e?chaveBancoAula(a,e,dia):'');
+  }catch(e){return false;}
+}
 function achadosDoAluno(a){
   const achados=[];
   const dataBr=d=>String(d||'').split('-').reverse().slice(0,2).join('/');
@@ -12662,9 +12728,15 @@ function achadosDoAluno(a){
           +(x.comMarca.length?' — já tem ✓ às '+x.comMarca.join(' e '):x.outras.length?' — a aula está às '+x.outras.join(' e ')+' sem ✓':' — aula cancelada ou apagada')).join('; ')
         +(fora.length>4?'…':'')+'). O crédito saiu por ela. Para acertar: ficha do aluno → Histórico de aulas.'});
     }
-    const sem=aulasSemMarca(a);
+    /* Sem ✓ há dois casos (08/12): a aula que não descontou nada e a que já
+       descontou, mas perdeu o ✓. Na segunda, marcar não desconta de novo. */
+    const semTodas=aulasSemMarca(a),descontadas=semTodas.filter(x=>descontoAtivoDaAula(a,x));
+    const sem=semTodas.filter(x=>descontadas.indexOf(x)<0);
+    const datas=l=>l.slice(0,6).map(x=>dataBr(x.data)+' '+x.hora).join(', ')+(l.length>6?'…':'');
+    if(descontadas.length)achados.push({tipo:'aviso',a,txt:a.nome+': '+descontadas.length+' aula(s) já descontada(s) no extrato, mas sem ✓ ('
+      +datas(descontadas)+'). Toque no ○ na agenda: o app pergunta e recoloca o ✓ sem descontar de novo.'});
     if(sem.length)achados.push({tipo:'aviso',a,txt:a.nome+': '+sem.length+' aula(s) que já passaram sem ✓ nem falta, sem descontar crédito ('
-      +sem.slice(0,6).map(x=>dataBr(x.data)+' '+x.hora).join(', ')+(sem.length>6?'…':'')+'). Se ele fez a aula, marque o ✓ na agenda.'});
+      +datas(sem)+'). Se ele fez a aula, marque o ✓ na agenda.'});
     // reposição usada pelo botão do cartão no mesmo dia de uma reposição marcada na agenda (antes de 05/11 não perguntava)
     const diasRepAg=new Set((DB.presencas||[]).filter(p=>p.alunoId===a.id&&!p.manual&&!ehMarca(p)&&(p.tipo==='reposicao'||(p.partes&&p.partes.repos))).map(p=>p.data));
     const repDobro=movsDe(a.id,'repos').filter(m=>m.motivo==='Reposição realizada'&&!m.ref&&diasRepAg.has(dKey(new Date(m.ts))));
