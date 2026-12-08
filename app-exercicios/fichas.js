@@ -129,7 +129,7 @@ function fichaEditorial(e,focos){
  '<div class="jv-diagrama-passos">'+(foto?quadraDaFicha(e):painelEditorial('Montagem da atividade','<p>'+esc(e.montagem)+'</p>'))+painelEditorial('Passo a passo',passos)+'</div>'+
  '<div class="jv-coach">'+painelEditorial('Foco do treinador',listaEditorial(e.foco))+painelEditorial('Erros mais comuns',listaEditorial([e.erro].concat(e.erros)))+'</div>'+
  '<div class="jv-adaptacoes">'+painelEditorial('Como facilitar',ad.facilitar)+painelEditorial('Como dificultar',listaEditorial(e.dificultar))+painelEditorial('Variações por nível',ad.variacoes)+'</div></div></div>'+
- '<div class="jv-rodape-informacoes">'+painelEditorial('Aplicação em jogo real','<p>'+esc(e.execucao)+'</p>')+painelEditorial('Dica JV','<p>'+esc(e.dica)+'</p>','jv-dica')+painelEditorial('Frase pedagógica','<p>“'+esc(e.frasePedagogica||(t?t.frase:bloco(e.bloco).desc))+'”</p>')+painelEditorial('Tags','<div class="jv-tags">'+tags.map(function(x){return '<span>'+esc(x)+'</span>';}).join('')+'</div>')+'</div>'+
+ '<div class="jv-rodape-informacoes">'+painelEditorial('Aplicação em jogo real','<p>'+esc(e.aplicacaoJogo||e.execucao)+'</p>')+painelEditorial('Dica JV','<p>'+esc(e.dica)+'</p>','jv-dica')+painelEditorial('Frase pedagógica','<p>“'+esc(e.frasePedagogica||(t?t.frase:bloco(e.bloco).desc))+'”</p>')+painelEditorial('Tags','<div class="jv-tags">'+tags.map(function(x){return '<span>'+esc(x)+'</span>';}).join('')+'</div>')+'</div>'+
  painelEditorial('Funcionou se','<p>'+esc(e.sucesso)+'</p>','jv-sucesso')+
  '<div class="jv-formatos"><b>Formatos:</b> '+esc(e.form.map(function(id){var v=formato(id);return v?v.nome:id;}).join(' · '))+' <b>Intensidade:</b> '+esc({baixa:'Baixa',media:'Média',alta:'Alta'}[e.int])+'</div></article>';
 }
@@ -137,7 +137,7 @@ function folhaComplemento(e,minutos){
  if(e.id === "D2-FH-03") return folhaInstrucoes22(e,minutos);
  var ad=adaptacoesDaFicha(e),t=tema(e.tema[0]);
  return '<section class="ft ft-complemento"><header><span>JV TÊNIS · FICHA COMPLETA</span><h1>'+esc(e.id)+' · '+esc(e.nome)+'</h1><p>Instruções e adaptações · '+esc(minutos||e.min)+' min · '+esc(niveisDaFicha(e))+' · '+esc(camada(e.camada).nome)+' · Intensidade '+esc({baixa:'Baixa',media:'Média',alta:'Alta'}[e.int])+'</p></header>'+sequenciaDaFicha(e)+
- '<div class="jv-papel-dados">'+painelEditorial('Objetivo completo','<p>'+esc(e.objetivo)+'</p>')+painelEditorial('Montagem','<p>'+esc(e.montagem)+'</p>')+fotoDaFicha(e,'jv-papel-foto')+painelEditorial('Execução e aplicação em jogo','<p>'+esc(e.execucao)+'</p>')+
+ '<div class="jv-papel-dados">'+painelEditorial('Objetivo completo','<p>'+esc(e.objetivo)+'</p>')+painelEditorial('Montagem','<p>'+esc(e.montagem)+'</p>')+fotoDaFicha(e,'jv-papel-foto')+painelEditorial('Execução e aplicação em jogo','<p>'+esc(e.execucao)+'</p>'+(e.aplicacaoJogo?'<p>'+esc(e.aplicacaoJogo)+'</p>':''))+
  '<div class="jv-coach">'+painelEditorial('Como facilitar',ad.facilitar)+painelEditorial('Variações por nível',ad.variacoes)+'</div>'+
  painelEditorial('Materiais e formatos','<p>'+esc(e.mat.map(function(id){var v=material(id);return v?v.nome:id;}).join(' · '))+'</p><p>'+esc(e.form.map(function(id){var v=formato(id);return v?v.nome:id;}).join(' · '))+'</p>')+
  painelEditorial('Tags','<p>'+esc(e.tema.concat(e.nec).join(' · '))+'</p>')+painelEditorial('Frase pedagógica','<p>“'+esc(e.frasePedagogica||(t?t.frase:bloco(e.bloco).desc))+'”</p>')+painelEditorial('Funcionou se','<p>'+esc(e.sucesso)+'</p>','jv-sucesso')+'</div></section>';
@@ -175,6 +175,6 @@ function folhaInstrucoes22(e,minutos){
  '<div class="jv-coach">'+painelEditorial('Diagrama da quadra',svgQuadra(e.fig,{inteira:true,escalaFig:1.75})+'<p>'+esc(e.montagem)+'</p>')+painelEditorial('Passo a passo','<ol class="jv-passos">'+e.passos.map(function(p,i){return '<li><b>'+(i+1)+'</b><span>'+esc(p)+'</span></li>';}).join('')+'</ol>')+'</div>'+
  '<div class="jv-coach">'+painelEditorial('Foco do treinador',listaEditorial(e.foco))+painelEditorial('Erros mais comuns',listaEditorial([e.erro].concat(e.erros)))+'</div>'+
  '<div class="jv-adaptacoes">'+painelEditorial('Como facilitar',ad.facilitar)+painelEditorial('Como dificultar',listaEditorial(e.dificultar))+painelEditorial('Variações',ad.variacoes)+'</div>'+
- '<div class="jv-coach">'+painelEditorial('Aplicação em jogo real','<p>'+esc(e.execucao)+'</p>')+painelEditorial('Frase pedagógica','<p>“'+esc(e.frasePedagogica)+'”</p><p><b>Tags:</b> '+esc(e.tags.join(' · '))+'</p>')+'</div>'+
+ '<div class="jv-coach">'+painelEditorial('Aplicação em jogo real','<p>'+esc(e.aplicacaoJogo||e.execucao)+'</p>')+painelEditorial('Frase pedagógica','<p>“'+esc(e.frasePedagogica)+'”</p><p><b>Tags:</b> '+esc(e.tags.join(' · '))+'</p>')+'</div>'+
  painelEditorial('Funcionou se','<p>'+esc(e.sucesso)+'</p>','jv-sucesso')+'</section>';
 }
