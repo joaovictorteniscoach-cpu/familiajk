@@ -460,6 +460,61 @@ Compra no débito R$ 60,50`,
     ok('conferir: acha o repetido entre formatos, o sem categoria, o Pix entre vocês, a Luz paga no extrato e o sem data',
       /Pode estar repetido \(1\)/.test(conf.txt)&&/Sem categoria/.test(conf.txt)&&/FULANO/.test(conf.txt)&&/Dinheiro entre vocês contado na soma \(1\)/.test(conf.txt)&&/Paga no extrato, aberta no app/.test(conf.txt)&&/Luz/.test(conf.txt)&&/Sem data \(1\)/.test(conf.txt),conf.txt);
     ok('conferir não muda nenhum lançamento',conf.igual);
+    /* 15. cotação automática, com os serviços de preço simulados */
+    {
+      const c2=await browser.newContext({viewport:{width:393,height:852},serviceWorkers:'block'});
+      const chamadas=[];let binanceFora=false;
+      await c2.route('**/*',route=>{
+        const u=new URL(route.request().url());
+        if(u.origin===origin)return route.continue();
+        const json=b=>route.fulfill({status:200,contentType:'application/json',headers:{'Access-Control-Allow-Origin':'*'},body:JSON.stringify(b)});
+        chamadas.push(u.hostname+u.pathname);
+        if(u.hostname==='economia.awesomeapi.com.br')return json({USDBRL:{code:'USD',codein:'BRL',bid:'5.4321'}});
+        if(u.hostname==='api.binance.com'){if(binanceFora)return route.abort();return json([{symbol:'BTCBRL',price:'500000.00'},{symbol:'SOLUSDT',price:'150.00'},{symbol:'USDTBRL',price:'5.45'},{symbol:'ETHBTC',price:'0.05'}]);}
+        if(u.hostname==='data-api.binance.vision')return json([{symbol:'BTCBRL',price:'510000.00'}]);
+        if(u.hostname==='brapi.dev')return u.pathname.endsWith('/PETR4')?json({results:[{symbol:'PETR4',regularMarketPrice:40}]}):route.fulfill({status:401,headers:{'Access-Control-Allow-Origin':'*'},body:'{}'});
+        if(u.hostname==='finnhub.io')return json({c:u.searchParams.get('symbol')==='VOO'?600:0});
+        return route.abort();
+      });
+      const q=await c2.newPage();const errs=[];q.on('pageerror',e=>errs.push(e.message));q.on('dialog',d=>d.dismiss());
+      await q.goto(origin+'/app-familia/');await q.waitForTimeout(600);
+      const r1=await q.evaluate(async()=>{
+        D.invest.binance=[{nome:'Bitcoin',classe:'Cripto',valor:1,apl:null,qtd:0.01},{nome:'SOL',classe:'Cripto',valor:1,apl:null,qtd:2},
+          {nome:'Nova cripto',classe:'Cripto',valor:77,apl:null}];
+        D.invest.binanceInformado=null;
+        D.invest.nacional=[{nome:'PETR4 - PETROBRAS',classe:'Outros',valor:1,tk:'PETR4',qtd:100},{nome:'XPTO3',classe:'Outros',valor:300,tk:'XPTO3',qtd:10},{nome:'Tesouro Selic 2029',classe:'Renda Fixa / Caixa',valor:21500}];
+        D.invest.global=[{tk:'VOO',nome:'Vanguard',classe:'Ações (EUA)',qtd:2,pm:0,pa:1,apl:0}];
+        D.invest.cotacao={};setCotChave('finnhub','chave-teste');
+        await atualizarCotacoes(true);
+        return {cambio:D.invest.cambio,bin:D.invest.binance.map(a=>[a.valor,a.preco||null]),nac:D.invest.nacional.map(a=>a.valor),voo:D.invest.global[0].pa,
+          status:document.getElementById('cot-status').textContent,quando:Object.keys(D.invest.cotacao).sort().join()};});
+      ok('cotação: dólar da AwesomeAPI entra no câmbio',r1.cambio===5.4321,r1);
+      ok('cotação: Bitcoin pelo par em reais, SOL pelo par em dólar × dólar, sem quantidade fica como está',
+        r1.bin[0][0]===5000&&r1.bin[1][0]===Math.round(2*150*5.45*100)/100&&r1.bin[2][0]===77&&r1.bin[2][1]===null,r1.bin);
+      ok('cotação: ação com preço vira quantidade × preço; sem preço e renda fixa ficam como estavam',r1.nac.join()==='4000,300,21500',r1.nac);
+      ok('cotação: ETF dos EUA pela Finnhub com a chave do celular',r1.voo===600,r1.voo);
+      ok('cotação: a tela diz o que foi cotado e o que ficou sem preço',/dólar R\$\s?5,43/.test(r1.status)&&/criptos hoje/.test(r1.status)&&/sem preço para XPTO3/.test(r1.status)&&/1 cripto\(s\) sem quantidade/.test(r1.status),r1.status);
+      const n1=chamadas.length;
+      await q.evaluate(()=>atualizarCotacoes(false));
+      ok('cotação: dentro de 1 hora (inclusive feita pelo outro celular) não busca de novo',chamadas.length===n1,chamadas.slice(n1));
+      const r2=await q.evaluate(async()=>{const C=D.invest.cotacao;Object.keys(C).forEach(k=>C[k]=Date.now()-2*3600*1000);return true;});
+      binanceFora=true;
+      const r3=await q.evaluate(async()=>{await atualizarCotacoes(false);return {bin:D.invest.binance[0].valor,st:document.getElementById('cot-status').textContent};});
+      ok('cotação: Binance fora do ar usa o endereço reserva',r3.bin===5100,r3);
+      const r4=await q.evaluate(async()=>{
+        Object.defineProperty(navigator,'onLine',{configurable:true,get:()=>false});
+        const antes=JSON.stringify(D.invest);await atualizarCotacoes(true);
+        return {igual:antes===JSON.stringify(D.invest),st:document.getElementById('cot-status').textContent};});
+      ok('cotação: sem internet não mexe em nada e avisa',r4.igual&&/Sem internet/.test(r4.st),r4);
+      const r5=await q.evaluate(()=>{const raw=localStorage.getItem('familiajk_v1')||'';return {chaveNaBase:raw.includes('chave-teste'),naNuvem:JSON.stringify(syncData()).includes('chave-teste')};});
+      ok('cotação: a chave fica só no celular (fora da base e da nuvem)',!r5.chaveNaBase&&!r5.naNuvem,r5);
+      const r6=await q.evaluate(()=>{
+        const pos=posicoesB3([{nome:'Acoes',rows:[['Produto','Instituição','Código de Negociação','Quantidade','Valor Atualizado'],['ITSA4 - ITAUSA','XP','ITSA4','50','500,00']]}]);
+        return pos[0];});
+      ok('B3: ação traz código e quantidade, para a cotação seguir sozinha',r6.tk==='ITSA4'&&r6.qtd===50,r6);
+      ok('cotação sem erros de JavaScript',!errs.length,errs);
+      await c2.close();
+    }
     ok('sem erros de JavaScript',!errors.length,errors);
   }finally{await browser.close();server.close();}
   console.log('\n'+pass+' verificações de extratos e categorias · '+fail+' falha(s)');

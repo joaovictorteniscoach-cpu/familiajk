@@ -673,6 +673,19 @@ table.tbl.livre td:last-child{width:42%}
 <section data-tab="i-carteira">
   <div class="card">
     <h2>Carteira</h2><div class="sub">Edite os campos. Tudo recalcula e salva sozinho.</div>
+    <div class="cot-box" id="cot-box">
+      <div class="cot-topo"><b>Cotação automática</b><button class="iconbtn" type="button" onclick="atualizarCotacoes(true)">↻ atualizar agora</button></div>
+      <p class="note" id="cot-status">—</p>
+      <p class="note">O app busca sozinho o <b>dólar</b> e o preço de cada <b>cripto</b> (Binance) ao abrir — no máximo uma vez por hora, e só um dos dois celulares faz por vez. Você só mantém a <b>quantidade</b> de cada um (digitando, pela foto da tela ou pelo arquivo da B3); o valor em reais o app calcula com o preço de agora.</p>
+      <details class="cot-chaves"><summary>Ações, FIIs e ETFs também automáticos (chave grátis, opcional)</summary>
+        <p class="note">Ações e fundos precisam de uma chave grátis de um serviço de cotação. Cadastre uma vez, neste celular (a chave fica só aqui, não vai para a nuvem nem para o backup).</p>
+        <label for="cot-brapi">Bolsa brasileira — chave da brapi.dev (cadastro grátis)</label>
+        <input id="cot-brapi" class="cell txt" autocomplete="off" placeholder="cole a chave aqui" oninput="setCotChave('brapi',this.value)">
+        <label for="cot-finnhub" style="margin-top:8px">ETFs nos EUA — chave da finnhub.io (cadastro grátis)</label>
+        <input id="cot-finnhub" class="cell txt" autocomplete="off" placeholder="cole a chave aqui" oninput="setCotChave('finnhub',this.value)">
+        <p class="note">Renda fixa (Tesouro, CDB, LCI, LCA) não tem preço de bolsa: o valor vem do arquivo da B3 ou da XP do mês.</p>
+      </details>
+    </div>
     <div class="field" style="max-width:200px;margin-bottom:18px"><label>Câmbio USD → BRL</label><input id="in-cambio" type="number" step="0.01" oninput="onCambio(this.value)"></div>
     <div style="margin-bottom:18px">
       <button class="iconbtn primary" onclick="importXP()">📥 Importar planilha da XP</button>
@@ -2626,7 +2639,8 @@ function renderNac(){
   let h='<tr><th>Ativo</th><th>Classe</th><th>Aplicado (R$)</th><th>Valor (R$)</th><th>% cart.</th><th></th></tr>';
   D.invest.nacional.forEach((a,i)=>{h+=`<tr>
     <td class="name"><input class="cell txt" value="${esc(a.nome)}" oninput="D.invest.nacional[${i}].nome=this.value;save()">
-      <select class="cell txt nac-dono" aria-label="De quem" onchange="setDonoNac(${i},this.value)"><option value="">de quem?</option>${['preto','preta'].map(p=>`<option value="${p}" ${a.dono===p?'selected':''}>${esc(pesNome(p))}</option>`).join('')}</select>${a.inst?`<div class="tag">${esc(a.inst)}</div>`:''}</td>
+      <select class="cell txt nac-dono" aria-label="De quem" onchange="setDonoNac(${i},this.value)"><option value="">de quem?</option>${['preto','preta'].map(p=>`<option value="${p}" ${a.dono===p?'selected':''}>${esc(pesNome(p))}</option>`).join('')}</select>
+      <div class="cot-qtd"><input class="cell txt" aria-label="Código na bolsa" placeholder="código (ex.: PETR4)" value="${esc(a.tk||'')}" oninput="setCotCampo('nacional',${i},'tk',this.value)"><input class="cell" type="number" step="any" aria-label="Quantidade" placeholder="qtd" value="${a.qtd||''}" oninput="setCotCampo('nacional',${i},'qtd',this.value)"></div>${a.inst?`<div class="tag">${esc(a.inst)}</div>`:''}${tagCotacao(a)}</td>
     <td><select class="cell txt" onchange="D.invest.nacional[${i}].classe=this.value;refreshInv()">${CLASSES.map(c=>`<option ${c===a.classe?'selected':''}>${c}</option>`).join('')}</select></td>
     <td><input class="cell" type="number" step="0.01" value="${a.apl??''}" oninput="D.invest.nacional[${i}].apl=this.value===''?null:+this.value;save()"></td>
     <td><input class="cell" type="number" step="0.01" value="${a.valor}" oninput="D.invest.nacional[${i}].valor=+this.value;refreshInv()"></td>
@@ -2668,7 +2682,8 @@ function onCambio(val){D.invest.cambio=+val||0;refreshInv()}
 function renderBin(){
   let h='<tr><th>Ativo</th><th>Classe</th><th>Valor (R$)</th><th>% cart.</th><th></th></tr>';
   (D.invest.binance||[]).forEach((a,i)=>{h+=`<tr>
-    <td class="name"><input class="cell txt" value="${esc(a.nome)}" oninput="D.invest.binance[${i}].nome=this.value;save()"></td>
+    <td class="name"><input class="cell txt" value="${esc(a.nome)}" oninput="D.invest.binance[${i}].nome=this.value;save()">
+      <div class="cot-qtd"><input class="cell txt" aria-label="Símbolo" placeholder="símbolo${simboloCripto(a)?' ('+esc(simboloCripto(a))+')':''}" value="${esc(a.sym||'')}" oninput="setCotCampo('binance',${i},'sym',this.value)"><input class="cell" type="number" step="any" aria-label="Quantidade" placeholder="qtd" value="${a.qtd||''}" oninput="setCotCampo('binance',${i},'qtd',this.value)"></div>${tagCotacao(a)}</td>
     <td><select class="cell txt" onchange="D.invest.binance[${i}].classe=this.value;refreshInv()">${CLASSES.map(c=>`<option ${c===a.classe?'selected':''}>${c}</option>`).join('')}</select></td>
     <td><input class="cell" type="number" step="0.01" value="${a.valor}" oninput="D.invest.binance[${i}].valor=+this.value;refreshInv()"></td>
     <td id="bin-p-${i}" class="mut"></td>
@@ -5872,7 +5887,7 @@ function renderInvestFoto(){
         +'<div style="font-size:12px;line-height:1.3;overflow-wrap:anywhere">'+esc(r.nome)+'</div>'
         +'<select class="cell txt" style="width:100%;font-size:11px;margin-top:4px" onchange="invFotoSet('+i+',\'alvo\',this.value)">'
         +alvos.map(a=>'<option value="'+a[0]+'"'+(a[0]===r.alvo?' selected':'')+'>'+esc(a[1])+'</option>').join('')+'</select>'
-        +(ehGlobal?('<div style="margin-top:5px;font-size:10px" class="mut">quantidade'
+        +((ehGlobal||conta==='binance')?('<div style="margin-top:5px;font-size:10px" class="mut">quantidade'+(conta==='binance'?' (com ela, o preço se atualiza sozinho)':'')
             +'<input class="cell" type="number" step="0.00001" style="width:100%;margin-top:2px" value="'+r.qtd+'" oninput="invFotoSet('+i+',\'qtd\',this.value)"></div>'):'')
         +'</td>'
       +'<td style="white-space:normal"><input class="cell" type="number" step="0.01" style="width:100%;min-width:0" value="'+r.valor+'" oninput="invFotoSet('+i+',\'valor\',this.value)">'
@@ -5922,7 +5937,7 @@ function invFotoAplicar(){
         qtd:q>0?q:1,pm:+r.pm||0,pa:q>0?(v/q):v,apl:null});
       novos++;return;
     }
-    if(r.alvo==='novo-bin'){D.invest.binance.push({nome:r.nome,classe:'Cripto',valor:v,apl:null});novos++;return;}
+    if(r.alvo==='novo-bin'){D.invest.binance.push({nome:r.nome,classe:'Cripto',valor:v,apl:null,...(+r.qtd>0?{qtd:+r.qtd}:{})});novos++;return;}
     const x=ativoDoAlvo(r.alvo);if(!x)return;
     if(contaDoAlvo(r.alvo)==='global'){
       /* a Global guarda quantidade × preço: mantém a quantidade que veio da
@@ -5933,7 +5948,10 @@ function invFotoAplicar(){
       if(+r.pm>0)x.pm=+r.pm;      /* preço médio, quando a foto trouxe */
       atualizados++;return;
     }
-    x.valor=v;atualizados++;
+    x.valor=v;
+    /* a tela da Binance traz a quantidade: com ela a cotação segue sozinha */
+    if(contaDoAlvo(r.alvo)==='binance'&&+r.qtd>0)x.qtd=+r.qtd;
+    atualizados++;
   });
   if(!atualizados&&!novos){
     alert(semQtd?('Nada foi aplicado: '+semQtd+' ativo(s) da Global estão sem quantidade.\nPreencha a quantidade de cada um e tente de novo.')
@@ -6519,6 +6537,163 @@ function tuneInputs(){enhanceTables();rotularTabelas();marcarVazias();document.q
 function refreshInv(){refreshCarteira();drawInvPainel();save();}
 
 
+
+/* ============ Cotação automática ============
+   O dólar e as criptos se atualizam sozinhos: o app pergunta o preço de agora
+   a serviços públicos e grátis (AwesomeAPI para o dólar, a lista de preços da
+   própria Binance para as criptos) e calcula quantidade × preço. Ações, FIIs
+   e ETFs também, quando há uma chave grátis cadastrada no celular (brapi para
+   a bolsa daqui, Finnhub para os EUA). Nenhuma senha de banco ou corretora.
+   Para os dois celulares não brigarem pelo mesmo número, a hora da última
+   cotação vai junto na nuvem: se o outro celular cotou há menos de 1 hora,
+   este não cota de novo. */
+const COT_INTERVALO=60*60*1000,COT_CHAVES='jk-cot-chaves';
+function cotChaves(){try{return JSON.parse(localStorage.getItem(COT_CHAVES)||'{}')||{};}catch(e){return {};}}
+function setCotChave(k,v){const c=cotChaves();v=String(v||'').trim();if(v)c[k]=v;else delete c[k];try{localStorage.setItem(COT_CHAVES,JSON.stringify(c));}catch(e){}}
+const CRIPTO_SIMBOLO=[['bitcoin','BTC'],['ethereum','ETH'],['ether ','ETH'],['solana','SOL'],['cardano','ADA'],['ripple','XRP'],['dogecoin','DOGE'],
+  ['polygon','POL'],['matic','POL'],['polkadot','DOT'],['chainlink','LINK'],['avalanche','AVAX'],['litecoin','LTC'],['tether','USDT'],
+  ['usd coin','USDC'],['binance coin','BNB'],['tron','TRX'],['shiba','SHIB'],['uniswap','UNI'],['cosmos','ATOM'],['arbitrum','ARB'],
+  ['optimism','OP'],['render','RENDER'],['injective','INJ'],['toncoin','TON'],['stellar','XLM'],['bitcoin cash','BCH']];
+/* o símbolo da moeda: o que você escreveu, ou o que se tira do nome
+   ("Bitcoin" → BTC, "SOL" → SOL) */
+function simboloCripto(a){
+  if(a&&a.sym)return String(a.sym).toUpperCase().replace(/[^A-Z0-9]/g,'');
+  const nm=' '+norm((a&&a.nome)||'')+' ';
+  for(const [k,v] of CRIPTO_SIMBOLO.slice().sort((x,y)=>y[0].length-x[0].length))if(nm.includes(' '+k.trim()+' ')||nm.includes(' '+k.trim()+' ('))return v;
+  const m=String((a&&a.nome)||'').trim().match(/^([A-Za-z0-9]{2,10})(?:\s|$|\()/);
+  return m&&!/^(nova|novo|cripto|moeda)$/i.test(m[1])?m[1].toUpperCase():'';
+}
+function setCotCampo(lista,i,campo,v){
+  const a=(D.invest[lista]||[])[i];if(!a)return;
+  if(campo==='qtd'){const n=parseBRNum(v);if(n>0)a.qtd=n;else delete a.qtd;}
+  else{const t=String(v||'').trim().toUpperCase();if(t)a[campo]=t;else delete a[campo];}
+  save();
+}
+function horaCurta(ts){const d=new Date(ts);return (d.toDateString()===new Date().toDateString()?'hoje ':d.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})+' ')+pad2(d.getHours())+':'+pad2(d.getMinutes());}
+function tagCotacao(a){
+  if(!(a&&a.cotEm&&a.preco>0))return '';
+  return '<div class="tag cot-tag">cotado '+horaCurta(a.cotEm)+' · '+brl(a.preco)+' cada</div>';
+}
+async function buscarJSON(url,ms){
+  const c=typeof AbortController!=='undefined'?new AbortController():null;
+  const t=setTimeout(()=>{try{c&&c.abort();}catch(e){}},ms||9000);
+  try{const r=await fetch(url,{signal:c?c.signal:undefined,cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);return await r.json();}
+  finally{clearTimeout(t);}
+}
+async function cotarDolar(){
+  const j=await buscarJSON('https://economia.awesomeapi.com.br/json/last/USD-BRL');
+  const v=+(((j||{}).USDBRL||{}).bid);if(!(v>0))throw new Error('sem dólar');return v;
+}
+/* a tabela inteira de preços da Binance numa chamada só (pública, sem chave) */
+async function precosBinance(){
+  let arr;
+  try{arr=await buscarJSON('https://api.binance.com/api/v3/ticker/price',12000);}
+  catch(e){arr=await buscarJSON('https://data-api.binance.vision/api/v3/ticker/price',12000);}
+  const m={};(Array.isArray(arr)?arr:[]).forEach(x=>{const p=+x.price;if(x&&x.symbol&&p>0)m[x.symbol]=p;});
+  if(!Object.keys(m).length)throw new Error('sem preços');return m;
+}
+function precoCriptoBRL(sym,mapa,usd){
+  if(!sym)return null;
+  if(sym==='BRL')return 1;
+  if(mapa[sym+'BRL'])return mapa[sym+'BRL'];
+  if(/^(USDT|USDC|FDUSD|DAI|TUSD)$/.test(sym))return mapa.USDTBRL||usd||null;
+  if(mapa[sym+'USDT']&&(mapa.USDTBRL||usd))return mapa[sym+'USDT']*(mapa.USDTBRL||usd);
+  if(mapa[sym+'BTC']&&mapa.BTCBRL)return mapa[sym+'BTC']*mapa.BTCBRL;
+  return null;
+}
+async function precoB3(tk,chave){
+  const j=await buscarJSON('https://brapi.dev/api/quote/'+encodeURIComponent(tk)+(chave?'?token='+encodeURIComponent(chave):''));
+  const p=+((((j||{}).results||[])[0]||{}).regularMarketPrice);if(!(p>0))throw new Error('sem preço');return p;
+}
+async function precoEUA(tk,chave){
+  const j=await buscarJSON('https://finnhub.io/api/v1/quote?symbol='+encodeURIComponent(tk)+'&token='+encodeURIComponent(chave));
+  const p=+((j||{}).c);if(!(p>0))throw new Error('sem preço');return p;
+}
+const TK_B3=/^[A-Z]{4}\d{1,2}[A-Z]?$/;
+let cotRodando=false,cotUltimo=null;
+function nuvemOcupada(){return typeof pushTimer!=='undefined'&&(pushTimer||pushRequest||pullRequest||cloudConflict);}
+async function atualizarCotacoes(forcar){
+  if(cotRodando)return;
+  if(!forcar&&nuvemOcupada()){setTimeout(()=>atualizarCotacoes(false),5000);return;}
+  if(typeof navigator!=='undefined'&&navigator.onLine===false){cotUltimo={semRede:true};renderCotStatus();return;}
+  cotRodando=true;renderCotStatus('Buscando as cotações de agora…');
+  const agora=Date.now(),C=D.invest.cotacao=(D.invest.cotacao&&typeof D.invest.cotacao==='object')?D.invest.cotacao:{};
+  const vencido=k=>forcar||!(+C[k]>0)||agora-(+C[k])>COT_INTERVALO;
+  const r={usd:null,cripto:0,b3:0,eua:0,falhas:[],semPreco:[]};
+  let mudou=false;const ch=cotChaves();
+  try{
+    let usd=null;
+    if(vencido('usdEm')){
+      try{usd=await cotarDolar();const novo=Math.round(usd*10000)/10000;if(novo!==+D.invest.cambio){D.invest.cambio=novo;mudou=true;}C.usdEm=agora;mudou=true;r.usd=novo;}
+      catch(e){r.falhas.push('dólar');}
+    }
+    usd=usd||(+D.invest.cambio||0);
+    const bins=(D.invest.binance||[]).filter(a=>+a.qtd>0&&simboloCripto(a));
+    if(bins.length&&vencido('criptoEm')){
+      try{
+        const mapa=await precosBinance();
+        bins.forEach(a=>{const sym=simboloCripto(a),p=precoCriptoBRL(sym,mapa,usd);
+          if(p>0){a.preco=Math.round(p*100)/100;a.valor=Math.round(a.qtd*p*100)/100;a.cotEm=agora;r.cripto++;}else r.semPreco.push(sym);});
+        C.criptoEm=agora;mudou=true;
+      }catch(e){r.falhas.push('criptos');}
+    }
+    const acoes=(D.invest.nacional||[]).filter(a=>+a.qtd>0&&TK_B3.test(String(a.tk||'')));
+    if(acoes.length&&vencido('b3Em')){
+      const cache={};
+      for(const a of acoes){
+        try{const p=cache[a.tk]||(cache[a.tk]=await precoB3(a.tk,ch.brapi));a.preco=Math.round(p*100)/100;a.valor=Math.round(a.qtd*p*100)/100;a.cotEm=agora;r.b3++;}
+        catch(e){r.semPreco.push(a.tk);}
+      }
+      if(r.b3){C.b3Em=agora;mudou=true;}else if(!ch.brapi)r.precisaB3=true;
+    }
+    const glob=(D.invest.global||[]).filter(g=>+g.qtd>0&&/^[A-Z.]{1,6}$/.test(String(g.tk||'').toUpperCase()));
+    if(glob.length&&vencido('euaEm')){
+      if(!ch.finnhub)r.precisaEUA=true;
+      else{
+        for(const g of glob){
+          try{const p=await precoEUA(String(g.tk).toUpperCase(),ch.finnhub);g.pa=Math.round(p*100)/100;g.cotEm=agora;r.eua++;}
+          catch(e){r.semPreco.push(g.tk);}
+        }
+        if(r.eua){C.euaEm=agora;mudou=true;}
+      }
+    }
+  }finally{cotRodando=false;}
+  cotUltimo=r;
+  if(mudou){
+    save();
+    ['renderNac','renderGlob','renderBin','refreshInv','drawInvPainel'].forEach(f=>{if(typeof window[f]==='function')safeRun(window[f]);});
+    const ic=document.getElementById('in-cambio');if(ic&&document.activeElement!==ic)ic.value=D.invest.cambio;
+  }
+  renderCotStatus();
+}
+function renderCotStatus(msg){
+  const el=document.getElementById('cot-status');if(!el)return;
+  if(msg){el.textContent=msg;return;}
+  const C=(D.invest&&D.invest.cotacao)||{},r=cotUltimo||{},partes=[];
+  if(r.semRede){el.textContent='Sem internet agora — os valores são da última cotação'+(C.usdEm?' ('+horaCurta(C.usdEm)+')':'')+'.';return;}
+  if(C.usdEm)partes.push('dólar '+brl(D.invest.cambio)+' ('+horaCurta(C.usdEm)+')');
+  if(C.criptoEm)partes.push('criptos '+horaCurta(C.criptoEm));
+  if(C.b3Em)partes.push('bolsa '+horaCurta(C.b3Em));
+  if(C.euaEm)partes.push('EUA '+horaCurta(C.euaEm));
+  const avisos=[];
+  if(r.falhas&&r.falhas.length)avisos.push('não consegui buscar: '+r.falhas.join(', ')+' — fica o último valor');
+  if(r.semPreco&&r.semPreco.length)avisos.push('sem preço para '+[...new Set(r.semPreco)].slice(0,5).join(', ')+' — confira o código');
+  if(r.precisaB3)avisos.push('ações e FIIs precisam da chave da brapi (abaixo)');
+  if(r.precisaEUA)avisos.push('ETFs dos EUA precisam da chave da Finnhub (abaixo)');
+  const semQtd=(D.invest.binance||[]).filter(a=>!(+a.qtd>0)).length;
+  if(semQtd)avisos.push(semQtd+' cripto(s) sem quantidade não entram na cotação');
+  if(D.invest.binanceInformado!=null&&D.invest.binanceInformado!==''&&(D.invest.binance||[]).some(a=>+a.qtd>0))
+    avisos.push('o “Total informado pela Binance” está no lugar da soma das moedas — apague-o para usar a cotação');
+  el.textContent=(partes.length?'Cotado: '+partes.join(' · ')+'.':'Ainda sem cotação automática.')+(avisos.length?' '+avisos.join('; ')+'.':'');
+}
+function iniciarCotacoes(){
+  const b=document.getElementById('cot-brapi'),f=document.getElementById('cot-finnhub'),c=cotChaves();
+  if(b)b.value=c.brapi||'';if(f)f.value=c.finnhub||'';
+  renderCotStatus();
+  setTimeout(()=>atualizarCotacoes(false),6000);
+  setInterval(()=>{if(document.visibilityState!=='hidden')atualizarCotacoes(false);},15*60*1000);
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')atualizarCotacoes(false);});
+}
 /* ============ Posição da B3: todas as corretoras de uma pessoa ============
    A Área do Investidor da B3 junta tudo o que está no CPF, em qualquer
    corretora: ações, FIIs, ETFs, Tesouro, CDB, LCI, LCA. Baixada em Excel, ela
@@ -6576,6 +6751,7 @@ function posicoesB3(abas){
     const cols=colValores.map(k=>colunaB3(cab,[k])).filter(i=>i>=0);
     const iP=colunaB3(cab,['produto','ativo','titulo']),iT=colunaB3(cab,['codigo de negociacao','ticker']);
     const iI=colunaB3(cab,['instituicao','instituicao financeira','corretora','agente de custodia']),iVe=colunaB3(cab,['vencimento']),iA=colunaB3(cab,['valor aplicado']);
+    const iQ=colunaB3(cab,['quantidade']);
     rows.slice(hi+1).forEach(r=>{
       const prod=String(iP>=0?r[iP]:'').trim(),tk=String(iT>=0?r[iT]:'').trim();
       let rot=prod||tk;if(!rot||/^(total|subtotal)/.test(norm(rot)))return;
@@ -6586,8 +6762,10 @@ function posicoesB3(abas){
       const col=cols.find(i=>String(r[i]??'').trim()!=='');
       const valor=valorPosicaoB3(r[col]);
       const apl=iA>=0?valorPosicaoB3(r[iA]):null;
+      /* código e quantidade (ações, FIIs, ETFs): é o que deixa a cotação automática */
+      const cod=String(tk||'').trim().toUpperCase(),qt=iQ>=0?parseBRNum(r[iQ]):null;
       out.push({nome:rot,classe:classeB3(nome,prod||tk),valor,apl,
-        inst:iI>=0?String(r[iI]||'').trim():'',aba:nome});
+        inst:iI>=0?String(r[iI]||'').trim():'',aba:nome,...(TK_B3.test(cod)&&qt>0?{tk:cod,qtd:qt}:{})});
     });
   });
   return out;
@@ -6683,8 +6861,8 @@ function aplicarB3(){
   if(!pl.acoes.length){alert('Nenhuma posição pronta para atualizar. Confira as linhas na prévia.');return;}
   const novo=JSON.parse(JSON.stringify(D)),arr=novo.invest.nacional;let atu=0,nov=0;
   pl.acoes.forEach(({it,id,i})=>{
-    if(i>=0){const x=arr[i];x.valor=it.valor;if(it.apl)x.apl=it.apl;x.id=id;x.dono=dono;x.fonte='b3';if(it.inst)x.inst=it.inst;atu++;}
-    else{arr.push({id,nome:it.nome,classe:it.classe,valor:it.valor,apl:it.apl,dono,fonte:'b3',inst:it.inst});nov++;}
+    if(i>=0){const x=arr[i];x.valor=it.valor;if(it.apl)x.apl=it.apl;x.id=id;x.dono=dono;x.fonte='b3';if(it.inst)x.inst=it.inst;if(it.tk){x.tk=it.tk;x.qtd=it.qtd;}atu++;}
+    else{arr.push({id,nome:it.nome,classe:it.classe,valor:it.valor,apl:it.apl,dono,fonte:'b3',inst:it.inst,...(it.tk?{tk:it.tk,qtd:it.qtd}:{})});nov++;}
   });
   if(!substituirBase(novo,'antes da posição da B3 de '+pesNome(dono)))return;
   fecharB3();renderNac();refreshInv();
@@ -6917,6 +7095,7 @@ document.querySelectorAll('.overlay').forEach(overlay=>{
 
 
 readCloudReference();renderAuth();if(D.cloud&&D.cloud.on&&D.cloud.url){cloudStart();cloudPull(true);}
+safeRun(iniciarCotacoes);
 /* PWA: instalar na tela de início e abrir offline (rede primeiro, cache de reserva) */
 if('serviceWorker'in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw-familia.js').catch(function(){});});}
 </script>
