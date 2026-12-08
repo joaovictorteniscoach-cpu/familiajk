@@ -1019,13 +1019,14 @@ table.tbl.livre td:last-child{width:42%}
     <div class="field" style="max-width:260px"><label for="b3-dono">De quem é este arquivo?</label><select id="b3-dono" class="cell txt" onchange="renderB3()"></select></div>
     <p id="b3-info">—</p>
     <div class="scroll" style="max-height:38vh;border:1px solid var(--line);border-radius:10px"><table class="tbl" id="tbl-b3"></table></div>
-    <label class="b3-sair" id="b3-sair-box"><input type="checkbox" id="b3-sair" checked> <span id="b3-sair-txt"></span></label>
+    <div class="b3-sair" id="b3-sair-box" role="status"><span id="b3-sair-txt"></span></div>
+    <div class="b3-sair" id="b3-conferir-box" role="status" hidden></div>
     <p class="note" id="b3-legado"></p>
     <div class="row">
-      <button class="iconbtn primary" onclick="aplicarB3()">Atualizar a carteira</button>
+      <button class="iconbtn primary" id="b3-aplicar" onclick="aplicarB3()" disabled>Atualizar a carteira</button>
       <button class="iconbtn" onclick="fecharB3()">Cancelar</button>
     </div>
-    <p class="note">Antes de mudar, o app guarda uma versão da carteira (Mais → voltar a uma versão anterior). O arquivo é lido só neste aparelho.</p>
+    <p class="note">Antes de salvar, confira o titular e compare os valores. Se você usa mais de uma conta na mesma corretora, use a posição completa. O arquivo é lido só neste aparelho.</p>
   </div>
 </div>
 
@@ -6543,8 +6544,13 @@ function lerB3(f){
 /* a coluna certa de cada aba, pelo nome do cabeçalho */
 function colunaB3(cab,lista){
   for(const k of lista){const i=cab.findIndex(c=>c===k);if(i>=0)return i;}
-  for(const k of lista){const i=cab.findIndex(c=>c.includes(k));if(i>=0)return i;}
   return -1;
+}
+function valorPosicaoB3(s){
+  const t=String(s??'').trim().replace(/^R\$\s*/i,'');
+  if(!/^(?:\d+(?:[.,]\d{1,2})?|\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?|\d{1,3}(?:,\d{3})+\.\d{1,2})$/.test(t))return null;
+  const n=/^\d{1,3}(?:\.\d{3})+$/.test(t)?Number(t.replace(/\./g,'')):parseBRNum(t);
+  return Number.isFinite(n)&&n>0&&Number.isSafeInteger(Math.round(n*100))?Math.round(n*100)/100:null;
 }
 function classeB3(aba,produto){
   const a=norm(aba),g=guessClasse(produto);
@@ -6556,61 +6562,79 @@ function classeB3(aba,produto){
 }
 function posicoesB3(abas){
   const out=[];
+  const colValores=['valor atualizado curva','valor atualizado','valor liquido','valor bruto','valor atualizado mtm','valor da posicao','valor'];
   abas.forEach(({nome,rows})=>{
     if(!rows||rows.length<2)return;
     let hi=-1,cab=[];
     for(let i=0;i<Math.min(rows.length,15);i++){
-      const c=rows[i].map(x=>norm(String(x||'')));
-      if(c.some(x=>/^(produto|ativo|titulo|codigo de negociacao)$/.test(x))&&c.some(x=>/^valor/.test(x))){hi=i;cab=c;break;}
+      const c=rows[i].map(x=>norm(String(x||'')).trim().replace(/\s*\(r\$\)$/,''));
+      if(c.some(x=>/^(produto|ativo|titulo|codigo de negociacao|ticker)$/.test(x))&&colunaB3(c,colValores)>=0){hi=i;cab=c;break;}
     }
-    if(hi<0)return;
+    if(hi<0||cab.some(c=>/^(movimentacao|tipo de movimentacao|tipo de evento|entrada\/saida|entrada ou saida|compra\/venda|natureza da operacao|data do pagamento|data de pagamento)$/.test(c)))return;
     /* renda fixa traz o valor na curva e a mercado (MTM): a curva é o que a
        corretora mostra como saldo */
-    const iV=colunaB3(cab,['valor atualizado curva','valor atualizado','valor liquido','valor bruto','valor atualizado mtm','valor']);
+    const cols=colValores.map(k=>colunaB3(cab,[k])).filter(i=>i>=0);
     const iP=colunaB3(cab,['produto','ativo','titulo']),iT=colunaB3(cab,['codigo de negociacao','ticker']);
-    const iI=colunaB3(cab,['instituicao']),iVe=colunaB3(cab,['vencimento']),iA=colunaB3(cab,['valor aplicado']);
+    const iI=colunaB3(cab,['instituicao','instituicao financeira','corretora','agente de custodia']),iVe=colunaB3(cab,['vencimento']),iA=colunaB3(cab,['valor aplicado']);
     rows.slice(hi+1).forEach(r=>{
       const prod=String(iP>=0?r[iP]:'').trim(),tk=String(iT>=0?r[iT]:'').trim();
       let rot=prod||tk;if(!rot||/^(total|subtotal)/.test(norm(rot)))return;
       if(tk&&prod&&!norm(prod).includes(norm(tk)))rot=tk+' - '+prod;
       const venc=iVe>=0?String(r[iVe]||'').trim():'';
       if(venc&&!rot.includes(venc))rot+=' · venc. '+venc;
-      const valor=parseBRNum(r[iV]);if(!(valor>0))return;
-      const apl=iA>=0?parseBRNum(r[iA]):null;
-      out.push({nome:rot,classe:classeB3(nome,prod||tk),valor:Math.round(valor*100)/100,apl:apl>0?apl:null,
+      // Só usa a próxima coluna se a preferida estiver vazia. Não troca a base de um valor inválido.
+      const col=cols.find(i=>String(r[i]??'').trim()!=='');
+      const valor=valorPosicaoB3(r[col]);
+      const apl=iA>=0?valorPosicaoB3(r[iA]):null;
+      out.push({nome:rot,classe:classeB3(nome,prod||tk),valor,apl,
         inst:iI>=0?String(r[iI]||'').trim():'',aba:nome});
     });
   });
   return out;
 }
-function idB3(dono,nome){return 'b3:'+dono+':'+norm(nome).replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');}
+function parteIdB3(s){return norm(s).replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');}
+function idB3(dono,nome,inst){return 'b3:'+dono+':'+parteIdB3(inst)+':'+parteIdB3(nome);}
 function abrirB3(itens){
-  if(!itens.length){alert('Não achei posições nesse arquivo. Ele precisa ser a POSIÇÃO baixada da Área do Investidor da B3 (Excel), com as colunas Produto e Valor.');return;}
+  if(!itens.length){alert('Não achei posições nesse arquivo. Na Área do Investidor da B3, baixe o Excel em Extrato → Posição, não Movimentação ou Negociação.');return;}
   b3Itens=itens;
   const sel=document.getElementById('b3-dono');
-  const padrao=euGet()==='preta'?'preta':'preto';
-  sel.innerHTML=['preto','preta'].map(p=>'<option value="'+p+'"'+(p===padrao?' selected':'')+'>'+esc(pesNome(p))+'</option>').join('');
+  sel.innerHTML='<option value="">Selecione o titular</option>'
+    +['preto','preta'].map(p=>'<option value="'+p+'">'+esc(pesNome(p))+'</option>').join('');
   renderB3();document.getElementById('b3Modal').classList.add('on');
 }
 function fecharB3(){document.getElementById('b3Modal').classList.remove('on');}
 /* o que vai acontecer na carteira, antes de mexer */
 function planoB3(dono){
-  const arr=D.invest.nacional||[],ids=new Set(),usados=new Set(),acoes=[];
+  const arr=D.invest.nacional||[],usados=new Set(),vistos=new Set(),acoes=[],pendentes=[],grupos=new Map();
+  const atuais=arr.map((x,i)=>({x,i})).filter(o=>o.x.fonte==='b3'&&o.x.dono===dono);
   b3Itens.forEach(it=>{
-    const id=idB3(dono,it.nome);ids.add(id);
-    let i=arr.findIndex((x,k)=>!usados.has(k)&&x.id===id);
-    /* ativo de antes, sem dono: o mesmo nome vira dele/dela */
+    if(!parteIdB3(it.inst)||!parteIdB3(it.nome)){pendentes.push({it,motivo:'instituição ou ativo ausente'});return;}
+    const id=idB3(dono,it.nome,it.inst),g=grupos.get(id)||[];
+    g.push(it);grupos.set(id,g);
+  });
+  grupos.forEach((grupo,id)=>{
+    const it=grupo[0],inst=parteIdB3(it.inst),nome=parteIdB3(it.nome);
+    const mesmos=atuais.filter(o=>parteIdB3(o.x.nome)===nome);
+    const exatos=mesmos.filter(o=>parteIdB3(o.x.inst)===inst);
+    const semInst=mesmos.some(o=>!parteIdB3(o.x.inst));
+    exatos.forEach(o=>vistos.add(o.i));
+    if(grupo.length!==1||exatos.length>1||(!exatos.length&&semInst)){
+      grupo.forEach(it=>pendentes.push({it,motivo:'posição ambígua; confira a corretora ou as contas separadamente'}));
+      return;
+    }
+    if(!Number.isFinite(it.valor)||it.valor<=0){pendentes.push({it,motivo:'valor ausente ou inválido'});return;}
+    const i=exatos.length===1?exatos[0].i:-1; // migra o identificador antigo só com correspondência inequívoca
     if(i<0){
-      const livres=arr.map((x,k)=>({x,k})).filter(o=>!usados.has(o.k)&&!o.x.dono&&!String(o.x.id||'').startsWith('b3:'));
-      const j=acharNaConta(livres.map(o=>o.x),it.nome,'');
-      if(j>=0&&nomesB3Batem(livres[j].x.nome,it.nome))i=livres[j].k;
+      const outro=arr.some(x=>x.fonte!=='b3'&&(!x.dono||x.dono===dono)&&!/exemplo/.test(norm(x.nome))
+        &&(!parteIdB3(x.inst)||parteIdB3(x.inst)===inst)&&nomesB3Batem(x.nome,it.nome));
+      if(outro){pendentes.push({it,motivo:'possível cadastro manual; confira antes de duplicar'});return;}
     }
     if(i>=0)usados.add(i);
     acoes.push({it,id,i});
   });
-  const sair=arr.map((x,k)=>({x,k})).filter(o=>o.x.fonte==='b3'&&o.x.dono===dono&&!ids.has(o.x.id));
+  const ausentes=atuais.filter(o=>!vistos.has(o.i));
   const legado=arr.filter((x,k)=>!x.dono&&!usados.has(k)&&!/exemplo/.test(norm(x.nome)));
-  return {acoes,sair,legado};
+  return {acoes,ausentes,legado,pendentes};
 }
 /* "TESOURO SELIC 2029" × "Tesouro Selic 2029 (XP)": precisa bater o nome E o
    ano/vencimento, senão o Tesouro 2027 virava o 2029 */
@@ -6625,36 +6649,47 @@ function nomesB3Batem(a,b){
   return !da.length||!db.length||da.some(d=>db.includes(d));
 }
 function renderB3(){
-  const dono=document.getElementById('b3-dono').value,pl=planoB3(dono);
-  const tot=b3Itens.reduce((s,x)=>s+x.valor,0),nov=pl.acoes.filter(a=>a.i<0).length;
-  set('b3-info',b3Itens.length+' posição(ões) de '+pesNome(dono)+' · total '+brl(tot)+'. '
-    +(pl.acoes.length-nov)+' já estão na carteira e recebem o valor novo; '+nov+' entram agora.');
-  document.getElementById('tbl-b3').innerHTML='<tr><th>Ativo</th><th>Onde</th><th>Valor</th></tr>'
-    +pl.acoes.map(a=>'<tr><td class="name" style="white-space:normal">'+esc(a.it.nome)+'<div class="tag">'+esc(a.it.classe)+(a.i<0?' · novo':'')+'</div></td><td class="mut">'+esc(a.it.inst||'—')+'</td><td>'+brl(a.it.valor)+'</td></tr>').join('');
+  const dono=document.getElementById('b3-dono').value;
+  if(!['preto','preta'].includes(dono)){
+    document.getElementById('b3-aplicar').disabled=true;
+    document.getElementById('tbl-b3').innerHTML='';
+    document.getElementById('b3-sair-box').style.display='none';
+    document.getElementById('b3-conferir-box').hidden=true;
+    set('b3-legado','');set('b3-info','Selecione o titular para ver a prévia. Nenhum dado foi alterado.');
+    return;
+  }
+  const pl=planoB3(dono);
+  const tot=pl.acoes.reduce((s,a)=>s+a.it.valor,0),nov=pl.acoes.filter(a=>a.i<0).length;
+  document.getElementById('b3-aplicar').disabled=!pl.acoes.length;
+  set('b3-info',pesNome(dono)+': '+(pl.acoes.length-nov)+' atualização(ões), '+nov+' nova(s) posição(ões). '
+    +'Subtotal das linhas prontas: '+brl(tot)+' (não é o total da carteira).');
+  document.getElementById('tbl-b3').innerHTML='<tr><th>Ativo</th><th>Corretora</th><th>Valor novo</th></tr>'
+    +pl.acoes.map(a=>'<tr><td class="name" style="white-space:normal">'+esc(a.it.nome)+'<div class="tag">'+esc(a.it.classe)+(a.i<0?' · novo':'')+'</div></td><td class="mut">'+esc(a.it.inst||'—')+'</td><td>'+brl(a.it.valor)+(a.i>=0?'<div class="tag">Antes: '+brl(D.invest.nacional[a.i].valor)+'</div>':'')+'</td></tr>').join('');
   const box=document.getElementById('b3-sair-box');
-  box.style.display=pl.sair.length?'':'none';
-  set('b3-sair-txt','Tirar da carteira '+pl.sair.length+' ativo(s) de '+pesNome(dono)+' que não estão mais na B3 (vendidos ou vencidos): '
-    +pl.sair.slice(0,4).map(o=>o.x.nome).join(', ')+(pl.sair.length>4?'…':'')+' — '+brl(pl.sair.reduce((s,o)=>s+(+o.x.valor||0),0)));
+  box.style.display=pl.ausentes.length?'':'none';
+  set('b3-sair-txt',pl.ausentes.length+' posição(ões) não apareceram neste arquivo e serão mantidas na carteira: '
+    +pl.ausentes.slice(0,4).map(o=>o.x.nome).join(', ')+(pl.ausentes.length>4?'…':'')+'. Ausência não comprova venda ou vencimento.');
+  const conferir=document.getElementById('b3-conferir-box');
+  conferir.hidden=!pl.pendentes.length;
+  conferir.textContent=pl.pendentes.length?pl.pendentes.length+' linha(s) ficarão sem alteração: '+pl.pendentes.slice(0,4).map(o=>o.it.nome+' ('+o.motivo+')').join('; ')+(pl.pendentes.length>4?'…':'')+'.':'';
   set('b3-legado',pl.legado.length?('Ainda há '+pl.legado.length+' ativo(s) na carteira Nacional sem dono, de antes ('
-    +pl.legado.slice(0,3).map(x=>x.nome).join(', ')+(pl.legado.length>3?'…':'')+'). Se forem os mesmos da B3 com outro nome, apague na Carteira para não contar duas vezes.'):'');
+    +pl.legado.slice(0,3).map(x=>x.nome).join(', ')+(pl.legado.length>3?'…':'')+'). Revise os que correspondem à B3 antes de alterar a carteira.'):'');
   if(typeof tuneInputs==='function')tuneInputs();
 }
 function aplicarB3(){
-  const dono=document.getElementById('b3-dono').value,pl=planoB3(dono);
-  guardarVersao('antes da posição da B3 de '+pesNome(dono));
-  const arr=D.invest.nacional;let atu=0,nov=0;
+  const dono=document.getElementById('b3-dono').value;
+  if(!['preto','preta'].includes(dono))return;
+  const pl=planoB3(dono);
+  if(!pl.acoes.length){alert('Nenhuma posição pronta para atualizar. Confira as linhas na prévia.');return;}
+  const novo=JSON.parse(JSON.stringify(D)),arr=novo.invest.nacional;let atu=0,nov=0;
   pl.acoes.forEach(({it,id,i})=>{
     if(i>=0){const x=arr[i];x.valor=it.valor;if(it.apl)x.apl=it.apl;x.id=id;x.dono=dono;x.fonte='b3';if(it.inst)x.inst=it.inst;atu++;}
     else{arr.push({id,nome:it.nome,classe:it.classe,valor:it.valor,apl:it.apl,dono,fonte:'b3',inst:it.inst});nov++;}
   });
-  let tir=0;
-  if(document.getElementById('b3-sair').checked&&pl.sair.length){
-    const fora=new Set(pl.sair.map(o=>o.x));
-    D.invest.nacional=arr.filter(x=>!fora.has(x));tir=pl.sair.length;
-  }
+  if(!substituirBase(novo,'antes da posição da B3 de '+pesNome(dono)))return;
   fecharB3();renderNac();refreshInv();
   const reg=registrarPatrimonio();
-  alert('Posição de '+pesNome(dono)+' atualizada: '+atu+' com valor novo, '+nov+' novo(s)'+(tir?(', '+tir+' tirado(s)'):'')+'.'
+  alert('Posição de '+pesNome(dono)+' atualizada: '+atu+' com valor novo, '+nov+' novo(s)'+(pl.pendentes.length?(', '+pl.pendentes.length+' linha(s) para conferir'):'')+'.'
     +'\nTotal investido agora: '+brl(reg.total)+'\n\n'+textoRegistro(reg));
 }
 /* quanto da carteira Nacional é de cada um */
