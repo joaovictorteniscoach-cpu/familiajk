@@ -356,7 +356,7 @@ Compra no débito R$ 60,50`,
       const info=document.getElementById('b3-info').textContent;aplicarB3();
       const dela=D.invest.nacional.filter(a=>a.dono==='preta').map(a=>[a.nome,a.valor,a.classe,a.inst]);
       const exemplosIntactos=antes.every(a=>D.invest.nacional.some(b=>b.nome===a.nome&&b.valor===a.valor&&!b.dono));
-      /* mês seguinte: vendeu PETR4, CDB rendeu */
+      /* mês seguinte: arquivo parcial omite PETR4, CDB foi atualizado */
       abas[0].rows.splice(1,1);abas[3].rows[1][12]='10.700,00';
       abrirB3(posicoesB3(abas));document.getElementById('b3-dono').value='preta';renderB3();
       const sairTxt=document.getElementById('b3-sair-txt').textContent;aplicarB3();
@@ -367,9 +367,80 @@ Compra no débito R$ 60,50`,
     ok('B3: lê as 4 abas, ignora o total, valor da curva no CDB e vencimento no nome',
       b3.pos.length===4&&b3.pos.some(x=>/PETR4/.test(x[0])&&x[1]===3850)&&b3.pos.some(x=>/CDB/.test(x[0])&&x[1]===10600&&/venc\. 02\/01\/2028/.test(x[0]))&&b3.pos.some(x=>/HGLG11/.test(x[0])&&x[2]==='Setoriais')&&b3.pos.some(x=>/Tesouro Selic 2029/.test(x[0])&&x[2]==='Renda Fixa / Caixa'),b3.pos);
     ok('B3: os 4 ativos ficam com a Kassiana, com a corretora, e os exemplos de antes não viram dela',b3.dela.length===4&&b3.dela.every(x=>x[3])&&b3.exemplosIntactos,b3);
-    ok('B3 no mês seguinte: o vendido sai (com aviso), o CDB recebe o valor novo e os ativos do João ficam',
-      /Tirar da carteira 1 ativo/.test(b3.sairTxt)&&b3.dela2.length===3&&b3.dela2.some(x=>/CDB/.test(x[0])&&x[1]===10700)&&b3.dele.includes('ITSA4 - ITAUSA'),b3);
+    ok('B3: arquivo parcial mantém posições ausentes e atualiza apenas as presentes do titular',
+      /serão mantidas/.test(b3.sairTxt)&&! /Tirar da carteira/.test(b3.sairTxt)&&b3.dela2.length===4&&b3.dela2.some(x=>/PETR4/.test(x[0])&&x[1]===3850)&&b3.dela2.some(x=>/CDB/.test(x[0])&&x[1]===10700)&&b3.dele.includes('ITSA4 - ITAUSA'),b3);
     ok('painel dos investimentos mostra quanto é de cada um',/Nacional por pessoa: João.*R\$\s?500,00.*Kassiana/.test(b3.donos),b3.donos);
+
+    const logo=await p.evaluate(()=>{
+      const dono='preta',nome='XYZT11 - FUNDO FICTICIO';
+      D.invest.nacional=[
+        {id:'b3:preta:old',nome,inst:'Corretora Alfa',valor:100,dono,fonte:'b3'},
+        {id:'b3:preta:old',nome,inst:'Corretora Beta',valor:250,dono,fonte:'b3'},
+        {id:'b3:preta:sem',nome:'QWER11 - OUTRO FICTICIO',valor:600,dono,fonte:'b3'}];
+      const row=(inst,valor,n=nome)=>({nome:n,inst,valor,classe:'Outros'});
+      const plano=rows=>{abrirB3(rows);document.getElementById('b3-dono').value=dono;renderB3();return planoB3(dono);};
+      const p1=plano([row('Corretora Beta',270)]);aplicarB3();
+      const estado1=D.invest.nacional.map(x=>[x.inst||'',x.valor,x.id]);
+      const p2=plano([row('Corretora Alfa',110),row('Corretora Beta',280)]);aplicarB3();
+      const estado2=D.invest.nacional.filter(x=>x.nome===nome).map(x=>[x.inst,x.valor,x.id]);
+      const p3=plano([row('Corretora Alfa',20),row('Corretora Alfa',30),row('Corretora Zeta',900,'QWER11 - OUTRO FICTICIO'),row('',300)]);
+      const pendentes=document.getElementById('b3-conferir-box').textContent;
+      const antes=JSON.stringify(D.invest.nacional);aplicarB3();const preservou=antes===JSON.stringify(D.invest.nacional);
+      fecharB3();return {parcial:p1.acoes.length,estado1,pares:p2.acoes.length,estado2,ambiguas:p3.pendentes.length,pendentes,preservou};
+    });
+    ok('B3: importação parcial atualiza Beta e não toca na posição Alfa',logo.parcial===1&&logo.estado1[0][1]===100&&logo.estado1[1][1]===270,logo);
+    ok('B3: mesmo ativo em duas corretoras mantém atualizações e IDs separados',logo.pares===2&&logo.estado2[0][1]===110&&logo.estado2[1][1]===280&&logo.estado2[0][2]!==logo.estado2[1][2],logo);
+    ok('B3: mesmo ativo repetido na corretora ou vínculo legado ambíguo param para revisão',logo.ambiguas===4&&/4 linha/.test(logo.pendentes)&&logo.preservou,logo);
+
+    /* B3 pelo seletor real de arquivo: Excel de posição, aba de movimentação e CSV parcial. */
+    const planilha=await p.evaluate(()=>{
+      const w=XLSX.utils.book_new(),add=(nome,rows)=>XLSX.utils.book_append_sheet(w,XLSX.utils.aoa_to_sheet(rows),nome);
+      add('Ações fictícias',[
+        ['Produto','Instituição Financeira','Código de Negociação','Valor Atualizado (R$)','Valor Aplicado'],
+        ['ABCD11','Corretora Alfa','ABCD11','1.234','900,00'],
+        ['EFGH11','Corretora Alfa','EFGH11','R$ 12 inválido','900,00'],
+        ['IJKL11','Corretora Alfa','IJKL11','','900,00'],
+        ['MANU11','Corretora Alfa','MANU11','800,00','500,00']]);
+      add('Movimentação',[
+        ['Produto','Instituição','Entrada/Saída','Valor'],
+        ['NÃO É POSIÇÃO','Corretora Alfa','Entrada','400,00']]);
+      add('Renda fixa',[
+        ['Produto','Instituição','Valor Atualizado CURVA','Valor Atualizado MTM'],
+        ['CDB Fictício','Corretora Alfa','','1.050,80']]);
+      D.invest.nacional=[
+        {nome:'ABCD11',id:'b3:preto:anterior',inst:'Corretora Alfa',valor:900,dono:'preto',fonte:'b3'},
+        {nome:'MANU11',id:'manual',inst:'Corretora Alfa',valor:600,dono:'preto'},
+        {nome:'ZZZZ3',id:'b3:preta:outro',inst:'Corretora Alfa',valor:500,dono:'preta',fonte:'b3'}];
+      return Array.from(new Uint8Array(XLSX.write(w,{type:'array',bookType:'xlsx'})));
+    });
+    const abrirArquivoB3=async arquivo=>{
+      const es=p.waitForEvent('filechooser');
+      await p.evaluate(()=>document.querySelector('button[onclick="pickB3()"]').click());
+      await (await es).setFiles(arquivo);
+      await p.locator('#b3Modal.on').waitFor({state:'visible'});
+    };
+    await abrirArquivoB3({name:'posicao-b3-ficticia.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:Buffer.from(planilha)});
+    ok('B3: não escolhe o titular automaticamente nem permite salvar sem escolha',await p.locator('#b3-aplicar').isDisabled()&&await p.locator('#b3-dono').inputValue()==='');
+    await p.locator('#b3-dono').selectOption('preto');
+    const prev=await p.locator('#b3Modal').innerText();
+    const confere=await p.evaluate(()=>document.querySelector('#tbl-b3').textContent);
+    ok('B3: arquivo Excel real mostra valor anterior, subtotal e sinaliza pendências sem tratar movimentação como posição',
+      /Antes:/.test(confere)&&/1[.]234,00/.test(confere)&&/1[.]050,80/.test(confere)&&/2[.]284,80/.test(prev)
+      &&/3 linha/.test(prev)&&!/NÃO É POSIÇÃO/.test(prev),prev);
+    await p.evaluate(()=>{window.__guardarVersao=guardarVersao;guardarVersao=()=>false;});
+    await p.locator('#b3-aplicar').click();
+    const naoAlterou=await p.evaluate(()=>D.invest.nacional.length===3&&D.invest.nacional[0].valor===900);
+    ok('B3: falha de backup barra a gravação e mantém a carteira',naoAlterou&&await p.locator('#b3Modal.on').count()===1);
+    await p.evaluate(()=>{guardarVersao=window.__guardarVersao;delete window.__guardarVersao;});
+    await p.locator('#b3-aplicar').click();
+    const csvB3={name:'b3-parcial.csv',mimeType:'text/csv',buffer:Buffer.from('Produto;Instituição;Valor Atualizado\nABCD11;Corretora Alfa;1.250,00\n')};
+    await abrirArquivoB3(csvB3);
+    await p.locator('#b3-dono').selectOption('preto');
+    const parcial=await p.locator('#b3-sair-txt').innerText();
+    await p.locator('#b3-aplicar').click();
+    const salvo=await p.evaluate(()=>JSON.parse(localStorage.getItem(KEY)).invest.nacional.map(a=>[a.nome,a.valor]));
+    ok('B3: CSV parcial ou repetido não duplica ativo, não mexe no cadastro manual e mantém ativo omitido e outro titular',
+      /serão mantidas/.test(parcial)&&JSON.stringify(salvo)===JSON.stringify([['ABCD11',1250],['MANU11',600],['ZZZZ3',500],['CDB Fictício',1050.8]]),salvo);
 
     /* 14. conferir lançamentos: só lista */
     const conf=await p.evaluate(()=>{

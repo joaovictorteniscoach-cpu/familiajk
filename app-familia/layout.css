@@ -193,7 +193,7 @@ input.cat-busca{width:100%;max-width:440px;text-align:left;min-height:44px;font-
 /* carteira: de quem é cada ativo; janela da posição da B3 */
 select.nac-dono{display:block;margin-top:4px;font-size:11px;max-width:160px}
 .b3-sair{display:flex;gap:8px;align-items:flex-start;margin:10px 0 0;font-size:12.5px;line-height:1.4}
-.b3-sair input{margin-top:2px;flex:0 0 auto}
+.b3-sair[hidden]{display:none}
 /* conferir lançamentos (aba Categorias): só lista */
 .conf-box{background:var(--surface2);border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-size:13px;line-height:1.45}
 .conf-box h4{margin:14px 0 4px;font-size:13.5px}
