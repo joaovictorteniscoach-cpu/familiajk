@@ -340,6 +340,55 @@ Compra no débito R$ 60,50`,
       exApplyPago();return {tags,paga:luz?pagoGet(luz.id):null};});
     ok('"COPEL" no extrato é reconhecida como a conta de Luz; gasolina não vira a conta do gás',/^Luz/.test(fixa.tags[0])&&fixa.tags[1]==='',fixa);
     ok('"✓ Marcar contas pagas" marca a Luz pela COPEL',fixa.paga===true,fixa);
+    /* 13. posição da B3: uma aba por produto, todas as corretoras de uma pessoa */
+    const b3=await p.evaluate(()=>{
+      const abas=[
+        {nome:'Acoes',rows:[['Produto','Instituição','Conta','Código de Negociação','CNPJ da Empresa','Código ISIN / Distribuição','Tipo','Escriturador','Quantidade','Quantidade Disponível','Quantidade Indisponível','Motivo','Preço de Fechamento','Valor Atualizado'],
+          ['PETR4 - PETROLEO BRASILEIRO S.A. PETROBRAS','XP INVESTIMENTOS CCTVM S/A','1','PETR4','00.000.000/0001-00','BRPETRACNPR6','PN','BANCO EXEMPLO','100','100','0','','38,50','3.850,00'],
+          ['Total','','','','','','','','','','','','','3.850,00']]},
+        {nome:'Fundo de Investimento',rows:[['Produto','Instituição','Conta','Código de Negociação','Quantidade','Preço de Fechamento','Valor Atualizado'],['HGLG11 - CSHG LOGISTICA FII','NU INVEST','2','HGLG11','10','160,00','1.600,00']]},
+        {nome:'Tesouro Direto',rows:[['Produto','Instituição','Código ISIN','Indexador','Vencimento','Quantidade','Valor Aplicado','Valor bruto','Valor líquido','Valor Atualizado'],['Tesouro Selic 2029','NU INVEST','BRSTNCLF1RU6','SELIC','01/03/2029','1,5','20.000,00','21.500,00','21.300,00','21.500,00']]},
+        {nome:'Renda Fixa',rows:[['Produto','Instituição','Emissor','Código','Indexador','Tipo de regime','Data de Emissão','Vencimento','Quantidade','Preço Atualizado MTM','Valor Atualizado MTM','Preço Atualizado CURVA','Valor Atualizado CURVA'],['CDB - BANCO EXEMPLO S.A.','XP INVESTIMENTOS CCTVM S/A','BANCO EXEMPLO','CDB123','DI','','01/01/2025','02/01/2028','10','1.050,00','10.500,00','1.060,00','10.600,00']]}];
+      const pos=posicoesB3(abas);
+      const antes=JSON.parse(JSON.stringify(D.invest.nacional));
+      D.invest.nacional.push({id:'b3:preto:x',nome:'ITSA4 - ITAUSA',classe:'Outros',valor:500,dono:'preto',fonte:'b3'});
+      abrirB3(pos);document.getElementById('b3-dono').value='preta';renderB3();
+      const info=document.getElementById('b3-info').textContent;aplicarB3();
+      const dela=D.invest.nacional.filter(a=>a.dono==='preta').map(a=>[a.nome,a.valor,a.classe,a.inst]);
+      const exemplosIntactos=antes.every(a=>D.invest.nacional.some(b=>b.nome===a.nome&&b.valor===a.valor&&!b.dono));
+      /* mês seguinte: vendeu PETR4, CDB rendeu */
+      abas[0].rows.splice(1,1);abas[3].rows[1][12]='10.700,00';
+      abrirB3(posicoesB3(abas));document.getElementById('b3-dono').value='preta';renderB3();
+      const sairTxt=document.getElementById('b3-sair-txt').textContent;aplicarB3();
+      const dela2=D.invest.nacional.filter(a=>a.dono==='preta').map(a=>[a.nome,a.valor]);
+      const dele=D.invest.nacional.filter(a=>a.dono==='preto').map(a=>a.nome);
+      refreshInv();
+      return {pos:pos.map(x=>[x.nome,x.valor,x.classe]),info,dela,exemplosIntactos,sairTxt,dela2,dele,donos:document.getElementById('h-donos').textContent};});
+    ok('B3: lê as 4 abas, ignora o total, valor da curva no CDB e vencimento no nome',
+      b3.pos.length===4&&b3.pos.some(x=>/PETR4/.test(x[0])&&x[1]===3850)&&b3.pos.some(x=>/CDB/.test(x[0])&&x[1]===10600&&/venc\. 02\/01\/2028/.test(x[0]))&&b3.pos.some(x=>/HGLG11/.test(x[0])&&x[2]==='Setoriais')&&b3.pos.some(x=>/Tesouro Selic 2029/.test(x[0])&&x[2]==='Renda Fixa / Caixa'),b3.pos);
+    ok('B3: os 4 ativos ficam com a Kassiana, com a corretora, e os exemplos de antes não viram dela',b3.dela.length===4&&b3.dela.every(x=>x[3])&&b3.exemplosIntactos,b3);
+    ok('B3 no mês seguinte: o vendido sai (com aviso), o CDB recebe o valor novo e os ativos do João ficam',
+      /Tirar da carteira 1 ativo/.test(b3.sairTxt)&&b3.dela2.length===3&&b3.dela2.some(x=>/CDB/.test(x[0])&&x[1]===10700)&&b3.dele.includes('ITSA4 - ITAUSA'),b3);
+    ok('painel dos investimentos mostra quanto é de cada um',/Nacional por pessoa: João.*R\$\s?500,00.*Kassiana/.test(b3.donos),b3.donos);
+
+    /* 14. conferir lançamentos: só lista */
+    const conf=await p.evaluate(()=>{
+      D.contas.mesSel='2026-11';
+      const luz=billsForMonth('casa').find(b=>norm(b.nome)==='luz');if(luz)pagoSet(luz.id,false);
+      D.contas.transacoes=[
+        {_k:'1',date:'03/11/2026',mes:'nov/26',desc:'PIX ENVIADO MERCADO EXEMPLO',amount:-150,cat:'Mercado',pes:'ambos',nc:false,fonte:'conta'},
+        {_k:'2',date:'03/11/2026',mes:'nov/26',desc:'PIX TRANSF MERCADO EXEMPLO',amount:-150,cat:'Mercado',pes:'ambos',nc:false,fonte:'conta'},
+        {_k:'3',date:'04/11/2026',mes:'nov/26',desc:'PIX ENVIADO FULANO DE TAL',amount:-80,cat:'Outros',pes:'ambos',nc:false,fonte:'conta'},
+        {_k:'4',date:'05/11/2026',mes:'nov/26',desc:'PIX ENVIADO KASSIANA EXEMPLO',amount:-300,cat:'Outros',pes:'ambos',nc:false,fonte:'conta'},
+        {_k:'5',date:'10/11/2026',mes:'nov/26',desc:'COPEL DISTRIBUICAO',amount:-180,cat:'Moradia',pes:'ambos',nc:false,fonte:'conta'},
+        {_k:'6',date:'',mes:'—',desc:'COMPRA SEM DATA',amount:-20,cat:'Compras',pes:'ambos',nc:false,fonte:'conta'}];
+      const antes=JSON.stringify(D.contas.transacoes);
+      irPara('c-categorias');onCatMes('Todos');toggleConferir();
+      const txt=document.getElementById('conf-box').textContent;
+      return {txt,igual:antes===JSON.stringify(D.contas.transacoes)};});
+    ok('conferir: acha o repetido entre formatos, o sem categoria, o Pix entre vocês, a Luz paga no extrato e o sem data',
+      /Pode estar repetido \(1\)/.test(conf.txt)&&/Sem categoria/.test(conf.txt)&&/FULANO/.test(conf.txt)&&/Dinheiro entre vocês contado na soma \(1\)/.test(conf.txt)&&/Paga no extrato, aberta no app/.test(conf.txt)&&/Luz/.test(conf.txt)&&/Sem data \(1\)/.test(conf.txt),conf.txt);
+    ok('conferir não muda nenhum lançamento',conf.igual);
     ok('sem erros de JavaScript',!errors.length,errors);
   }finally{await browser.close();server.close();}
   console.log('\n'+pass+' verificações de extratos e categorias · '+fail+' falha(s)');
