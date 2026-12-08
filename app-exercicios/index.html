@@ -178,6 +178,16 @@ header.bar{
 .vazio b{color:var(--gold-soft);display:block;margin-bottom:6px;font-size:17px}
 
 /* ---------- formulário de exercício ---------- */
+.exercicios-acoes{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.exercicios-acoes .btn{min-height:44px;margin:0}
+@media print{.exercicios-acoes{display:none!important}}
+.midia-exercicio{padding:14px 16px;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.midia-exercicio h3{font-size:17px;margin:0 0 8px}
+.midia-exercicio p,.ed-midia p{font-size:13px;line-height:1.4;margin:7px 0}
+.midia-exercicio img,.midia-exercicio video,.ed-midia img,.ed-midia video{display:block;max-width:100%;max-height:420px;margin:auto;border-radius:10px;object-fit:contain}
+.ed-midia img,.ed-midia video{max-height:200px}
+.ed-midia button{margin:8px 0}
+.ed-intro{font-size:14px;color:var(--muted);line-height:1.45;margin:0 0 14px}
 .ed-campo{margin-bottom:14px}
 .ed-campo label{display:block;font-size:10.5px;font-weight:800;letter-spacing:.14em;
   text-transform:uppercase;color:var(--gold);margin-bottom:6px}
@@ -693,9 +703,9 @@ header.bar{
   background:linear-gradient(160deg,#E6F27F 0%,#D4FF4F 55%,#D2E657 100%);font-size:9.4pt;line-height:1.28;color:#27313A}
 .ftr-nota b{text-transform:uppercase;letter-spacing:.02em}
 </style>
-<link rel="stylesheet" href="premium.css?v=tecnica-20261204-5">
-<link rel="stylesheet" href="jv-editorial.css?v=tecnica-20261204-5">
-<link rel="stylesheet" href="jv-completa.css?v=tecnica-20261204-5">
+<link rel="stylesheet" href="premium.css?v=cadastro-20261208-2">
+<link rel="stylesheet" href="jv-editorial.css?v=cadastro-20261208-2">
+<link rel="stylesheet" href="jv-completa.css?v=cadastro-20261208-2">
 </head>
 <body>
 
@@ -705,7 +715,6 @@ header.bar{
     <span class="nm">Banco de Exercícios<small>Da Base ao Topo</small></span>
   </div>
   <span class="espaco"></span><span class="brand-caption">METODOLOGIA JV <i>2026</i></span>
-  <button class="ico-btn" id="btnMeus" title="Meus exercícios" aria-label="Meus exercícios">✎</button>
   <button class="ico-btn" id="btnFav" title="Ver só os favoritos" aria-label="Ver só os favoritos">☆</button>
   <button class="ico-btn" id="btnPlano" title="Plano de aula" aria-label="Plano de aula">📋<span class="selo" id="seloPlano" hidden>0</span></button>
 </div></header>
@@ -719,11 +728,11 @@ header.bar{
 </div></section>
 
 <section class="wrap jv-novidade" aria-label="Ficha da apostila em destaque">
-  <a href="?treino=D2-FH-03&v=tecnica-20261204-5" class="jv-novidade-link">
+  <a href="?treino=D2-FH-03&v=cadastro-20261208-2" class="jv-novidade-link">
     <img src="forehand-jv-realista.png" alt="Forehand de destro em movimento" width="160" height="106">
     <span><small>APOSTILA · TREINO 22 · D2-FH-03</small><strong>Forehand em movimento</strong><span>Imagem, sequência e instruções completas</span></span><b>Ver ficha →</b>
   </a>
-  <div class="jv-novidade-downloads"><a href="?treino=D2-FH-03&amp;v=tecnica-20261204-5">Abra a ficha revisada e use o botão folha para exportar</a></div>
+  <div class="jv-novidade-downloads"><a href="?treino=D2-FH-03&amp;v=cadastro-20261208-2">Abra a ficha revisada e use o botão folha para exportar</a></div>
 </section>
 <div class="section-label wrap">ESCOLHA O TEMA DO TREINO</div>
 <nav class="tira centro" id="tiraTemas" aria-label="Tema do mês"></nav>
@@ -782,6 +791,11 @@ header.bar{
 <div class="resumo">
   <div><span class="library-label">A SUA PRÓXIMA AULA</span><h2>Explore os exercícios</h2><span class="qt" id="qt">—</span></div>
   <span class="ord" id="ordAviso"></span>
+</div>
+<div class="wrap exercicios-acoes" aria-label="Exercícios do professor">
+  <button type="button" class="btn btn-gold" id="btnNovoExercicio">+ Novo exercício</button>
+  <button type="button" class="btn btn-line" id="btnMeusExercicios">Meus exercícios</button>
+  <span class="sr" id="statusCadastro" role="status"></span>
 </div>
 
 <main class="lista" id="lista"></main>
@@ -863,12 +877,12 @@ header.bar{
   </div>
 </div>
 
-<script src="quadra.js?v=tecnica-20261204-5"></script>
-<script src="exercicios.js?v=tecnica-20261204-5"></script>
-<script src="treino22.js?v=tecnica-20261204-5"></script>
-<script src="cenas.js?v=tecnica-20261204-5"></script>
-<script src="revisao145.js?v=tecnica-20261204-5"></script>
-<script src="fichas.js?v=tecnica-20261204-5"></script>
+<script src="quadra.js?v=cadastro-20261208-2"></script>
+<script src="exercicios.js?v=cadastro-20261208-2"></script>
+<script src="treino22.js?v=cadastro-20261208-2"></script>
+<script src="cenas.js?v=cadastro-20261208-2"></script>
+<script src="revisao145.js?v=cadastro-20261208-2"></script>
+<script src="fichas.js?v=cadastro-20261208-2"></script>
 
 <!-- as folhas de treino, montadas só na hora de imprimir -->
 <div id="folhasImp" aria-hidden="true"></div>
@@ -905,7 +919,7 @@ function acharEx(id){
 }
 
 function guardar(chave, valor){
-  try { localStorage.setItem(chave, JSON.stringify(valor)); } catch(e){}
+  try { localStorage.setItem(chave, JSON.stringify(valor)); return true; } catch(e){ return false; }
 }
 function ler(chave, reserva){
   try {
@@ -1114,13 +1128,15 @@ function abrirFicha(id){
     }).join('') + '</ul>';
   }
 
-  el('folhaFicha').innerHTML = '<div class="ficha-toolbar"><span>FICHA COMPLETA <b>' + esc(e.id) + '</b></span><button class="fechar" data-fecha="fundoFicha" aria-label="Fechar ficha">✕</button></div>' + fichaEditorial(e, focos) +
+  el('folhaFicha').innerHTML = '<div class="ficha-toolbar"><span>FICHA COMPLETA <b>' + esc(e.id) + '</b></span><button class="fechar" data-fecha="fundoFicha" aria-label="Fechar ficha">✕</button></div>' + (e.fonte === 'meu' && e.midia ? '<section class="midia-exercicio" id="fichaMidia" aria-label="Demonstração do exercício"><h3>Demonstração</h3><div id="fichaMidiaConteudo">Carregando anexo…</div></section>' : '') + fichaEditorial(e, focos) +
   '<div class="folha-acoes">' +
     '<button class="btn btn-esc pq" data-favorito="' + e.id + '">' + (FAV.indexOf(e.id) >= 0 ? '★' : '☆') + '</button>' +
+    (e.fonte === 'meu' ? '<button class="btn btn-line pq" data-editar="' + e.id + '">Editar ficha</button>' : '') +
     '<button class="btn btn-line pq" data-folha="' + e.id + '" title="Ficha completa em PDF: quadra e instruções para enviar ou imprimir">📄 folha</button>' +
     '<button class="btn btn-gold" data-add="' + e.id + '">' + (dentro ? '✓ no plano — tirar' : '+ pôr no plano') + '</button>' +
   '</div>';
   abrir('fundoFicha');
+  mostrarMidiaFicha(e);
 }
 
 /* ==========================================================================
@@ -2072,19 +2088,20 @@ function cena(id){
    que vem do formulário e para o que vem de uma importação — um registro pela
    metade quebraria a lista inteira, não só ele. */
 function exValido(e){
-  return !!(e && typeof e.id === 'string' && e.nome && e.objetivo && e.montagem &&
+  return !!(e && typeof e.id === 'string' && /^[A-Za-z0-9_-]+$/.test(e.id) && e.nome && e.objetivo && e.montagem &&
     e.erro && e.sucesso && e.fig && e.fig.el &&
     Array.isArray(e.tema) && e.tema.length &&
     Array.isArray(e.niveis) && e.niveis.length &&
-    bloco(e.bloco) && typeof e.min === 'number' && e.min > 0);
+    e.niveis.every(nivel) && Array.isArray(e.mat) && Array.isArray(e.form) && Array.isArray(e.nec) &&
+    Array.isArray(e.fig.el) && camada(e.camada) && bloco(e.bloco) && Number.isFinite(e.min) && e.min > 0);
 }
 
 /* Prefixo JV, que o banco não usa (ele usa D, F, M, FH, BH, R, S e T). Com
    "M" o exercício novo saía M12, coladinho nos M01..M11 de movimentação — e
    o código é o que o professor lê em quadra para achar a ficha. */
-function proximoId(){
+function proximoId(proposta){
   var n = 1, id;
-  do { id = 'JV' + (n < 10 ? '0' : '') + n; n++; } while (acharEx(id));
+  do { id = 'JV' + (n < 10 ? '0' : '') + n; n++; } while (acharEx(id) || (proposta || []).some(function(e){ return e.id === id; }));
   return id;
 }
 
@@ -2094,9 +2111,11 @@ function linhas(txt){
     .filter(function(t){ return t.length > 0; });
 }
 
-function guardarMeus(){
-  guardar(CH_MEUS, MEUS);
+function guardarMeus(proposta){
+  if (!guardar(CH_MEUS, proposta)) return false;
+  MEUS = proposta;
   montarBanco();
+  return true;
 }
 
 /* A resposta do importar é escrita depois de redesenhar a folha: abrirMeus()
@@ -2129,11 +2148,11 @@ function abrirMeus(){
       '<p style="font-size:13.5px;color:var(--muted);margin-bottom:10px">' +
         'O app não fala com servidor nenhum — é isso que o deixa abrir offline em ' +
         'quadra. Para passar os seus exercícios ao outro professor, copie o bloco ' +
-        'abaixo e mande; do outro lado, cole no mesmo lugar e toque em importar.</p>' +
+        'abaixo e mande; do outro lado, cole no mesmo lugar e toque em importar. Fotos e vídeos não vão nesse bloco.</p>' +
       '<textarea id="meusTexto" rows="5" spellcheck="false" ' +
         'style="width:100%;background:var(--navy-2);border:1px solid var(--line-2);' +
         'border-radius:11px;color:var(--cream);padding:10px;font-size:12.5px">' +
-        esc(JSON.stringify(MEUS)) + '</textarea>' +
+        esc(JSON.stringify(MEUS.map(function(e){ var copia = Object.assign({},e); delete copia.midia; return copia; }))) + '</textarea>' +
       '<div class="linha" style="margin-top:10px">' +
         '<button class="btn btn-line pq" id="meusCopiar">Copiar</button>' +
         '<button class="btn btn-esc pq" id="meusImportar">Importar o que está aí</button>' +
@@ -2165,26 +2184,111 @@ function importarMeus(){
   if (!Array.isArray(lidos)) { aviso.textContent = 'Não entendi esse texto. Cole o bloco inteiro, das chaves ao fim.'; return; }
   var bons = lidos.filter(exValido);
   if (!bons.length) { aviso.textContent = 'Nenhum exercício completo nesse texto.'; return; }
-  var novos = 0, trocados = 0;
+  var novos = 0, trocados = 0, proposta = MEUS.slice();
   bons.forEach(function(e){
-    var i = MEUS.map(function(m){ return m.id; }).indexOf(e.id);
+    var i = proposta.findIndex(function(m){ return m.id === e.id; });
     e.fonte = 'meu';
-    if (i >= 0) { MEUS[i] = e; trocados++; }
-    else if (EX.some(function(x){ return x.id === e.id; })) {
-      e.id = proximoId(); MEUS.push(e); novos++;   // id batia com o banco: renumera
-    } else { MEUS.push(e); novos++; }
+    delete e.midia; // identificador de arquivo só vale no navegador que salvou
+    if (EX.some(function(x){ return x.id === e.id; })) { e.id = proximoId(proposta); i = -1; }
+    if (i >= 0) { if (proposta[i].midia) e.midia = proposta[i].midia; proposta[i] = e; trocados++; } else { proposta.push(e); novos++; }
   });
-  guardarMeus(); atualizar();
+  if (!guardarMeus(proposta)) { aviso.textContent = 'Não foi possível salvar neste navegador. Nada foi alterado.'; return; }
+  atualizar();
   AVISO_MEUS = novos + ' novo(s), ' + trocados + ' atualizado(s)' +
     (bons.length < lidos.length ? ' · ' + (lidos.length - bons.length) + ' incompleto(s), fora' : '');
   abrirMeus();
 }
 
+/* Anexos ficam no IndexedDB deste navegador, fora do banco oficial e das cópias de texto. */
+var ARQUIVOS_EX = {
+  'image/jpeg':'foto','image/png':'foto','image/webp':'foto',
+  'video/mp4':'video','video/webm':'video','video/quicktime':'video'
+};
+var EXT_EX = {jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp',
+  mp4:'video/mp4',webm:'video/webm',mov:'video/quicktime'};
+var RASCUNHO_MIDIA = null, URL_EDITOR = '', URL_FICHA = '', SALVANDO_MIDIA = false;
+function operarMidia(modo, chave, blob){
+  return new Promise(function(resolve, rejeitar){
+    var abrirBanco = indexedDB.open('jvex-anexos', 1);
+    abrirBanco.onupgradeneeded = function(){ abrirBanco.result.createObjectStore('arquivos'); };
+    abrirBanco.onerror = function(){ rejeitar(abrirBanco.error); };
+    abrirBanco.onsuccess = function(){
+      var banco = abrirBanco.result, tx;
+      try {
+        tx = banco.transaction('arquivos', modo === 'get' ? 'readonly' : 'readwrite');
+        var arq = tx.objectStore('arquivos');
+        var op = modo === 'put' ? arq.put(blob, chave) : modo === 'get' ? arq.get(chave) : arq.delete(chave);
+        tx.oncomplete = function(){ banco.close(); resolve(op.result); };
+        tx.onabort = tx.onerror = function(){ banco.close(); rejeitar(tx.error); };
+      } catch(erro){ banco.close(); rejeitar(erro); }
+    };
+  });
+}
+function limparUrlMidia(qual){
+  var url = qual === 'editor' ? URL_EDITOR : URL_FICHA;
+  if (url) URL.revokeObjectURL(url);
+  if (qual === 'editor') URL_EDITOR = ''; else URL_FICHA = '';
+}
+function renderMidia(container, blob, nome, qual){
+  container.textContent = '';
+  var foto = ARQUIVOS_EX[blob.type] === 'foto';
+  var m = document.createElement(foto ? 'img' : 'video');
+  if (foto) m.alt = 'Demonstração de ' + nome;
+  else { m.controls = true; m.playsInline = true; m.preload = 'metadata'; m.setAttribute('aria-label', 'Demonstração de ' + nome); }
+  var url = URL.createObjectURL(blob);
+  if (qual === 'editor') URL_EDITOR = url; else URL_FICHA = url;
+  m.onerror = function(){
+    container.textContent = foto ? 'Não foi possível abrir a imagem.' : 'Este navegador não conseguiu reproduzir o vídeo. Tente um arquivo MP4.';
+  };
+  m.src = url;
+  container.appendChild(m);
+}
+function mostrarMidiaFicha(e){
+  limparUrlMidia('ficha');
+  var painel = el('fichaMidiaConteudo');
+  if (!painel || e.fonte !== 'meu' || !e.midia) return;
+  operarMidia('get', e.midia.id).then(function(blob){
+    if (!painel.isConnected || !el('fundoFicha').classList.contains('aberto')) return;
+    if (blob && ARQUIVOS_EX[blob.type]) renderMidia(painel, blob, e.nome, 'ficha');
+    else painel.textContent = 'Anexo indisponível neste navegador.';
+  }).catch(function(){ if(painel.isConnected) painel.textContent = 'Não foi possível abrir o anexo.'; });
+}
+function ligarMidiaEditor(e){
+  limparUrlMidia('editor');
+  RASCUNHO_MIDIA = null;
+  var entrada = el('exMidia'), estado = el('exMidiaStatus'), remover = el('exMidiaRemover'), previa = el('exMidiaPreview');
+  var atual = e && e.midia;
+  estado.textContent = atual ? 'Anexo atual: ' + atual.nome : 'Sem anexo.';
+  remover.hidden = !atual;
+  remover.onclick = function(){
+    limparUrlMidia('editor'); previa.textContent = ''; entrada.value = '';
+    RASCUNHO_MIDIA = {remover:true};
+    estado.textContent = 'Nenhum arquivo ficará anexado se você salvar.';
+    remover.hidden = true;
+  };
+  entrada.onchange = function(){
+    var f = entrada.files && entrada.files[0];
+    if (!f) return;
+    var tipo = ARQUIVOS_EX[f.type] ? f.type : EXT_EX[(f.name.split('.').pop()||'').toLowerCase()];
+    if (!tipo || !f.size || f.size > (ARQUIVOS_EX[tipo] === 'foto' ? 8 : 40)*1024*1024) {
+      entrada.value = '';
+      estado.textContent = 'Arquivo não aceito. Use JPG, PNG ou WebP até 8 MB; MP4, MOV ou WebM até 40 MB.';
+      return;
+    }
+    limparUrlMidia('editor');
+    RASCUNHO_MIDIA = {blob:f.type === tipo ? f : f.slice(0,f.size,tipo), nome:f.name.slice(0,160)};
+    estado.textContent = 'Selecionado: ' + RASCUNHO_MIDIA.nome;
+    remover.hidden = false;
+    renderMidia(previa, RASCUNHO_MIDIA.blob, f.name, 'editor');
+  };
+}
+
 /* ---------- o formulário ---------- */
-var EDITANDO = '';
+var EDITANDO = '', FIG_ANTERIOR = null;
 
 function campo(rot, dentro, dica){
-  return '<div class="ed-campo"><label>' + esc(rot) + '</label>' + dentro +
+  var id = dentro.match(/^<(?:input|textarea|select) id="([^"]+)"/);
+  return '<div class="ed-campo"><label' + (id ? ' for="' + id[1] + '"' : '') + '>' + esc(rot) + '</label>' + dentro +
     (dica ? '<small>' + esc(dica) + '</small>' : '') + '</div>';
 }
 
@@ -2195,6 +2299,7 @@ function abrirEditor(id){
   var vazio = { tema:[], niveis:[], mat:[], form:[], nec:[], passos:[], foco:[],
                 erros:[], dificultar:[], fig:{ base:'meia', el:cena('prof-lanca').el, nota:'' } };
   var v = e || vazio;
+  FIG_ANTERIOR = e ? e.fig : null;
 
   /* O checar-exercicios.js confere cada id procurado pelo JS contra os id=""
      escritos no arquivo, e id montado por concatenação ele não consegue
@@ -2225,7 +2330,8 @@ function abrirEditor(id){
   el('edApagar').style.display = e ? '' : 'none';
 
   el('edCorpo').innerHTML =
-    '<p class="ed-erro" id="edErro" hidden></p>' +
+    '<p class="ed-erro" id="edErro" role="alert" hidden></p>' +
+    '<p class="ed-intro">Monte uma ficha no padrão do banco JV. O exercício fica salvo neste navegador e não altera o banco oficial.</p>' +
     campo('Nome do exercício', entrada('<input id="exNome"', v.nome || '', 'Ex.: Cruzado com alvo')) +
     campo('Tema do mês', '<select id="exTema">' +
       opcoes(TEMAS, v.tema[0] || temaDoMes().id, function(t){ return t.nome + ' · ' + t.mesesTx; }) +
@@ -2246,11 +2352,19 @@ function abrirEditor(id){
     campo('Objetivo', area('<textarea id="exObj" rows="2" spellcheck="true">', v.objetivo || ''), 'uma frase: para quê serve') +
     campo('Montagem', area('<textarea id="exMont" rows="2" spellcheck="true">', v.montagem || ''), 'o que precisa estar na quadra') +
     campo('Como aplicar', area('<textarea id="exPassos" rows="4" spellcheck="true">', (v.passos || []).join('\n')), 'um passo por linha') +
+    campo('Direcionamentos para o professor', area('<textarea id="exFoco" rows="3" spellcheck="true">', (v.foco || []).join('\n')), 'um ponto de atenção por linha · opcional') +
+    campo('Aplicação em jogo', area('<textarea id="exJogo" rows="2" spellcheck="true">', v.aplicacaoJogo || ''), 'onde o aluno vai usar isso no ponto · opcional') +
+    '<details class="gaveta"><summary>Foto ou vídeo do exercício</summary><div class="dentro ed-midia">' +
+      campo('Adicionar foto ou vídeo', '<input id="exMidia" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime,.mov">') +
+      '<p>Um arquivo por ficha. Fotos até 8 MB e vídeos até 40 MB. O arquivo fica só neste navegador e não vai no PDF nem na exportação por texto.</p>' +
+      '<p id="exMidiaStatus" role="status"></p><div id="exMidiaPreview"></div>' +
+      '<button type="button" class="btn btn-line pq" id="exMidiaRemover" hidden>Remover anexo</button></div></details>' +
     campo('Erro mais comum', entrada('<input id="exErro"', v.erro || '')) +
     campo('Funcionou se', entrada('<input id="exSucesso"', v.sucesso || ''), 'o critério que fecha o exercício') +
 
     '<details class="gaveta"><summary>🎾 O desenho</summary><div class="dentro">' +
       campo('Cena', '<select id="exCena">' +
+        (FIG_ANTERIOR ? '<option value="manter">Manter o desenho atual</option>' : '') +
         CENAS.map(function(c){ return '<option value="' + c.id + '">' + esc(c.nome) + '</option>'; }).join('') +
         '<option value="copiar">— copiar o desenho de outro exercício —</option></select>') +
       '<div id="exCopiaCx" hidden>' + campo('Copiar de', '<select id="exCopia">' +
@@ -2261,8 +2375,7 @@ function abrirEditor(id){
       '<div class="qd-cx" id="exPreview"></div>' +
     '</div></details>' +
 
-    '<details class="gaveta"><summary>✅ Foco, erros e como dificultar</summary><div class="dentro">' +
-      campo('Foco do professor', area('<textarea id="exFoco" rows="3" spellcheck="true">', (v.foco || []).join('\n')), 'um por linha') +
+    '<details class="gaveta"><summary>✅ Erros, variações e dica extra</summary><div class="dentro">' +
       campo('Outros erros comuns', area('<textarea id="exErros" rows="3" spellcheck="true">', (v.erros || []).join('\n')), 'um por linha') +
       campo('Como dificultar', area('<textarea id="exDificultar" rows="3" spellcheck="true">', (v.dificultar || []).join('\n')), 'um por linha') +
       campo('Dica extra', area('<textarea id="exDica" rows="2" spellcheck="true">', v.dica || '')) +
@@ -2272,6 +2385,7 @@ function abrirEditor(id){
       campo('Material', marcaveis('mat', MATERIAIS.filter(function(m){ return m.id !== 'nada'; }), v.mat),
         'nada marcado = só a quadra') +
       campo('Formato da aula', marcaveis('form', FORMATOS, v.form)) +
+      campo('Necessidades do aluno', marcaveis('nec', NECESSIDADES, v.nec || [])) +
       campo('Camada da Pirâmide', '<select id="exCam">' +
         opcoes(CAMADAS, v.camada || 4, function(c){ return c.n + ' — ' + c.nome; }) + '</select>') +
       campo('Variação por nível', area('<textarea id="exProg" rows="5" spellcheck="true">', NIVEIS.map(function(n){
@@ -2283,6 +2397,10 @@ function abrirEditor(id){
   el('edCorpo').dataset.nivel = (v.niveis || []).join(',');
   el('edCorpo').dataset.mat = (v.mat || []).join(',');
   el('edCorpo').dataset.form = (v.form || []).join(',');
+  el('edCorpo').dataset.nec = (v.nec || []).join(',');
+  el('exNome').maxLength = 100;
+  el('exNome').required = true;
+  ligarMidiaEditor(e);
 
   el('exCena').onchange = function(){
     el('exCopiaCx').hidden = this.value !== 'copiar';
@@ -2295,6 +2413,11 @@ function abrirEditor(id){
 
 function figDoFormulario(){
   var esc2 = el('exCena').value;
+  if (esc2 === 'manter' && FIG_ANTERIOR) {
+    var antiga = JSON.parse(JSON.stringify(FIG_ANTERIOR));
+    antiga.nota = el('exNota').value.trim();
+    return antiga;
+  }
   if (esc2 === 'copiar') {
     var o = acharEx(el('exCopia').value);
     var f = o ? JSON.parse(JSON.stringify(o.fig)) : { base:'meia', el:[] };
@@ -2321,7 +2444,8 @@ function alternarMarca(nome, valor, botao){
   botao.classList.toggle('on', i < 0);
 }
 
-function salvarEditor(){
+async function salvarEditor(){
+  if (SALVANDO_MIDIA) return;
   var faltando = [];
   function pega(id, rot){
     var t = el(id).value.trim();
@@ -2338,7 +2462,7 @@ function salvarEditor(){
   var niveis = marcados('nivel');
   if (!niveis.length) faltando.push('pelo menos um nível');
   var min = Number(el('exMin').value) || 0;
-  if (min < 2) faltando.push('a duração (2 min ou mais)');
+  if (!Number.isInteger(min) || min < 2 || min > 45) faltando.push('a duração (2 a 45 min)');
 
   if (faltando.length) {
     var av = el('edErro');
@@ -2372,7 +2496,8 @@ function salvarEditor(){
     prog: prog, erro: erro, sucesso: sucesso,
     mat: mat.length ? mat : ['nada'],
     form: form.length ? form : FORMATOS.map(function(f){ return f.id; }),
-    nec: [], fig: figDoFormulario(),
+    nec: marcados('nec'), fig: figDoFormulario(),
+    aplicacaoJogo: el('exJogo').value.trim(),
     passos: passos, dica: el('exDica').value.trim(),
     foco: linhas(el('exFoco').value),
     erros: linhas(el('exErros').value),
@@ -2381,20 +2506,51 @@ function salvarEditor(){
   if (!exValido(novo)) { el('edErro').hidden = false; el('edErro').textContent = 'Faltou alguma coisa.'; return; }
 
   var i = MEUS.map(function(m){ return m.id; }).indexOf(novo.id);
-  if (i >= 0) MEUS[i] = novo; else MEUS.push(novo);
-  guardarMeus();
-  fechar('fundoEditor');
+  var proposta = MEUS.slice(), anexoAnterior = i >= 0 ? proposta[i].midia : null;
+  var registro = i >= 0 ? Object.assign({}, proposta[i], novo) : novo, novaChave = '';
+  if (RASCUNHO_MIDIA && RASCUNHO_MIDIA.blob) {
+    var envio = RASCUNHO_MIDIA;
+    SALVANDO_MIDIA = true;
+    el('edSalvar').disabled = true; el('edApagar').disabled = true; el('exMidia').disabled = true; el('exMidiaRemover').disabled = true;
+    try {
+      novaChave = crypto.randomUUID();
+      await operarMidia('put', novaChave, envio.blob);
+      registro.midia = {id:novaChave,nome:envio.nome};
+    } catch(erroMidia) {
+      el('edErro').hidden = false;
+      el('edErro').textContent = 'Não foi possível guardar o arquivo. Tente um arquivo menor ou remova o anexo antes de salvar.';
+      el('edCorpo').parentNode.scrollTop = 0;
+      return;
+    } finally {
+      SALVANDO_MIDIA = false;
+      el('edSalvar').disabled = false; el('edApagar').disabled = false; el('exMidia').disabled = false; el('exMidiaRemover').disabled = false;
+    }
+  } else if (RASCUNHO_MIDIA && RASCUNHO_MIDIA.remover) delete registro.midia;
+  if (i >= 0) proposta[i] = registro; else proposta.push(registro);
+  if (!guardarMeus(proposta)) {
+    if (novaChave) operarMidia('delete', novaChave).catch(function(){});
+    var av = el('edErro'); av.hidden = false;
+    av.textContent = 'Não foi possível salvar neste navegador. Seus campos continuam aqui; tente novamente.';
+    el('edCorpo').parentNode.scrollTop = 0;
+    return;
+  }
+  if (anexoAnterior && anexoAnterior !== registro.midia) operarMidia('delete', anexoAnterior.id).catch(function(){});
+  fechar('fundoEditor'); fechar('fundoMeus'); fechar('fundoFicha');
+  el('statusCadastro').textContent = i >= 0 ? 'Ficha atualizada.' : 'Exercício criado.';
   atualizar();
-  abrirMeus();
+  abrirFicha(novo.id);
 }
 
 function apagarEditor(){
-  if (!EDITANDO) return;
+  if (SALVANDO_MIDIA || !EDITANDO) return;
   var e = MEUS.filter(function(x){ return x.id === EDITANDO; })[0];
   if (!window.confirm('Apagar "' + (e ? e.nome : EDITANDO) + '"? Ele sai também dos planos.')) return;
-  MEUS = MEUS.filter(function(x){ return x.id !== EDITANDO; });
+  if (!guardarMeus(MEUS.filter(function(x){ return x.id !== EDITANDO; }))) {
+    el('edErro').hidden = false; el('edErro').textContent = 'Não foi possível apagar neste navegador.'; return;
+  }
+  if (e && e.midia) operarMidia('delete', e.midia.id).catch(function(){});
   PLANO.itens = PLANO.itens.filter(function(i){ return i.id !== EDITANDO; });
-  guardarMeus(); guardar(CH_PLANO, PLANO);
+  guardar(CH_PLANO, PLANO);
   fechar('fundoEditor');
   atualizar();
   abrirMeus();
@@ -2483,6 +2639,9 @@ document.addEventListener('keydown', function(ev){
 }, true);
 
 function fechar(id){
+  if (id === 'fundoEditor' && SALVANDO_MIDIA) return;
+  if (id === 'fundoEditor') { limparUrlMidia('editor'); RASCUNHO_MIDIA = null; }
+  if (id === 'fundoFicha') { limparUrlMidia('ficha'); var m=el('fichaMidiaConteudo'); if(m)m.textContent=''; }
   el(id).style.zIndex = '';
   el(id).classList.remove('aberto');
   if (!algumaAberta()) destravarRolagem();
@@ -2593,7 +2752,8 @@ function ligar(){
   el('fOrd').addEventListener('change', function(){ F.ord = this.value; desenharLista(); });
   el('cApostila').addEventListener('click', function(){ F.apostila = !F.apostila; marcarChips(); desenharLista(); });
   el('cMeus').addEventListener('click', function(){ F.meus = !F.meus; marcarChips(); desenharLista(); });
-  el('btnMeus').addEventListener('click', abrirMeus);
+  el('btnMeusExercicios').addEventListener('click', abrirMeus);
+  el('btnNovoExercicio').addEventListener('click', function(){ abrirEditor(''); });
   el('cTransv').addEventListener('click', function(){ F.semTransv = !F.semTransv; marcarChips(); desenharLista(); });
   el('btnFav').addEventListener('click', function(){ F.favs = !F.favs; atualizar(); });
   el('btnLimpar').addEventListener('click', limparFiltros);
@@ -2655,7 +2815,8 @@ function fecharPainel(){
    ========================================================================== */
 function comecar(){
   FAV = ler(CH_FAV, []) || [];
-  MEUS = (ler(CH_MEUS, []) || []).filter(exValido);
+  var proprios = ler(CH_MEUS, []);
+  MEUS = Array.isArray(proprios) ? proprios.filter(exValido) : [];
   montarBanco();
   var p = ler(CH_PLANO, null);
   if (p && p.itens) PLANO = { aluno:p.aluno || '', nivel:p.nivel || '', tema:p.tema || '', itens:p.itens || [] };

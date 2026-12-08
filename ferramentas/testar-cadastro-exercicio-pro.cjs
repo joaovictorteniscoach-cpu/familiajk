@@ -1,0 +1,104 @@
+/* JV Pro: cadastro real no navegador, com exercício fictício, sem serviços externos. */
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),http=require('node:http');
+const {chromium}=require('playwright');
+const root=path.resolve(__dirname,'..');
+const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.webp':'image/webp','.png':'image/png'};
+const server=http.createServer((req,res)=>{
+  const pathname=new URL(req.url,'http://localhost').pathname;
+  const file=path.resolve(root,'.'+pathname+(pathname.endsWith('/')?'index.html':''));
+  if(!file.startsWith(root+path.sep)){res.writeHead(404).end();return;}
+  try { res.writeHead(200,{'Content-Type':types[path.extname(file)]||'application/octet-stream'}).end(fs.readFileSync(file)); }
+  catch { res.writeHead(404).end(); }
+});
+(async()=>{
+  await new Promise(r=>server.listen(0,'127.0.0.1',r));
+  const base='http://127.0.0.1:'+server.address().port;
+  const browser=await chromium.launch(process.env.JV_BROWSER?{executablePath:process.env.JV_BROWSER}:{});
+  try {
+    const ctx=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,serviceWorkers:'block'});
+    await ctx.route('**/*',r=>r.request().url().startsWith(base+'/')?r.continue():r.abort());
+    const p=await ctx.newPage();
+    const errors=[];p.on('pageerror',e=>errors.push(e.message));
+    await p.goto(base+'/app-exercicios/');
+    const oficiais=await p.evaluate(()=>JSON.stringify(EX));
+    await p.getByRole('button',{name:'Novo exercício'}).click();
+    const ed=p.locator('#fundoEditor');
+    await ed.locator('#edSalvar').click();
+    assert.match(await ed.getByRole('alert').innerText(),/o nome/);
+    const nome='Forehand cruzado com recuperação';
+    await ed.getByLabel('Nome do exercício').fill(nome);
+    await ed.locator('[data-marca="nivel"]').first().click();
+    await ed.getByLabel('Objetivo',{exact:true}).fill('Aumentar a profundidade e recuperar a posição entre golpes.');
+    await ed.getByLabel('Montagem',{exact:true}).fill('Marque uma zona funda com dois cones.');
+    await ed.getByLabel('Como aplicar').fill('Envie uma bola cruzada.\nVolte à referência antes da próxima.');
+    await ed.getByLabel('Direcionamentos para o professor').fill('Observe o primeiro passo da recuperação.');
+    await ed.getByLabel('Aplicação em jogo').fill('Recuperar espaço depois de abrir o ângulo no rally.');
+    await ed.getByLabel('Erro mais comum').fill('Admirar a bola e atrasar a volta.');
+    await ed.getByLabel('Funcionou se').fill('6 de 10 bolas na zona.');
+    await ed.locator('summary').filter({hasText:'O desenho'}).click();
+    await ed.getByLabel('Cena',{exact:true}).selectOption('cones');
+    await ed.getByLabel('O que está no desenho').fill('Cones no fundo; recuperar ao centro.');
+    await p.evaluate(()=>{window.oldSet=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(k==='jvex:meus')throw Error('sem espaço'); return window.oldSet.call(this,k,v);};});
+    await ed.locator('#edSalvar').click();
+    assert.match(await ed.getByRole('alert').innerText(),/Não foi possível salvar/);
+    assert.equal(await ed.getByLabel('Nome do exercício').inputValue(),nome);
+    await p.evaluate(()=>{Storage.prototype.setItem=window.oldSet;delete window.oldSet;});
+    await ed.locator('#edSalvar').click();
+    const ficha=p.locator('#fundoFicha');
+    assert.equal(await ficha.locator('#fichaNome').textContent(),nome);
+    const txt=await ficha.innerText();
+    for(const trecho of ['Observe o primeiro passo','Recuperar espaço','6 de 10 bolas','Volte à referência'])assert.ok(txt.includes(trecho),trecho);
+    const dado=await p.evaluate(()=>JSON.parse(localStorage.getItem('jvex:meus'))[0]);
+    assert.equal(dado.fig.base,'fundo');
+    assert.equal(await p.evaluate(()=>JSON.stringify(EX)),oficiais);
+    await ficha.getByRole('button',{name:/pôr no plano/}).click();
+    assert.equal(await p.evaluate(()=>PLANO.itens[0].id),dado.id);
+    await p.reload();
+    await p.locator('#btnMeusExercicios').click();
+    await p.locator('#fundoMeus').getByRole('button',{name:'Editar '+nome}).click();
+    await ed.getByLabel('Nome do exercício').fill(nome+' II');
+    await ed.locator('#edSalvar').click();
+    assert.equal(await ficha.locator('#fichaNome').textContent(),nome+' II');
+    assert.equal(await p.evaluate(()=>JSON.stringify(MEUS[0].fig)),JSON.stringify(dado.fig));
+    // Arquivos fictícios: PNG 1×1 e WebM de cor sólida de 0,3 s.
+    const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aP1sAAAAASUVORK5CYII=', 'base64');
+    const filme=Buffer.from('GkXfo59ChoEBQveBAULygQRC84EIQoKEd2VibUKHgQJChYECGFOAZwEAAAAAAAKiEU2bdLpNu4tTq4QVSalmU6yBoU27i1OrhBZUrmtTrIHWTbuMU6uEElTDZ1OsggEjTbuMU6uEHFO7a1OsggKM7AEAAAAAAABZAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAVSalmsCrXsYMPQkBNgIxMYXZmNjEuNy4xMDNXQYxMYXZmNjEuNy4xMDNEiYhAdAAAAAAAABZUrmvIrgEAAAAAAAA/14EBc8WIlKVUAwhqAbCcgQAitZyDdW5kiIEAhoVWX1ZQOIOBASPjg4QCYloA4JCwgSC6gSCagQJVsIRVuYEBElTDZ/tzc59jwIBnyJlFo4dFTkNPREVSRIeMTGF2ZjYxLjcuMTAzc3PWY8CLY8WIlKVUAwhqAbBnyKFFo4dFTkNPREVSRIeUTGF2YzYxLjE5LjEwMSBsaWJ2cHhnyKFFo4hEVVJBVElPTkSHkzAwOjAwOjAwLjMyMDAwMDAwMAAfQ7Z1QOPngQCjvYEAAIAQAwCdASogACAAAEcIhYWIhYSIAgICdaoD+AP6AghZDL0A/v1u8//itYdZxf+K3//TZPFXjP/piwCjlYEAKACxAQAFEKwAGAAYWC/0AAhwAKOVgQBQALEBAAUQrAAYABhYL/QACHAAo5WBAHgAsQEABRCsABgAGFgv9AAIcACjlYEAoACxAQAFEKwAGAAYWC/0AAhwAKOVgQDIALEBAAUQrAAYABhYL/QACHAAo5WBAPAAsQEABRCsABgAGFgv9AAIcACjlYEBGACxAQAFEBAUYABhYL/QACHAABxTu2uRu4+zgQC3iveBAfGCAaPwgQM=', 'base64');
+    const abreEd=()=>ficha.getByRole('button',{name:'Editar ficha'}).click();
+    const secaoMidia=()=>ed.locator('summary').filter({hasText:'Foto ou vídeo'}).click();
+    await abreEd();
+    await secaoMidia();
+    await ed.getByLabel('Adicionar foto ou vídeo').setInputFiles({name:'referencia.svg',mimeType:'image/svg+xml',buffer:Buffer.from('<svg/>')});
+    assert.match(await ed.locator('#exMidiaStatus').innerText(),/Arquivo não aceito/);
+    await ed.getByLabel('Adicionar foto ou vídeo').setInputFiles({name:'foto-teste.png',mimeType:'image/png',buffer:png});
+    await p.waitForFunction(()=>document.querySelector('#exMidiaPreview img')?.naturalWidth===1);
+    await ed.locator('#edSalvar').click();
+    await p.waitForFunction(()=>document.querySelector('#fichaMidia img')?.naturalWidth===1);
+    const fotoId=await p.evaluate(()=>MEUS[0].midia.id);
+    await p.reload();
+    await p.getByRole('button',{name:'Meus exercícios',exact:true}).click();
+    assert.ok(!(await p.locator('#meusTexto').inputValue()).includes(fotoId));
+    await p.locator('#fundoMeus').getByRole('button',{name:'Editar '+nome+' II'}).click();
+    await ed.locator('#edSalvar').click();
+    await p.waitForFunction(()=>document.querySelector('#fichaMidia img')?.naturalWidth===1);
+    await abreEd();
+    await secaoMidia();
+    await ed.getByLabel('Adicionar foto ou vídeo').setInputFiles({name:'video-teste.webm',mimeType:'video/webm',buffer:filme});
+    await ed.locator('#edSalvar').click();
+    await p.waitForFunction(()=>document.querySelector('#fichaMidia video')?.readyState>=2);
+    const videoId=await p.evaluate(()=>MEUS[0].midia.id);
+    assert.notEqual(videoId,fotoId);
+    assert.equal(await p.evaluate(id=>operarMidia('get',id).then(Boolean),fotoId),false);
+    await abreEd();
+    await secaoMidia();
+    await ed.getByRole('button',{name:'Remover anexo'}).click();
+    await ed.locator('#edSalvar').click();
+    assert.equal(await ficha.locator('#fichaMidia').count(),0);
+    assert.equal(await p.evaluate(id=>operarMidia('get',id).then(Boolean),videoId),false);
+    assert.equal(await p.evaluate(()=>JSON.stringify(MEUS[0].fig)),JSON.stringify(dado.fig));
+    await p.goto(base+'/site-pro/amostra-banco.html');
+    assert.equal(await p.getByRole('button',{name:'Novo exercício'}).count(),0);
+    assert.equal(await p.getByText(nome).count(),0);
+    assert.deepEqual(errors,[]);
+    console.log('✅ Cadastro móvel, validação, falha de gravação, ficha, plano, edição, persistência, foto, vídeo, troca de anexo e amostra intacta.');
+  } finally {await browser.close();server.close();}
+})().catch(e=>{console.error(e);server.close();process.exitCode=1;});
