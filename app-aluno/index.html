@@ -1700,15 +1700,15 @@ html body:not(#jv) #pedir-box .btn-ghost{background:#F3EDE2!important;border:1px
 .login .login-sub{opacity:1}
 .login-priv{color:rgba(250,247,242,.8)}
 </style>
-<link rel="stylesheet" href="lib/visual-premium.css?v=2026-12-08-1">
+<link rel="stylesheet" href="lib/visual-premium.css?v=2026-12-10-1">
 <!-- Tema Saibro (igual ao da Gestão): só as cores, por cima das duas folhas
      acima. Gerado por ferramentas/tema-saibro.py. Quem escolheu "Verde
      clássico" na Gestão deste aparelho (mesma origem) fica sem ele. -->
-<link rel="stylesheet" id="css-tema" href="lib/tema-saibro.css?v=2026-12-08-1">
-<link rel="stylesheet" href="lib/aulas-aluno.css?v=2026-12-08-1">
-<link rel="stylesheet" href="lib/voz-aluno.css?v=2026-12-08-1">
-<link rel="stylesheet" href="lib/visual-sobrio.css?v=2026-12-08-1">
-<link rel="stylesheet" href="lib/letras-maiores.css?v=2026-12-08-1">
+<link rel="stylesheet" id="css-tema" href="lib/tema-saibro.css?v=2026-12-10-1">
+<link rel="stylesheet" href="lib/aulas-aluno.css?v=2026-12-10-1">
+<link rel="stylesheet" href="lib/voz-aluno.css?v=2026-12-10-1">
+<link rel="stylesheet" href="lib/visual-sobrio.css?v=2026-12-10-1">
+<link rel="stylesheet" href="lib/letras-maiores.css?v=2026-12-10-1">
 <script>try{if(localStorage.getItem('jv-tema')==='classico')document.getElementById('css-tema').disabled=true;else document.documentElement.classList.add('tema-saibro');}catch(e){}</script>
 <!-- ================= FIREBASE ================= -->
 <script src="lib/firebase-app-compat.js" onerror="this.onerror=null;document.write('<script src=\'https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js\'><\/script>')"></script>
@@ -2227,7 +2227,7 @@ function esperarAuth(){
     <button id="nav-al-torneio" onclick="goAluno('torneio',this)"><span class="ico" aria-hidden="true" data-ic="navtrophy"></span><span class="nav-badge" id="nb-al-torneio"></span>Torneio</button>
     <button id="nav-al-perfil" onclick="goAluno('perfil',this)"><span class="ico" aria-hidden="true" data-ic="navuser"></span>Perfil</button>
   </nav>
-<script src="lib/icones.js?v=2026-12-08-1"></script>
+<script src="lib/icones.js?v=2026-12-10-1"></script>
 </div>
 
 <!-- ASSISTENTE POR VOZ: consultar horário livre, agendar, cancelar, ver aulas (lib/voz-aluno.js) -->
@@ -2466,7 +2466,7 @@ const MYKEY='jvt-aluno-meu';           // código + pedidos pendentes (pessoal, 
    andar iguais: se este ficasse atrás da Gestão, o aluno veria "desatualizado"
    sem estar. Ao publicar, suba os dois (checar-versao.py exige que sejam
    iguais). Aqui o aluno só LÊ: quem grava é a Gestão. */
-const VERSAO='2026-12-08-1';
+const VERSAO='2026-12-10-1';
 const ENDERECO_ATUAL='https://joaovictorteniscoach-cpu.github.io/familiajk/app-aluno/';
 const MESES=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
 const DIAS=['dom','seg','ter','qua','qui','sex','sáb'];
@@ -2985,7 +2985,7 @@ function juntarGradeSegura(publica,minha,codigo){
   const ev=(publica.eventos||[]).filter(x=>!idsE.has(x.id)).concat(me);
   const ex=[...(publica.excecoes||[])];
   (minha.excecoes||[]).forEach(x=>{if(!ex.some(y=>y.fixoId===x.fixoId&&y.data===x.data))ex.push(x);});
-  return {fixos:fix,eventos:ev,excecoes:ex};
+  return {fixos:fix,eventos:ev,excecoes:ex,duracoes:publica.duracoes||[]};
 }
 async function refreshSeguroRaw(){
   if(!MEU.codigo)return {raw:null,disponivel:false};
@@ -3214,15 +3214,37 @@ function rotuloMeuHorario(t,curto){
   return curto?'Sua aula':'Minha aula';
 }
 function iconeHorario(t){t=tipoHorario(t);return t==='torneio'?'🏆':t==='locacao'?'🔑':'🎾';}
+function minutoGradeAluno(hora){
+  const p=/^(\d{1,2}):(\d{2})$/.exec(String(hora||''));
+  return p&&Number(p[1])<24&&Number(p[2])<60?Number(p[1])*60+Number(p[2]):NaN;
+}
+function entradasGradeAluno(date){
+  const dk=dKey(date),dia=date.getDay(),G=PUB.grade||{};
+  const fix=(G.fixos||[]).filter(f=>f.dia===dia&&fixoValeEm(f,dk)&&!(G.excecoes||[]).some(x=>x.fixoId===f.id&&x.data===dk));
+  const dur=new Map((G.duracoes||[]).filter(e=>e.data===dk).map(e=>[e.id,e.min]));
+  return fix.concat((G.eventos||[]).filter(e=>e.data===dk)).map(e=>{
+    const n=Number(dur.get(e.id)??e.duracaoMin);
+    return {e,inicio:minutoGradeAluno(e.hora),min:Number.isInteger(n)&&n>0&&n<=480?n:60};
+  });
+}
+function sobrepoeQuadraAluno(date,hora,min,ignorarMesmaLocacao){
+  const inicio=minutoGradeAluno(hora);
+  return entradasGradeAluno(date).some(({e,inicio:x,min:n})=>
+    !(ignorarMesmaLocacao&&x===inicio&&e.tipo==='locacao')&&!ehSoSemAula(e)&&x<inicio+min&&inicio<x+n);
+}
 function slotState(date,hora){
-  const dia=date.getDay(),dk=dKey(date),G=PUB.grade||{fixos:[],eventos:[],excecoes:[]};
-  const fixos=(G.fixos||[]).filter(f=>f.dia===dia&&f.hora===hora&&fixoValeEm(f,dk)&&!(G.excecoes||[]).some(x=>x.fixoId===f.id&&x.data===dk));
-  const evs=(G.eventos||[]).filter(e=>e.data===dk&&e.hora===hora),todas=fixos.concat(evs);
+  const dia=date.getDay(),dk=dKey(date),inicio=minutoGradeAluno(hora);
+  const intervalos=entradasGradeAluno(date).filter(({inicio:x,min})=>x<inicio+60&&inicio<x+min);
+  const todas=intervalos.filter(x=>x.inicio===inicio).map(x=>x.e);
+  // Preserva o compromisso do próprio aluno no horário exato, sem ocultar outra ocupação.
   if(todas.some(e=>e.tipo==='bloqueio'&&e.motivo==='chuva'))return {st:'chuva',label:'Cancelado por chuva'};
-  const semAula=todas.some(ehSoSemAula),all=todas.filter(e=>!ehSoSemAula(e));
+  const semAula=intervalos.some(({e})=>ehSoSemAula(e)),all=todas.filter(e=>!ehSoSemAula(e));
   const meu=all.find(e=>e.cod===MEU.codigo);
   if(meu&&foiCancelado(dk,hora))return {st:'ocup',label:'Cancelamento aguardando confirmação'};
   if(meu)return {st:'meu',label:rotuloMeuHorario(meu.tipo),tipo:tipoHorario(meu.tipo)};
+  const sobreposto=intervalos.filter(x=>x.inicio!==inicio);
+  if(sobreposto.some(({e})=>e.tipo==='bloqueio'&&e.motivo==='chuva'))return {st:'chuva',label:'Cancelado por chuva'};
+  if(sobreposto.some(({e})=>!ehSoSemAula(e)))return {st:'ocup',label:'A quadra está ocupada em parte deste horário'};
   const compartilhado=all.length&&all.every(e=>e.tipo===all[0].tipo)&&['grupo','locacao','torneio'].includes(all[0].tipo)?all[0].tipo:'';
   const limiteGrupo=compartilhado==='grupo'?Math.min(...all.map(e=>[2,3,4].includes(Number(e.pessoas))?Number(e.pessoas):2)):0;
   const grupo=compartilhado==='grupo'&&all.length<limiteGrupo;
@@ -3265,7 +3287,7 @@ function cabeNoSlot(s,date,hora){
 function horarioLivreAluno(s,date,hora){
   if(horasAte(dKey(date),hora)<=0)return false;
   const c=cabeNoSlot(s,date,hora);
-  return c.aula||c.loc||c.tor;
+  return !s.compartilhado&&(c.aula||c.loc||c.tor);
 }
 function avisoSemHorarios(dias){
   if(dias.some(d=>livresNoDia(d)>0))return '';
@@ -3913,7 +3935,7 @@ function goAluno(id,btn){
   if(id==='aulas'){renderMinhas();renderHistAluno();}
   if(id==='evolucao')renderEvolucaoPage();
   if(id==='inicio'||id==='creditos'||id==='perfil')renderPremiumAluno();
-  if(id==='agenda'){_albMarcar('agenda');if(alunoWkAutoFit)alunoWkZoomFit();else aplicarAlunoWkVars();}
+  if(id==='agenda'){checarGradeAoAbrir();_albMarcar('agenda');if(alunoWkAutoFit)alunoWkZoomFit();else aplicarAlunoWkVars();}
   if(id==='torneio')_albMarcar('torneio');
   window.scrollTo({top:0});
 }
@@ -5020,16 +5042,34 @@ function gotoDay(y,m,d){
   document.querySelectorAll('.jv-ref-ag-tabs button').forEach((b,i)=>b.classList.toggle('on',i===0));
   renderAgenda();
 }
+let avisoGradeAluno='', atualizacaoGradeAluno=null;
+function checarGradeAoAbrir(){
+  if(!PUB||!EU||!hasCloud()||atualizacaoGradeAluno)return;
+  avisoGradeAluno='Conferindo a agenda…';
+  renderAgenda();
+  atualizacaoGradeAluno=atualizarGradeReserva().then(()=>{
+    avisoGradeAluno='';
+  }).catch(()=>{
+    avisoGradeAluno='Não foi possível atualizar. Mostrando a última agenda disponível.';
+  }).finally(()=>{
+    atualizacaoGradeAluno=null;
+    if(document.body.dataset.aba==='agenda')renderAgenda();
+  });
+}
 function renderAgenda(){
   const el=document.getElementById('ag-view'),lbl=document.getElementById('ag-label');
   if(agView==='dia'){
-    lbl.innerHTML=DIAS_FULL[agDate.getDay()]+', '+agDate.getDate()+' de '+MESES[agDate.getMonth()].toLowerCase()+'<small>toque num horário livre para ver as opções</small>';
+    lbl.innerHTML=DIAS_FULL[agDate.getDay()]+', '+agDate.getDate()+' de '+MESES[agDate.getMonth()].toLowerCase()+'<small>toque no horário para ver as opções</small>';
     el.innerHTML=avisoSemHorarios([agDate])+PUB.horas.map(h=>{
       const s=slotState(agDate,h),dk=dKey(agDate);
       let inner='';
       if(s.st==='livre'||s.st==='loc'){
+        const acao=cabeNoSlot(s,agDate,h),semAula=acao.loc&&!acao.aula;
+        const livre=horarioLivreAluno(s,agDate,h);
+        const partilha=!!s.compartilhado&&(acao.aula||acao.loc||acao.tor);
         inner=horasAte(dk,h)<=0?'<button class="sl bloq" disabled>Encerrado</button>'
-          :horarioLivreAluno(s,agDate,h)?`<button class="sl livre" onclick="escolherSlot('${h}')">Livre</button>`
+          :livre?`<button class="sl livre" onclick="escolherSlot('${h}')">Livre${semAula?'<i>'+ (acao.tor?'Locação e torneio':'Só locação')+'</i>':''}</button>`
+          :partilha?`<button class="sl ocup" onclick="escolherSlot('${h}')">Ocupado <i>${s.grupo?'Vaga na aula em grupo':s.compartilhado==='locacao'?'Participar da locação':'Participar do jogo'}</i></button>`
           :'<button class="sl ocup" disabled>Ocupado</button>';
       }
       else if(s.st==='meu'){
@@ -5046,17 +5086,19 @@ function renderAgenda(){
   else if(agView==='semana'){
     const mon=new Date(agDate);mon.setDate(mon.getDate()-((mon.getDay()+6)%7));
     const days=[...Array(7)].map((_,i)=>{const d=new Date(mon);d.setDate(d.getDate()+i);return d;});
-    lbl.innerHTML='Semana de '+days[0].getDate()+'/'+(days[0].getMonth()+1)+' a '+days[6].getDate()+'/'+(days[6].getMonth()+1)+'<small>toque num horário livre para ver as opções</small>';
+    lbl.innerHTML='Semana de '+days[0].getDate()+'/'+(days[0].getMonth()+1)+' a '+days[6].getDate()+'/'+(days[6].getMonth()+1)+'<small>toque no horário para ver as opções</small>';
     let html=avisoSemHorarios(days)+'<div class="wk-tools"><button class="wk-zbtn" type="button" aria-label="Diminuir agenda" onclick="alunoWkZoomStep(-1)">−</button><span class="wk-zlbl" id="al-wk-zlbl">100%</span><button class="wk-zbtn" type="button" aria-label="Aumentar agenda" onclick="alunoWkZoomStep(1)">+</button><button class="wk-fit" type="button" onclick="alunoWkZoomFit()">Semana toda</button></div><div class="wk-scroll"><table class="wk"><tr><th></th>'+days.map(d=>`<th>${DIAS[d.getDay()]}<small>${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}</small></th>`).join('')+'</tr>';
     PUB.horas.forEach(h=>{
       html+=`<tr><td class="hr">${h}</td>`;
       days.forEach(d=>{
         const s=slotState(d,h),passou=horasAte(dKey(d),h)<=0;
         const livre=horarioLivreAluno(s,d,h),livrePassado=passou&&['livre','loc'].includes(s.st);
+        const op=cabeNoSlot(s,d,h),partilha=!!s.compartilhado&&(op.aula||op.loc||op.tor);
         const cls=livrePassado?'passou':livre?'livre':s.st==='meu'?'meu':s.st==='pend'?'pend':'ocup';
         const txt=livrePassado?'Passou':livre?'Livre':s.st==='meu'?rotuloMeuHorario(s.tipo,true):s.st==='pend'?'Pedido':'Ocupado';
-        const click=passou?`onclick="toast('Esse horário já passou 🙏')"`:livre?`onclick="gotoBook(${d.getFullYear()},${d.getMonth()},${d.getDate()},'${h}')"`:'';
-        html+=`<td><button class="wc ${cls}" title="${txt}" ${click}>${txt}</button></td>`;
+        const detalhe=partilha?(s.grupo?' · Vaga na aula em grupo':s.compartilhado==='locacao'?' · Participar da locação':' · Participar do jogo'):livre&&!op.aula?(op.tor?' · Locação e torneio':' · Só locação'):'';
+        const click=passou?`onclick="toast('Esse horário já passou 🙏')"`:(livre||partilha||s.esperavel)?`onclick="gotoBook(${d.getFullYear()},${d.getMonth()},${d.getDate()},'${h}')"`:'';
+        html+=`<td><button class="wc ${cls}" title="${txt}${detalhe}" aria-label="${txt}${detalhe}" ${click}>${txt}</button></td>`;
       });
       html+='</tr>';
     });
@@ -5080,6 +5122,7 @@ function renderAgenda(){
     }
     el.innerHTML='<div class="cal"><div class="cal-head">'+['D','S','T','Q','Q','S','S'].map(x=>`<span>${x}</span>`).join('')+'</div><div class="cal-grid">'+cells+'</div></div>';
   }
+  if(avisoGradeAluno)el.insertAdjacentHTML('afterbegin','<p role="status" class="ag-sem">'+escHtml(avisoGradeAluno)+'</p>');
 }
 function itemHtml(titulo,sub,dk,hora,rec,emoji,pendente,tipo){
   if(!dataHoraAulaValida(dk,hora))return '';
@@ -5815,6 +5858,9 @@ async function confirmarLocacao(){
     if(!cabeNoSlot(estado,contexto.date,contexto.hora).loc){toast('Locação indisponível neste horário. Reabra as opções.');return false;}
     const livre=Math.round((Number(document.getElementById('locdur-min').value)||0)/15)*15;
     if(livre>=30)contexto.min=livre;
+    if(sobrepoeQuadraAluno(contexto.date,contexto.hora,contexto.min,contexto.compartilhado==='locacao')){
+      toast('A duração escolhida cruza um horário ocupado. Reduza a duração ou escolha outro horário.');return false;
+    }
     const dur=locdurLabel(contexto.min);
     if(!await notificarJoao('pediu locação '+dur,dKey(contexto.date),contexto.hora)){
       toast('Não consegui enviar a locação. Tente novamente ou fale com a academia.');
@@ -6088,7 +6134,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)carregarSt
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)checarLiberacao();});
 
 // PWA: registra o service worker (permite instalar e abrir offline)
-if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw-aluno.js?v=2026-12-08-1').catch(function(){});});}
+if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw-aluno.js?v=2026-12-10-1').catch(function(){});});}
 window.addEventListener('load',function(){setTimeout(iniciarCadastroNovo,650);});
 
 // espera o Firebase ficar pronto (até ~6s) antes de iniciar; nunca trava
@@ -6097,6 +6143,6 @@ window.addEventListener('load',function(){setTimeout(iniciarCadastroNovo,650);})
   setTimeout(()=>esperarEIniciar(t+1),150);
 })(0);
 </script>
-<script src="lib/voz-aluno.js?v=2026-12-08-1"></script>
+<script src="lib/voz-aluno.js?v=2026-12-10-1"></script>
 </body>
 </html>

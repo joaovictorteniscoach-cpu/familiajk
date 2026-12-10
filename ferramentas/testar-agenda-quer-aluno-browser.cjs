@@ -28,8 +28,8 @@ function fixture(torneio){
 (async()=>{
  await new Promise(r=>server.listen(0,'127.0.0.1',r));const base='http://127.0.0.1:'+server.address().port;
  try{
- for(const motor of ['chromium','webkit']){
-  const browser=await motores[motor].launch({headless:true});
+ for(const motor of (process.env.JV_AGENDA_MOTOR?[process.env.JV_AGENDA_MOTOR]:['chromium','webkit'])){
+  const browser=await motores[motor].launch({headless:true,...(motor==='chromium'&&process.env.JV_CHROMIUM?{executablePath:process.env.JV_CHROMIUM}: {})});
   try{
   for(const tema of ['saibro','classico']){
    const label=motor+'/'+tema+' · ';
@@ -67,10 +67,13 @@ function fixture(torneio){
     fs.mkdirSync(dir,{recursive:true});await p.screenshot({path:path.join(dir,'agenda-livre-'+nome+'-'+motor+'-'+tema+'.png')});
    };
 
-   await check(label+'Dia: Livre sem atividade escrita, Ocupado para particular reservada e sem seletor prévio',async()=>{
+   await check(label+'Dia: ocupação distingue quadra livre, locação reservada e vaga na aula em grupo',async()=>{
     await abrir();const rows=await dia(QUA);
-    assert.deepEqual(rows.map(r=>r.txt),['Livre','Livre','Livre','Livre','Livre','Ocupado']);
-    assert.ok(rows.slice(0,5).every(r=>r.inteiro==='Livre'));
+    assert.deepEqual(rows.map(r=>r.txt),['Livre','Livre','Livre','Ocupado','Ocupado','Ocupado']);
+    assert.match(rows[1].inteiro,/Locação e torneio/);
+    assert.match(rows[2].inteiro,/Locação e torneio/);
+    assert.match(rows[3].inteiro,/Participar da locação/);
+    assert.match(rows[4].inteiro,/Vaga na aula em grupo/);
     assert.equal(await p.locator('#ag-quer').count(),0);
     assert.equal(await p.locator('#apg-agenda .lg-livre').textContent(),'Livre');
     assert.equal(await p.locator('#apg-agenda .lg-ocup').textContent(),'Ocupado');
@@ -96,7 +99,7 @@ function fixture(torneio){
     assert.deepEqual(await opcoes(QUA,'16:00'),['tor']);
     await abrir();
    });
-   await check(label+'dupla/trio/quádrupla: Livre até o limite, Ocupado ao completar',async()=>{
+   await check(label+'dupla/trio/quádrupla: Ocupado sempre, com participação só até o limite',async()=>{
     for(const capacidade of [2,3,4]){
      for(const quantidade of [capacidade-1,capacidade]){
       const txt=await p.evaluate(({capacidade,quantidade})=>{
@@ -104,9 +107,10 @@ function fixture(torneio){
        for(let i=0;i<quantidade;i++)PUB.grade.eventos.push({id:'g'+i,data:'2026-11-11',hora:'18:00',tipo:'grupo',cod:'9'+i,pessoas:capacidade});
        agDate=new Date('2026-11-11T12:00:00');agView='dia';renderAgenda();
        const row=[...document.querySelectorAll('.slot')].find(r=>r.querySelector('.slot-h').textContent==='18:00');
-       return row.querySelector('.sl').firstChild.textContent.trim();
+       return row.querySelector('.sl').textContent.trim();
       },{capacidade,quantidade});
-      assert.equal(txt,quantidade<capacidade?'Livre':'Ocupado');
+      assert.match(txt,quantidade<capacidade?/Ocupado.*Vaga na aula/:/Ocupado/);
+      if(quantidade===capacidade)assert.doesNotMatch(txt,/Vaga na aula/);
      }
     }
     await abrir();
@@ -130,23 +134,23 @@ function fixture(torneio){
     const mine=await p.evaluate(()=>{agView='mes';renderAgenda();const b=[...document.querySelectorAll('.cal-day')].find(b=>b.querySelector('span')?.textContent==='11');return !!b.querySelector('.dot');});
     assert.equal(mine,true);await abrir();
    });
-   await check(label+'Semana: todos os disponíveis dizem Livre, sem nomes de atividades',async()=>{
+   await check(label+'Semana: mesma distinção de ocupação do modo dia',async()=>{
     const col=await p.evaluate(()=>{
      agDate=new Date('2026-11-11T12:00:00');agView='semana';renderAgenda();
      return [...document.querySelectorAll('.wk tr')].slice(1).map(tr=>tr.querySelectorAll('td')[3].querySelector('.wc').textContent);
     });
-    assert.deepEqual(col,['Livre','Livre','Livre','Livre','Livre','Ocupado']);await shot('semana');
+    assert.deepEqual(col,['Livre','Livre','Livre','Ocupado','Ocupado','Ocupado']);await shot('semana');
    });
-   await check(label+'Mês: conta cada horário uma vez, incluindo vaga compartilhada',async()=>{
+   await check(label+'Mês: conta horários livres, sem somar locação e aula de grupo já em andamento',async()=>{
     const contagens=await p.evaluate(()=>{
      agDate=new Date('2026-11-11T12:00:00');agView='mes';renderAgenda();
      return ['11','12'].map(n=>[...document.querySelectorAll('.cal-day')].find(b=>b.querySelector('span')?.textContent===n).querySelector('.liv').textContent);
     });
-    assert.deepEqual(contagens,['5 liv.','6 liv.']);
+    assert.deepEqual(contagens,['3 liv.','6 liv.']);
    });
    await check(label+'preferências antigas não filtram a grade nem as opções',async()=>{
     for(const antiga of ['aula','loc','tor']){
-     await abrir(false,antiga);assert.deepEqual((await dia(QUA)).map(r=>r.txt),['Livre','Livre','Livre','Livre','Livre','Ocupado']);
+     await abrir(false,antiga);assert.deepEqual((await dia(QUA)).map(r=>r.txt),['Livre','Livre','Livre','Ocupado','Ocupado','Ocupado']);
      assert.deepEqual(await opcoes(QUA,'08:00'),['aula','repo','loc','tor']);
     }
    });
@@ -197,6 +201,42 @@ function fixture(torneio){
     }
     await abrir();
    });
+   await check(label+'16h não está livre com aula de 15h30 ou locação de 15h por 1h47',async()=>{
+    const dados=await p.evaluate(()=>{
+     const data='2026-12-10',d=new Date(data+'T12:00:00');
+     PUB.horas=['15:00','16:00','17:00'];
+     PUB.horarioCfg[4]={'15:00':'aula','16:00':'aula','17:00':'aula'};
+     PUB.grade={fixos:[],eventos:[{id:'a',data,hora:'15:30',tipo:'ocupado'}],excecoes:[]};
+     const aula=slotState(d,'16:00').st;
+     PUB.grade={fixos:[{id:'b',dia:4,hora:'15:00',tipo:'locacao',duracaoMin:60}],eventos:[],excecoes:[],duracoes:[{id:'b',data,min:107}]};
+     const loc=slotState(d,'16:00').st,seguinte=slotState(d,'17:00').st;
+     PUB.grade.excecoes.push({fixoId:'b',data});
+     const cancelada=slotState(d,'16:00').st;
+     PUB.grade.eventos=[{id:'a',data,hora:'17:00',tipo:'ocupado'}];
+     const cruzou=sobrepoeQuadraAluno(d,'16:00',75,false);
+     const terminaAntes=sobrepoeQuadraAluno(d,'16:00',60,false);
+     return {aula,loc,seguinte,cancelada,cruzou,terminaAntes};
+    });
+    assert.deepEqual(dados,{aula:'ocup',loc:'ocup',seguinte:'livre',cancelada:'livre',cruzou:true,terminaAntes:false});
+    await abrir();
+   });
+   await check(label+'abrir a agenda busca a grade; falha deixa aviso visível',async()=>{
+    const resultados=await p.evaluate(async()=>{
+     const cloud=hasCloud, ler=atualizarGradeReserva, data='2026-11-11';
+     try{
+      hasCloud=()=>true;
+      agDate=new Date(data+'T12:00:00');agView='dia';
+      atualizarGradeReserva=async()=>{throw Error('sem rede');};
+      goAluno('agenda');await atualizacaoGradeAluno;
+      const av=document.querySelector('#ag-view [role=status]').textContent;
+      atualizarGradeReserva=async()=>{PUB.grade.eventos.push({id:'nuvem',data,hora:'08:00',tipo:'ocupado'});};
+      goAluno('agenda');await atualizacaoGradeAluno;
+      return [av,slotState(agDate,'08:00').st,!!document.querySelector('#ag-view [role=status]')];
+     }finally{hasCloud=cloud;atualizarGradeReserva=ler;}
+    });
+    assert.deepEqual(resultados,['Não foi possível atualizar. Mostrando a última agenda disponível.','ocup',false]);
+    await abrir();
+   });
    await check(label+'consulta da agenda não altera aluno, créditos, grade nem pedidos',async()=>{
     const antes=await p.evaluate(()=>JSON.stringify({EU,PUB,MEU}));
     for(const view of ['dia','semana','mes'])await p.evaluate(view=>{agDate=new Date('2026-11-11T12:00:00');agView=view;renderAgenda();},view);
@@ -223,5 +263,5 @@ function fixture(torneio){
   }finally{await browser.close();}
  }
  }finally{server.close();}
- console.log('\n✅ '+count+' verificações · agenda Livre/Ocupado em Chromium/WebKit e dois temas');
+ console.log('\n✅ '+count+' verificações · agenda Livre/Ocupado nos navegadores selecionados e dois temas');
 })().catch(e=>{console.error('❌',e.stack||e);server.close();process.exitCode=1;});

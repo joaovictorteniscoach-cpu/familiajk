@@ -19,7 +19,7 @@ const BOOKKEY='jvtenis-agendamentos';
    É o carimbo da PUBLICAÇÃO, não deste arquivo: os dois apps comparam com o
    mesmo valor na nuvem, então têm de andar iguais mesmo que só um mude.
    Ao publicar, suba os dois — ferramentas/checar-versao.py exige. */
-const VERSAO='2026-12-08-1';
+const VERSAO='2026-12-10-1';
 
 const AVATAR_GESTAO_KEY='jvt-demo-avatar-gestao-v1';
 function carregarAvatarGestao(){
@@ -3024,20 +3024,26 @@ async function revogarVinculo(uid){
     VINCULOS[uid]=Object.assign({},v,{ativo:false,ts:Date.now()});renderVinculos();toast('Acesso revogado');
   }catch(e){toast('Não consegui revogar agora');}
 }
+// Só a duração e o identificador que já pertence à grade; nenhum cadastro no mapa.
+function duracaoPublicada(e){
+  const n=Number(e.duracaoMin);
+  return Number.isInteger(n)&&n>0&&n<=480?{duracaoMin:n}:{};
+}
 function gradePublicaSegura(g){
   g=g||{fixos:[],eventos:[],excecoes:[]};
   // "pessoal" vira bloqueio sem motivo: o aluno vê que não há aula, mas pode alugar ou jogar o torneio
   // aula fora da quadra também: o João está fora, a quadra fica livre (26/10)
   const tipoPublico=x=>x&&(x.tipo==='bloqueio'||x.tipo==='pessoal'||x.fora)?'bloqueio':x&&x.tipo==='grupo'?'grupo':x&&['locacao','torneio'].includes(x.tipo)?x.tipo:'ocupado';
   return {
-    fixos:(g.fixos||[]).map(f=>({id:f.id,dia:f.dia,hora:f.hora,tipo:tipoPublico(f),...(f.tipo==='grupo'?{pessoas:[2,3,4].includes(Number(f.pessoas))?Number(f.pessoas):2}:{}),desde:f.desde||'',ate:f.ate||''})),
+    fixos:(g.fixos||[]).map(f=>({id:f.id,dia:f.dia,hora:f.hora,tipo:tipoPublico(f),...(f.tipo==='grupo'?{pessoas:[2,3,4].includes(Number(f.pessoas))?Number(f.pessoas):2}:{}),desde:f.desde||'',ate:f.ate||'',...duracaoPublicada(f)})),
     eventos:(g.eventos||[]).map(e=>{
-      const out={id:e.id,data:e.data,hora:e.hora,tipo:tipoPublico(e)};
+      const out={id:e.id,data:e.data,hora:e.hora,tipo:tipoPublico(e),...duracaoPublicada(e)};
       if(e&&e.tipo==='grupo')out.pessoas=[2,3,4].includes(Number(e.pessoas))?Number(e.pessoas):2;
       if(e&&e.tipo==='bloqueio'&&String(e.motivo||'').toLowerCase()==='chuva')out.motivo='chuva';
       return out;
     }),
-    excecoes:(g.excecoes||[]).map(x=>({fixoId:x.fixoId,data:x.data}))
+    excecoes:(g.excecoes||[]).map(x=>({fixoId:x.fixoId,data:x.data})),
+    duracoes:g.duracoes||[]
   };
 }
 async function publicarSeguro(pub){
@@ -3177,16 +3183,36 @@ async function doPublish(){
         /* fora:1 = aula do João fora da quadra: para os outros alunos a hora
            fica sem aula, mas livre para locação e torneio; o dono da aula
            continua vendo a dele. */
-        fixos:DB.agenda.fixos.map(f=>({id:f.id,dia:f.dia,hora:f.hora,tipo:f.tipo,cod:codeFor(f),pessoas:Number(f.pessoas)||2,desde:f.desde||'',ate:f.ate||'',...(foraDaQuadra(f)?{fora:1}:{})})),
+        fixos:DB.agenda.fixos.map(f=>({id:f.id,dia:f.dia,hora:f.hora,tipo:f.tipo,cod:codeFor(f),pessoas:Number(f.pessoas)||2,desde:f.desde||'',ate:f.ate||'',...(foraDaQuadra(f)?{fora:1}:{}),...duracaoPublicada(f)})),
         eventos:DB.agenda.eventos.filter(e=>e.data>=dKey(hoje)&&e.data<=dKey(lim)).map(e=>{
-          const ev={id:e.id,data:e.data,hora:e.hora,tipo:e.tipo,cod:codeFor(e),pessoas:Number(e.pessoas)||2};
+          const ev={id:e.id,data:e.data,hora:e.hora,tipo:e.tipo,cod:codeFor(e),pessoas:Number(e.pessoas)||2,...duracaoPublicada(e)};
           if(foraDaQuadra(e))ev.fora=1;
           // chuva marcada antes desta versão só tem o título; por isso o fallback
           const mot=e.motivo||(/chuva/i.test(e.titulo||'')?'chuva':'');
           if(mot)ev.motivo=mot;
           return ev;
         }),
-        excecoes:DB.agenda.excecoes
+        excecoes:DB.agenda.excecoes,
+        duracoes:(function(){
+          const out=[];
+          const ini=dKey(hoje),fim=dKey(lim),ed=DB.duracoesAulas||{};
+          DB.agenda.fixos.concat(DB.agenda.eventos).forEach(e=>{
+            if(!e||!e.id||!e.alunoId)return;
+            if(e.data){
+              if(e.data<ini||e.data>fim)return;
+              const n=duracaoPublicada({duracaoMin:ed[[e.data,e.hora,e.alunoId].join('|')]}).duracaoMin;
+              if(n)out.push({id:e.id,data:e.data,min:n});
+            }else{
+              for(let d=new Date(hoje);d<=lim;d.setDate(d.getDate()+1)){
+                if(d.getDay()!==e.dia)continue;
+                const dk=dKey(d);
+                const n=duracaoPublicada({duracaoMin:ed[presId(e,d)]}).duracaoMin;
+                if(n)out.push({id:e.id,data:dk,min:n});
+              }
+            }
+          });
+          return out;
+        })()
       }
     };
     /* O aluno escolhe horário olhando a grade publicada. Sem isto ele pediria
