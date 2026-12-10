@@ -274,8 +274,8 @@ async function setup(context,base,theme='saibro'){
      PUB.grade.eventos=[{id:'p',data:d,hora:'09:00',tipo:'ocupado'},{id:'g',data:d,hora:'10:00',tipo:'grupo'}];
      renderAgenda();return [slotState(agDate,'09:00'),slotState(agDate,'10:00')];
     },dk);assert.equal(states[0].st,'ocup');assert.equal(states[1].grupo,true);
-    assert.equal(await al.locator('#ag-view button.sl.ocup').count(),1);assert.equal(await al.locator('#ag-view button.sl.livre').count(),1);
-    assert.equal(await al.locator('#ag-view button.sl.livre').textContent(),'Livre');
+    assert.equal(await al.locator('#ag-view button.sl.ocup').count(),2);assert.equal(await al.locator('#ag-view button.sl.livre').count(),0);
+    assert.match(await al.locator('#ag-view button.sl.ocup').nth(1).textContent(),/Ocupado.*Vaga na aula em grupo/);
    });
    await resetAluno();
    await check(theme+': clique duplo envia um pedido e não confirma antes da Gestão',async()=>{

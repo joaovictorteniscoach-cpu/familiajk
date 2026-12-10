@@ -42,14 +42,16 @@ const HORAS=['07:00','10:00','13:00','17:00','20:00','21:00'];
    const tr=[...document.querySelectorAll('#ag-view table.wk tr')].find(r=>r.querySelector('td.hr')&&r.querySelector('td.hr').textContent===hora);
    tr.querySelectorAll('td')[3].querySelector('button').click();
    return {on:document.getElementById('ov-pick').classList.contains('on'),sub:document.getElementById('pick-sub').textContent,op:document.getElementById('pick-opts').innerText};},hora);
-  await check('semana: Livre para aula, locação e participação; Ocupado quando fechado',async()=>{
+  await check('semana: Livre para nova reserva; Ocupado para locação já marcada e quadra fechada',async()=>{
    await semana();
    assert.deepEqual(await celula(3,'13:00'),{txt:'Livre',cls:'wc livre'});
    assert.deepEqual(await celula(3,'10:00'),{txt:'Livre',cls:'wc livre'});
-   assert.deepEqual(await celula(4,'13:00'),{txt:'Livre',cls:'wc livre'});
+   const locada=await celula(4,'13:00');
+   assert.equal(locada.cls,'wc ocup');assert.ok(['Ocupado','Ocup.'].includes(locada.txt));
+   assert.match(await p.locator('#ag-view .wc.ocup[title*="Participar da locação"]').getAttribute('title'),/^Ocupado/);
    const ocupado=await celula(3,'21:00');
    assert.equal(ocupado.cls,'wc ocup');assert.ok(['Ocupado','Ocup.'].includes(ocupado.txt));
-   assert.equal(await p.locator('#ag-view .wc.ocup').first().getAttribute('title'),'Ocupado');
+   assert.ok(await p.locator('#ag-view .wc.ocup[title="Ocupado"]').count());
    const passado=await celula(1,'13:00');
    assert.equal(passado.cls,'wc passou');assert.ok(['Passou','Pass.'].includes(passado.txt));
   });
