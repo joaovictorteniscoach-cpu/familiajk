@@ -310,7 +310,7 @@ let count=0;async function check(n,fn){await fn();count++;console.log('✅ '+n);
    assert.match(prev,/Marcar presença/);assert.match(prev,/09:00 Ana Teste — aula particular · créditos 3 → 2/);assert.match(prev,/Fica de fora: 19:00 ainda não começou/);
    assert.equal(await p.locator('#voz-confirmar').innerText(),'Confirmar presença');assert.equal(await p.locator('#voz-campos').isVisible(),false);
    assert.equal(await antes(),a,'nada muda antes de confirmar');
-   assert.ok(await p.evaluate(()=>__faladas.some(t=>/hoje: 1 aula\. 09:00 Ana Teste, aula particular, créditos 3 para 2\./.test(t))),'fala sem setas nem símbolos');
+   assert.ok(await p.evaluate(()=>__faladas.some(t=>/hoje: 1 aula\. 9 horas Ana Teste, aula particular, créditos 3 para 2\./.test(t))),'fala sem setas nem símbolos');
    if(process.env.JV_SHOTS)await p.screenshot({path:path.join(process.env.JV_SHOTS,'voz-presenca.png')});
    await p.evaluate(()=>JVAcoesVoz.executar());
    const r=await p.evaluate(()=>({cred:DB.alunos.find(x=>x.id==='ana').creditos,pres:DB.presencas.map(x=>x.k+'|'+x.tipo),mov:DB.movs.filter(m=>m.motivo!=='Saldo inicial').map(m=>m.campo+m.delta+m.motivo),snaps:__snapshots.length,saves:__saves,
@@ -430,6 +430,34 @@ let count=0;async function check(n,fn){await fn();count++;console.log('✅ '+n);
    const pf=await p.locator('#voz-previa').innerText();assert.match(pf,/Cobrar Ana Teste/);assert.match(pf,/Leo Teste é do plano família: a cobrança vai para Ana Teste/);
    await p.locator('#voz-confirmar').click();assert.equal(await p.evaluate(()=>__abertos.length),1);assert.match(await ultimaMsg(),/Abri a conversa de Ana Teste/);
    assert.equal(await antes(),f);
+  });
+  await check('fala natural (16/12): "obrigado"/"bom dia" respondem curto; o aviso muda a cada pedido; "Voz deste celular" guarda e toca a amostra',async()=>{
+   await reset();await abrir();const a=await antes();
+   await falar('Obrigado!');assert.equal(await ultimaMsg(),'De nada, João! Se precisar, é só chamar.');
+   await falar('bom dia');assert.match(await ultimaMsg(),/^Oi, João! Pode pedir/);
+   assert.equal(await antes(),a,'conversa não muda dados');
+   // o aviso de "entendi": primeiro igual ao de sempre, depois varia
+   await p.evaluate(()=>{window.__voz=[];Object.defineProperty(window,'speechSynthesis',{configurable:true,value:{cancel(){},speak(u){__voz.push(u.text);if(u.onend)setTimeout(()=>u.onend(),5);}}});
+    window.SpeechRecognition=class{constructor(){window.__rec=this;}start(){}abort(){}};});
+   const ditar=async frase=>{await p.locator('#voz-falar').click();await p.evaluate(f=>{const r=__rec,res=[Object.assign([{transcript:f}],{isFinal:true})];r.onresult({resultIndex:0,results:res});r.onend();},frase);await p.waitForTimeout(120);};
+   await ditar('Quantas aulas tenho hoje');await ditar('Quantas aulas tenho amanhã');
+   const v=await p.evaluate(()=>__voz.slice());
+   assert.equal(v.includes('Claro, João. Só um minuto.'),true,JSON.stringify(v));assert.equal(v.includes('Certo, João. Já vejo isso.'),true,JSON.stringify(v));
+   // Voz deste celular: lista as vozes do aparelho e toca a amostra já em fala de gente
+   const r=await p.evaluate(()=>{
+    const vozes=[{name:'Luciana',lang:'pt-BR',localService:true,voiceURI:'com.apple.voice.compact.pt-BR.Luciana'},{name:'Reed (Português (Brasil))',lang:'pt-BR',localService:true,voiceURI:'com.apple.eloquence.pt-BR.Reed'},{name:'Microsoft Antonio Online (Natural)',lang:'pt-BR',localService:false}];
+    window.__uReal=window.SpeechSynthesisUtterance;window.SpeechSynthesisUtterance=function(t){this.text=t;};   // a de verdade só aceita voz de verdade
+    window.__u=[];Object.defineProperty(window,'speechSynthesis',{configurable:true,value:{getVoices:()=>vozes,cancel(){},speak(u){__u.push([u.text,u.voice&&u.voice.name]);}}});
+    JVAcoesVoz.fechar(true);JVAcoesVoz.abrir();
+    const sel=document.getElementById('voz-voz'),ops=[...sel.options].map(o=>o.textContent);
+    sel.value='com.apple.eloquence.pt-BR.Reed';sel.dispatchEvent(new Event('change'));
+    return {ops,guardada:localStorage.getItem('jv-fala-voz'),u:__u.slice(),desligado:sel.disabled};});
+   assert.deepEqual(r.ops,['Automática','Luciana · padrão','Reed · robótica']);
+   assert.equal(r.guardada,'com.apple.eloquence.pt-BR.Reed');
+   assert.deepEqual(r.u.at(-1),['Olá, João! É com esta voz que vou te responder. Por exemplo: a aula de amanhã é às 8 e meia e custa 170 reais.','Reed (Português (Brasil))']);
+   await p.evaluate(()=>{const sel=document.getElementById('voz-voz');sel.value='';sel.dispatchEvent(new Event('change'));});
+   assert.equal(await p.evaluate(()=>localStorage.getItem('jv-fala-voz')),null,'Automática apaga a escolha');
+   await p.evaluate(()=>{window.SpeechSynthesisUtterance=window.__uReal;Object.defineProperty(window,'speechSynthesis',{configurable:true,value:{cancel(){},speak(u){window.__faladas.push(u.text);}}});JVAcoesVoz.fechar(true);});
   });
   assert.deepEqual(errors,[]);
   console.log('\n✅ '+count+' verificações · assistente por voz em conversa');

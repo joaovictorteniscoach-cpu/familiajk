@@ -41,6 +41,7 @@ jobs:
           node ferramentas/testar-escolha-copia-nuvem.cjs
           node ferramentas/testar-retomada-segura.cjs
           node ferramentas/testar-protecao-presencas.cjs
+          node ferramentas/testar-fala-natural.cjs
           node ferramentas/checar-sintaxe.js site-pro/index.html
           node ferramentas/checar-sintaxe.js site-pro/sistema.html
           node ferramentas/checar-sintaxe.js site-pro/curso.html

@@ -320,8 +320,16 @@ function interpretarConsulta(t,base){
  if(temHora&&!h.hora)return {erro:'Diga o horário completo, por exemplo “às 16 horas” ou “às quatro da tarde”.'};
  return {acao:'consultar',consulta:h.hora?'horario':/^quantas?\b/.test(t)?'quantidade':'lista',data:d.data||base,hora:h.hora,periodo:h.hora?'':periodos[0]||''};
 }
+/* "oi", "bom dia", "obrigado": resposta curta, sem a lista de ajuda. */
+function conversaCurta(t){
+ const x=t.replace(/[?!.,;]+/g,' ').replace(/\s+/g,' ').trim();
+ if(/^(?:(?:muito )?obrigad[oa]|brigad[oa]|valeu|obg|beleza|perfeito|otimo|show)(?: (?:assistente|ajudante|amigo|mesmo))?$/.test(x))return 'De nada, João! Se precisar, é só chamar.';
+ if(/^(?:oi|ola|opa|ei|e ai|bom dia|boa tarde|boa noite)(?: (?:tudo bem|tudo bom|assistente|ajudante))?$/.test(x))return 'Oi, João! Pode pedir: por exemplo, quantas aulas você tem hoje ou quem está devendo.';
+ return '';
+}
 function interpretar(texto,alunos,base){
  const t=norm(String(texto).slice(0,500)),acoes=[];
+ const conversa=conversaCurta(t);if(conversa)return {erro:conversa};
  const especial=interpretarAcaoEspecial(t,base,alunos);if(especial)return especial;
  const pergunta=interpretarPergunta(t,alunos,base);if(pergunta)return pergunta;
  if(/\b(?:nao|corrigindo|melhor|desculpa)\b|\bquer dizer\b/.test(t))return {erro:'Reformule um pedido afirmativo por vez. Nada foi alterado.'};
@@ -430,23 +438,103 @@ function saudacao(){
 }
 function avisar(m){status(m);msg('assistente',m);}
 const SAUDACAO='Olá, Coach João! Em que posso te ajudar?';
-/* A qualidade da voz instalada vem antes do gênero; sem mexer no tom
-   natural para imitar outra pessoa. Não seleciona vozes remotas da lista. */
-const VOZES_MASC=/\b(?:antonio|daniel|felipe|fabio|humberto|donato|julio|valerio|nicolau|thiago|eddy|reed|rocko|grandpa|ptd|male|masculin[oa])\b/;
-const VOZ_NATURAL=/\b(?:premium|enhanced|natural|aprimorad[ao]|melhorad[ao]|neural|high[\s._-]*quality)\b/;
-function escolherVoz(){
+/* ===== Fala natural (16/12, pedido do João) =====
+   Bloco igual, letra por letra, em app-gestao/lib/acoes-voz.js e
+   app-aluno/lib/voz-aluno.js (ferramentas/testar-fala-natural.cjs confere).
+   A tela não muda: só o que é falado. Horas, datas, dinheiro e símbolos
+   viram fala de gente ("às 8 e meia", "21 de outubro", "170 reais"),
+   texto comprido vai em frases curtas e a voz é a melhor do aparelho, ou a
+   escolhida em "Voz deste celular" (guardada só no aparelho). Vozes da
+   internet continuam fora: a resposta tem nome de aluno e valores, e o texto
+   não sai do celular. As vozes antigas e robóticas do iPhone (Eddy, Reed,
+   Rocko, Grandpa…) só entram se forem as únicas ou se forem escolhidas. */
+const FN_MESES=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+const FN_MES_ABREV={jan:0,fev:1,mar:2,abr:3,mai:4,jun:5,jul:6,ago:7,set:8,out:9,nov:10,dez:11};
+const FN_DIAS={dom:'domingo',seg:'segunda',ter:'terça',qua:'quarta',qui:'quinta',sex:'sexta',sab:'sábado','sáb':'sábado'};
+const FN_CHAVE_VOZ='jv-fala-voz';
+function fnChave(s){return String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[._()\-]+/g,' ').replace(/\s+/g,' ').trim();}
+/* "8:00" → "8 horas", "8:30" → "8 e meia", "19:15" → "19 e 15". */
+function fnHora(h,m){
+ h=Number(h);m=Number(m);
+ if(!m)return h===0?'meia-noite':h===1?'1 hora':h+' horas';
+ return (h===0?'meia-noite':h)+' e '+(m===30?'meia':m);
+}
+function fnLista(itens){return itens.length<2?itens.join(''):itens.slice(0,-1).join(', ')+' e '+itens[itens.length-1];}
+function fnReais(inteiro,cent){
+ const r=Number(String(inteiro).replace(/\./g,'')),c=Number(cent||0);
+ const reais=r===1?'1 real':r+' reais',centavos=c===1?'1 centavo':c+' centavos';
+ return r&&c?reais+' e '+centavos:c?centavos:reais;
+}
+function textoFalado(texto){
+ let t=' '+String(texto||'')+' ';
+ t=t.replace(/[“”"«»]/g,'').replace(/\s*→\s*/g,' para ').replace(/\s+[–—]\s+/g,', ').replace(/\s*·\s*/g,', ');
+ t=t.replace(/\b(\d{1,2})\s?[–—]\s?(\d{1,2})\b/g,'$1 a $2');
+ // dinheiro: "R$ 1.260,50" → "1260 reais e 50 centavos" (o ponto final da frase fica fora)
+ t=t.replace(/R\$\s?(?:•+|\*+)/g,'valor oculto');
+ t=t.replace(/R\$\s?(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d{1,2}))?/g,(m,a,b)=>fnReais(a,b&&b.length===1?b+'0':b));
+ // datas: "qua 21/10" → "quarta, 21 de outubro"; "5/10/2026" → "5 de outubro de 2026"; "25 OUT 2026".
+ // Sem ano, só dd/mm com dois dígitos: contador como "2/4" não vira data.
+ t=t.replace(/\b(dom|seg|ter|qua|qui|sex|s[áa]b)\.?,?\s+(\d{1,2}\/\d{1,2})/gi,(m,d,data)=>(FN_DIAS[d.toLowerCase()]||d)+', '+data);
+ t=t.replace(/\b(\d{1,2})\/(\d{1,2})\/(\d{4})\b|\b(\d{2})\/(\d{2})\b/g,(m,d1,m1,a,d2,m2)=>{
+  let d=d1||d2,mes=m1||m2;
+  d=Number(d);mes=Number(mes);if(d<1||d>31||mes<1||mes>12)return m;
+  return d+' de '+FN_MESES[mes-1]+(a?' de '+a:'');
+ });
+ t=t.replace(/\b(\d{1,2}) (jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)\b\.?(?: (\d{4}))?/gi,(m,d,mes,a)=>Number(d)+' de '+FN_MESES[FN_MES_ABREV[mes.toLowerCase()]]+(a?' de '+a:''));
+ // várias horas cheias seguidas: "07:00, 08:00 e 09:00" → "7, 8 e 9 horas"
+ t=t.replace(/\b\d{1,2}:00(?:(?:,| e) \d{1,2}:00)+\b/g,m=>fnLista(m.split(/,| e /).map(x=>String(Number(x.trim().slice(0,-3)))))+' horas');
+ t=t.replace(/\b(\d{1,2}):(\d{2})\b/g,(m,h,mm)=>fnHora(h,mm));
+ t=t.replace(/\b(\d{1,2})h(\d{2})\b/g,(m,h,mm)=>fnHora(h,mm));
+ t=t.replace(/\b(\d{1,2}) ?h\b/g,(m,h)=>fnHora(h,0));
+ t=t.replace(/\b(\d+)x\b/g,'$1 vezes').replace(/\b[nN]º\s?/g,'número ');
+ t=t.replace(/(\D)\/(m[eê]s|semana|aula|pessoa|hora|dia)\b/g,'$1 por $2');
+ t=t.replace(/\s*\(([^()]*)\)/g,', $1,').replace(/;\s*/g,'. ');
+ // símbolos e emojis não são falados
+ t=t.replace(/[←-⇿⌀-⏿①-⓿■-➿⬀-⯿️‍]|[\uD83C-\uD83E][\uDC00-\uDFFF]/g,'');
+ t=t.replace(/\s+/g,' ').replace(/\s+([,.;:!?])/g,'$1').replace(/,(?:\s*,)+/g,',').replace(/,\s*([.!?:])/g,'$1').replace(/^[\s,.]+/,'');
+ return t.trim();
+}
+/* Texto comprido em frases de até ~200 letras: no celular a fala longa às
+   vezes para no meio, e a pausa entre frases soa mais natural. */
+function pedacosDaFala(texto){
+ const t=String(texto||'').trim();if(!t)return [];
+ if(t.length<=200)return [t];
+ const frases=t.match(/[^.!?]+(?:[.!?]+|$)/g)||[t],out=[];
+ let atual='';
+ const por=s=>{s=s.trim();if(!s)return;if(atual&&(atual+' '+s).length>200){out.push(atual);atual=s;}else atual=atual?atual+' '+s:s;};
+ frases.forEach(f=>{
+  if(f.trim().length<=260){por(f);return;}
+  f.split(/,\s+/).forEach((parte,i,arr)=>por(parte+(i<arr.length-1?',':'')));
+ });
+ if(atual)out.push(atual);
+ return out;
+}
+const FN_ROBOTICA=/\b(?:eloquence|eddy|flo|grandma|grandpa|reed|rocko|sandy|shelley|espeak|robo\w*)\b/;
+const FN_PREMIUM=/\b(?:premium|neural|natural)\b/;
+const FN_APRIMORADA=/\b(?:enhanced|aprimorad[ao]|melhorad[ao]|high quality|hq)\b/;
+const FN_MASC=/\b(?:antonio|daniel|felipe|fabio|humberto|donato|julio|valerio|nicolau|thiago|ptd|male|masculin[oa])\b/;
+function vozDoAparelho(v){
+ const idioma=String(v&&v.lang||'').toLowerCase().replace(/_/g,'-');
+ const chave=fnChave(String(v&&v.name||'')+' '+String(v&&v.voiceURI||''));
+ return /^pt(?:-|$)/.test(idioma)&&v.localService!==false&&!/\bonline\b/.test(chave)&&!/\bnetwork\b/.test(chave);
+}
+function pontosDaVoz(v){
+ const idioma=String(v.lang||'').toLowerCase().replace(/_/g,'-');
+ const chave=fnChave(String(v.name||'')+' '+String(v.voiceURI||''));
+ return (idioma==='pt-br'?100:0)+(v.localService===true?20:0)+(FN_PREMIUM.test(chave)?16:FN_APRIMORADA.test(chave)?12:0)
+  -(FN_ROBOTICA.test(chave)?40:0)+(FN_MASC.test(chave)?2:0)+(v.default?1:0);
+}
+function vozesDoAparelho(){
  let vs=[];try{vs=w.speechSynthesis.getVoices()||[];}catch(e){}
- let voz=null,melhor=-1;
- for(const v of vs){
-  const idioma=String(v.lang||'').toLowerCase().replace(/_/g,'-');
-  const nome=String(v.name||'')+' '+String(v.voiceURI||'');
-  const chave=norm(nome);
-  if(!/^pt(?:-|$)/.test(idioma)||v.localService===false||/\bonline\b/.test(chave))continue;
-  const pontos=(idioma==='pt-br'?100:0)+(v.localService===true?20:0)
-    +(VOZ_NATURAL.test(chave)?10:0)+(VOZES_MASC.test(chave)?2:0)+(v.default?1:0);
-  if(pontos>melhor){melhor=pontos;voz=v;}
- }
- return {voz};
+ return vs.filter(vozDoAparelho).sort((a,b)=>pontosDaVoz(b)-pontosDaVoz(a));
+}
+function idDaVoz(v){return String(v&&(v.voiceURI||v.name)||'');}
+function vozGuardada(){try{return localStorage.getItem(FN_CHAVE_VOZ)||'';}catch(e){return '';}}
+function guardarVoz(id){try{if(id)localStorage.setItem(FN_CHAVE_VOZ,id);else localStorage.removeItem(FN_CHAVE_VOZ);}catch(e){}}
+function escolherVoz(){
+ const vs=vozesDoAparelho(),guardada=vozGuardada();
+ const escolhida=guardada&&vs.find(v=>idDaVoz(v)===guardada);
+ return {voz:escolhida||vs[0]||null};
 }
 function ajustarVoz(u){
  const {voz}=escolherVoz();
@@ -456,6 +544,29 @@ function ajustarVoz(u){
  u.rate=0.94;
  return u;
 }
+/* Nome da voz como a pessoa entende: "Luciana · aprimorada", "Reed · robótica". */
+function rotuloVoz(v){
+ const chave=fnChave(String(v.name||'')+' '+String(v.voiceURI||''));
+ const nome=String(v.name||'Voz').replace(/\s*\(.*$/,'').replace(/^(?:Microsoft|Google|Apple)\s+/i,'').trim()||'Voz';
+ const tipo=FN_ROBOTICA.test(chave)?'robótica':FN_PREMIUM.test(chave)?'natural':FN_APRIMORADA.test(chave)?'aprimorada':'padrão';
+ return nome+' · '+tipo+(/^pt-pt/i.test(String(v.lang||'').replace(/_/g,'-'))?' · de Portugal':'');
+}
+/* Preenche o seletor "Voz deste celular" (opção 1 = automática). */
+function preencherVozes(sel){
+ if(!sel)return;
+ const vs=vozesDoAparelho(),guardada=vozGuardada(),vistos=new Set();
+ sel.replaceChildren();
+ const auto=document.createElement('option');auto.value='';auto.textContent=vs.length?'Automática':'Voz padrão do celular';sel.append(auto);
+ vs.forEach(v=>{const id=idDaVoz(v);if(!id||vistos.has(id))return;vistos.add(id);const o=document.createElement('option');o.value=id;o.textContent=rotuloVoz(v);sel.append(o);});
+ sel.value=guardada&&vistos.has(guardada)?guardada:'';
+}
+/* Toca uma frase de exemplo com a voz escolhida, mesmo com a leitura desligada. */
+function falarAmostra(texto){
+ if(!w.speechSynthesis||!w.SpeechSynthesisUtterance)return false;
+ try{w.speechSynthesis.cancel();}catch(e){}
+ try{pedacosDaFala(textoFalado(texto)).forEach(p=>w.speechSynthesis.speak(ajustarVoz(new w.SpeechSynthesisUtterance(p))));return true;}catch(e){return false;}
+}
+/* ===== fim da Fala natural ===== */
 /* Tocar no microfone: o assistente cumprimenta em voz alta e, quando termina
    de falar, começa a ouvir. Nunca fala e ouve ao mesmo tempo (no iPhone isso
    trava o som). Se o celular não deixar ligar a escuta sozinho, pede um toque
@@ -483,12 +594,12 @@ function ouvirResposta(texto,manual){
  const emFila=!manual&&st.ack&&st.resposta===st.ack;
  parar();if(!emFila)pararResposta();
  try{
-  // setas e separadores da tela viram fala natural ("créditos 3 para 2")
-  const dito=String(texto).replace(/\s*→\s*/g,' para ').replace(/\s*[·—]\s*/g,', ').replace(/[✓✗❌☔]/g,'');
-  const u=ajustarVoz(new w.SpeechSynthesisUtterance(dito));st.resposta=u;
+  // fala de gente: horas, datas, dinheiro e símbolos (textoFalado), em frases curtas
+  const partes=pedacosDaFala(textoFalado(texto));if(!partes.length)return;
+  const us=partes.map(p=>ajustarVoz(new w.SpeechSynthesisUtterance(p))),u=us[0];st.resposta=u;
   u.onstart=()=>{if(st.resposta===u&&st.aberto){st.falando=true;atualizarMic();}};
   const fim=()=>{if(st.resposta===u){st.resposta=null;st.falando=false;atualizarMic();}};
-  u.onend=fim;u.onerror=fim;w.speechSynthesis.speak(u);
+  us.forEach(x=>{x.onerror=fim;});us[us.length-1].onend=fim;us.forEach(x=>w.speechSynthesis.speak(x));
  }catch(e){st.resposta=null;st.falando=false;atualizarMic();}
 }
 function resultadoSalvo(){
@@ -498,17 +609,23 @@ function resultadoSalvo(){
  st.aplicado=false;rolarConversa();ouvirResposta(st.confirmacao);
 }
 /* Assim que a fala termina: avisa que entendeu e já vai buscar a resposta. */
+/* A frase muda a cada pedido da mesma conversa (sempre a mesma soa robô);
+   a primeira de cada conversa continua "Claro, João. Só um minuto." */
+const AVISOS_ENTENDI=['Claro, João. Só um minuto.','Certo, João. Já vejo isso.','Deixa comigo, João.','Um instante, João.'];
 function avisarQueEntendeu(){
- if(st.aberto)status('Claro, João. Só um minuto…');
+ const frase=AVISOS_ENTENDI[(st.avisoN||0)%AVISOS_ENTENDI.length];st.avisoN=(st.avisoN||0)+1;
+ if(st.aberto)status(frase.replace(/\.$/,'…'));
  if(!st.aberto||!$('voz-ouvir').checked||!w.speechSynthesis||!w.SpeechSynthesisUtterance)return;
  pararResposta();
- try{const u=ajustarVoz(new w.SpeechSynthesisUtterance('Claro, João. Só um minuto.'));st.ack=u;st.resposta=u;
+ try{const u=ajustarVoz(new w.SpeechSynthesisUtterance(frase));st.ack=u;st.resposta=u;
   u.onstart=()=>{if(st.resposta===u&&st.aberto){st.falando=true;atualizarMic();}};
   const fim=()=>{if(st.ack===u)st.ack=null;if(st.resposta===u){st.resposta=null;st.falando=false;atualizarMic();}};
   u.onend=fim;u.onerror=fim;w.speechSynthesis.speak(u);}catch(e){st.ack=null;}
 }
 function repetir(){if(st.confirmacao)ouvirResposta(st.confirmacao,true);}
-function ocupado(sim){st.ocupado=sim;document.querySelectorAll('#voz-painel input:not(#voz-ouvir),#voz-painel select,#voz-painel textarea,#voz-analisar,#voz-conferir,#voz-falar,#voz-confirmar').forEach(e=>{e.disabled=sim||st.aplicado;});$('voz-confirmar').disabled=sim||!st.intencao||st.aplicado;$('voz-salvar').disabled=sim;atualizarMic();}
+const AMOSTRA_VOZ='Olá, João! É com esta voz que vou te responder. Por exemplo: a aula de amanhã é às 08:30 e custa R$ 170.';
+function ouvirAmostra(){if(!st.aberto)return;parar();ouvirResposta(AMOSTRA_VOZ,true);}
+function ocupado(sim){st.ocupado=sim;document.querySelectorAll('#voz-painel input:not(#voz-ouvir),#voz-painel select:not(#voz-voz),#voz-painel textarea,#voz-analisar,#voz-conferir,#voz-falar,#voz-confirmar').forEach(e=>{e.disabled=sim||st.aplicado;});$('voz-confirmar').disabled=sim||!st.intencao||st.aplicado;$('voz-salvar').disabled=sim;atualizarMic();}
 function invalidar(){if(st.ocupado||st.aplicado)return;arquivarVivos();st.intencao=null;st.consulta=false;st.confirmacao='';$('voz-confirmar').disabled=true;$('voz-confirmar').hidden=true;$('voz-previa').hidden=true;$('voz-consulta').hidden=true;$('voz-consulta-lista').replaceChildren();$('voz-consulta-resumo').textContent='';$('voz-consulta-nota').textContent='';$('voz-repetir').hidden=true;}
 function preencherAlunos(candidatos){
  const sel=$('voz-aluno');sel.replaceChildren();const p=document.createElement('option');p.value='';p.textContent='Escolha o aluno';sel.append(p);
@@ -1176,7 +1293,7 @@ function abrir(iniciarFala){
  fecharMais();if(st.aberto)return;st.epoca++;st.aberto=true;st.aplicado=false;st.ocupado=false;st.intencao=null;invalidar();st.confirmacao='';st.resultadoBase='';$('voz-resultado').textContent='';$('voz-resultado').hidden=true;$('voz-repetir').hidden=true;st.ultimoFoco=document.activeElement;st.pagina=document.body.dataset.pagina||'dash';
  $('voz-painel').hidden=false;document.body.classList.add('jv-voz-aberto');$('voz-texto').value='';$('voz-previa').hidden=true;$('voz-salvar').hidden=true;
  $('voz-acao').value='agendar';preencherAlunos();$('voz-data').value='';$('voz-hora').value='';$('voz-tipo').value='';$('voz-repo').checked=false;atualizarCampos();ocupado(false);
- limparConversa();mostrarCampos(false);saudacao();
+ limparConversa();mostrarCampos(false);st.avisoN=0;preencherVozes($('voz-voz'));saudacao();
  status(w.SpeechRecognition||w.webkitSpeechRecognition?'Toque em Falar ou escreva um pedido.':'Digite ou use o microfone do teclado do iPhone para ditar.');
  try{history.pushState(Object.assign({},history.state,{jvVoz:st.epoca}),'');}catch(e){}
  atualizarVisibilidade();if(iniciarFala===true){$('voz-circulo').focus();cumprimentarEOuvir();}else $('voz-texto').focus();
@@ -1233,6 +1350,7 @@ function init(){
  const arr=arrastavel($('voz-atalho'),'jv-voz-posicao');$('voz-atalho').onclick=()=>{if(!arr.acabouDeArrastar())abrir(true);};$('voz-menu').onclick=()=>abrir();$('voz-circulo').onclick=()=>{if(st.rec)parar();else if(st.resposta)pararResposta();else falar();};$('voz-repetir').onclick=repetir;$('voz-ouvir').addEventListener('change',()=>{if(!$('voz-ouvir').checked)pararResposta();});$('voz-fechar').onclick=()=>fechar(false);$('voz-falar').onclick=falar;$('voz-parar').onclick=parar;
  $('voz-analisar').onclick=analisar;$('voz-conferir').onclick=preparar;$('voz-confirmar').onclick=executar;$('voz-salvar').onclick=salvar;
  $('voz-seguranca').onclick=()=>{fechar(false);go('seg',document.createElement('button'));};
+ const selVoz=$('voz-voz');if(selVoz){preencherVozes(selVoz);selVoz.addEventListener('change',()=>{guardarVoz(selVoz.value);ouvirAmostra();});$('voz-voz-ouvir').onclick=ouvirAmostra;try{w.speechSynthesis.addEventListener('voiceschanged',()=>preencherVozes(selVoz));}catch(e){}}
  $('voz-texto').addEventListener('input',()=>{pararResposta();invalidar();});
  // Enter envia, como numa conversa; Shift+Enter quebra a linha
  $('voz-texto').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();analisar();}});

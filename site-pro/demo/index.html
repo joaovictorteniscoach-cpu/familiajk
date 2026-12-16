@@ -30,11 +30,11 @@
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,400&family=DM+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" id="css-tema" href="lib/estilo.css?v=2026-12-10-1">
+<link rel="stylesheet" id="css-tema" href="lib/estilo.css?v=2026-12-16-1">
 <!-- Tema de cores: Saibro é o padrão desde 2026-10; "Verde clássico" fica a um
      toque em Segurança e dados. Troca o arquivo antes da primeira pintura. -->
 <script>try{if(localStorage.getItem('jv-tema')!=='classico'){var _ct=document.getElementById('css-tema');_ct.href=_ct.getAttribute('href').replace('estilo.css','estilo-saibro.css');document.documentElement.classList.add('tema-saibro');}}catch(e){}</script>
-<link rel="stylesheet" href="lib/acoes-voz.css?v=2026-12-10-1">
+<link rel="stylesheet" href="lib/acoes-voz.css?v=2026-12-16-1">
 <!-- ================= DEMO ISOLADA ================= -->
 <script>
 /* Espelho comercial do Gestão atual.
@@ -1115,7 +1115,7 @@ function esperarAuth(){return Promise.resolve();}
   <button id="nav-fin" onclick="irFinanceiro(this)"><span class="ico" data-ic="navcash"></span>Financeiro</button>
   <button id="nav-mais" onclick="abrirMais()"><span class="ico" data-ic="navmore"></span>Mais</button>
 </nav>
-<script src="lib/icones.js?v=2026-12-10-1"></script>
+<script src="lib/icones.js?v=2026-12-16-1"></script>
 
 <!-- MODAL ALUNO -->
 <div class="overlay" id="ov-aluno" onclick="if(event.target===this)closeModal('ov-aluno')">
@@ -1760,6 +1760,10 @@ function esperarAuth(){return Promise.resolve();}
    <button id="voz-conferir" type="button">Conferir campos escolhidos</button>
   </div>
   <label class="jv-voz-check"><input id="voz-ouvir" type="checkbox" checked>Responder por voz automaticamente</label>
+  <details class="jv-voz-sobre"><summary>Voz deste celular</summary>
+   <div class="jv-voz-row"><select id="voz-voz" aria-label="Voz das respostas"><option value="">Automática</option></select><button id="voz-voz-ouvir" type="button">Ouvir a voz</button></div>
+   <p class="jv-voz-help">Só vozes instaladas no celular: o texto não sai do aparelho. No iPhone, dá para baixar uma voz melhor em Ajustes › Acessibilidade › Conteúdo Falado › Vozes › Português (Brasil); se ela não aparecer aqui, o iPhone não libera essa voz para apps da web.</p>
+  </details>
   <details class="jv-voz-sobre"><summary>Exemplos e privacidade</summary>
    <p class="jv-voz-help">Exemplos: “Quantas aulas tenho das 16 até o fim da noite?”, “Quais horários livres amanhã?”, “Quantos créditos a Ana tem?”, “Quem está devendo este mês?”, “Abra os horários das 7 às 18 de domingo para locação”, “Marcar chuva hoje à tarde”.</p>
    <p class="jv-voz-help">A fala usa o reconhecimento do navegador e pode ser processada pelo provedor. Não guardamos áudio, texto nem a conversa: tudo some ao fechar. No iPhone, você também pode usar o ditado do teclado.</p>
@@ -1770,8 +1774,8 @@ function esperarAuth(){return Promise.resolve();}
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="app-demo.js?v=2026-12-10-1"></script>
-<script src="lib/acoes-voz.js?v=2026-12-10-1"></script>
+<script src="app-demo.js?v=2026-12-16-1"></script>
+<script src="lib/acoes-voz.js?v=2026-12-16-1"></script>
 <script>
 /* Rede de seguranca do par tela+codigo.
 
@@ -1786,7 +1790,7 @@ function esperarAuth(){return Promise.resolve();}
    torto, o app busca o par certo uma vez e, se insistir, DIZ o que houve em
    vez de deixar voce tocando em botao que nao responde. */
 (function(){
-  var ESPERADA='2026-12-10-1';
+  var ESPERADA='2026-12-16-1';
   function tela(motivo){
     var d=document.createElement('div');
     d.style.cssText='position:fixed;inset:0;z-index:99999;background:#1A2E14;color:#FAF7F2;'
