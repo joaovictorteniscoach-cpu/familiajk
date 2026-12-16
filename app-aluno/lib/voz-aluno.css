@@ -32,6 +32,10 @@ html.tema-saibro body:not(#jv) #va-painel #va-falar{background:linear-gradient(1
 html body:not(#jv) #va-painel .va-ex{flex:1 1 auto;min-height:40px;padding:7px 11px;border-radius:999px;background:#183A2D;border-color:#6F8C77;font:700 12.5px/1.25 'DM Sans',sans-serif}
 html body:not(#jv) #va-painel .va-check{display:flex;align-items:center;gap:10px;min-height:44px;margin:6px 0 0;font:600 13px/1.4 'DM Sans',sans-serif;color:#E0E8DD;-webkit-text-fill-color:#E0E8DD}
 #va-painel .va-check input{width:20px;height:20px;accent-color:#D4E157;margin:0}
+/* Voz deste celular (16/12): mesmas cores do campo de texto. */
+html body:not(#jv) #va-painel .va-voz summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font:600 13px/1.4 'DM Sans',sans-serif;color:#E0E8DD;-webkit-text-fill-color:#E0E8DD}
+#va-painel .va-voz-linha{display:flex;gap:8px;margin:4px 0}
+html body:not(#jv) #va-painel #va-voz{flex:1;min-width:0;min-height:44px;padding:10px;border:1px solid #B4C2AE;border-radius:11px;background:#F8F6EE;color:#203028;-webkit-text-fill-color:#203028;font:500 16px/1.4 'DM Sans',sans-serif}
 html body:not(#jv) #va-painel .va-nota{margin:4px 0 0;font:500 12px/1.45 'DM Sans',sans-serif;color:#D5DFD1;-webkit-text-fill-color:#D5DFD1}
 #va-painel :focus-visible,#va-atalho:focus-visible{outline:3px solid #F4C25D!important;outline-offset:3px}
 @keyframes va-pulso{50%{box-shadow:0 0 0 5px #D4E15740}}

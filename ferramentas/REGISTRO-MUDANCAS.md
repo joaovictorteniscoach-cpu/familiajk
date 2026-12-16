@@ -14,6 +14,43 @@ Sem nomes reais de alunos ou de familiares aqui (o repositório é público).
 
 ---
 
+## 2026-12-16 · Claude: voz mais natural no assistente da Gestão e do aluno (pedido do João)
+
+Pedido: "voz muito mais natural para o botão, tanto para o aluno quanto para a gestão;
+se possível, na minha voz". Versão **2026-12-16-1**, branch `claude/academia-app-cleanup-ayvphe`.
+
+- **Bloco "Fala natural"** igual, letra por letra, em `acoes-voz.js` e `voz-aluno.js`
+  (`testar-fala-natural.cjs` confere e testa; está no `validar-pr`). Substitui o
+  `escolherVoz`/`ajustarVoz` do Codex de 04/12 mantendo a regra dele: só vozes do
+  aparelho, nada de voz da internet, tom 1 e ritmo 0,94.
+  - `textoFalado`: muda só o que é falado. Corrige "R$ 170." → "170. reais" (o ponto
+    final ia junto), "07 horas", "21 do 10", "25 OUT 2026"; horas viram "8 e meia",
+    lista de horas "7, 8 e 9 horas", data "quarta, 21 de outubro", parênteses e ";"
+    viram pausa, emojis e aspas saem. Contador "2/4" não vira data (só dd/mm).
+  - `pedacosDaFala`: acima de 200 letras fala por frase.
+  - `escolherVoz`: premium > aprimorada > comum; as vozes robóticas do iPhone (Eddy,
+    Reed, Rocko, Grandpa, Flo, Sandy, Shelley, "eloquence") perdem para a Luciana.
+    **Efeito colateral avisado ao João:** a preferência por voz masculina (20/10)
+    continua só entre vozes de mesma qualidade; no iPhone sem voz masculina boa, a
+    automática passa a ser a Luciana. Ele pode escolher outra em "Voz deste celular".
+  - "Voz deste celular" (`#voz-voz` dentro de um `details` na Gestão; `#va-voz` no aluno,
+    classes `va-voz`): lista as vozes instaladas, "Ouvir" toca uma amostra; a escolha
+    fica só no aparelho (`jv-fala-voz`, a mesma nos dois apps).
+- Gestão: o aviso "Claro, João. Só um minuto." continua o primeiro de cada conversa e
+  varia nos pedidos seguintes (`AVISOS_ENTENDI`); "obrigado"/"bom dia" têm resposta
+  curta (`conversaCurta`). Saudação "Olá, Coach João!" não mudou.
+- Aluno: "quanto tenho de crédito?" respondia com o preço (agora saldo); "como pago?"
+  não era entendido; "oi"/"obrigado" caíam em "não sei responder"; "Horários livres em
+  amanhã" e "Em amanhã, …" viraram "Horários livres amanhã, …"/"Amanhã, …" (`emDia`).
+- Nada de dados, regras do Firebase, créditos ou agendamento mudou.
+- **Voz do João (clonada):** não feita. Precisa de serviço pago (conta, gravação dele,
+  limite de gasto) e de um servidor com a chave (Worker separado). Fica para decisão dele.
+- Testes: `testar-fala-natural.cjs` (12, novo), `testar-voz-conversa-browser.cjs` (26),
+  `testar-voz-aluno-browser.cjs` (14), `testar-voz-perguntas-browser.cjs` (8); dois
+  textos de fala atualizados ("1260 reais", "9 horas").
+
+---
+
 ## 2026-12-08 · Claude: Família JK — cotação automática dos investimentos (pedido do João)
 
 **Pedido explícito do João para o `app-familia/`:** usar o valor cotado hoje de cada

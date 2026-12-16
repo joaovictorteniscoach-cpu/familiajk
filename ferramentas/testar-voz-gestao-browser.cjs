@@ -194,7 +194,7 @@ async function visual(p,n){if(!process.env.JV_VISUAL_DIR)return;const png=await 
     await consultaBase();await abrir();await pergunta('Quem são os alunos que vão ter aula no período da tarde?');
     assert.equal(await p.locator('#voz-consulta-lista li').count(),2);
     const r=await p.locator('#voz-consulta-lista').innerText();assert.match(r,/14:00/);assert.match(r,/Ana Silva, Ana Souza/);assert.match(r,/16:00/);assert.match(r,/Bruno Teste/);assert.doesNotMatch(r,/18:00|09:00/);
-    const fala=await p.evaluate(()=>__faladas.at(-1));assert.match(fala,/14:00/);assert.match(fala,/Ana Silva, Ana Souza/);
+    const fala=await p.evaluate(()=>__faladas.join(' '));assert.match(fala,/14 horas/);assert.match(fala,/Ana Silva, Ana Souza/);
     await visual(p,'voz-consulta-tarde-'+motor+'-'+theme);
     await pergunta('Quem tem aula hoje de manhã?');assert.equal(await p.locator('#voz-consulta-lista li').count(),2);
     await pergunta('Quem tem aula hoje à noite?');assert.equal(await p.locator('#voz-consulta-lista li').count(),2);assert.match(await p.locator('#voz-consulta-lista').innerText(),/18:00/);

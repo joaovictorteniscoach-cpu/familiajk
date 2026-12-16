@@ -114,10 +114,20 @@ const PUB0={horas:HORAS,profs:[],horarioCfg:{},horarioData:{},reservasRespostas:
    await entrar();
    await p.evaluate(()=>{window.__u=[];window.SpeechSynthesisUtterance=function(t){this.text=t;};speechSynthesis.speak=u=>window.__u.push(u.text);speechSynthesis.cancel=()=>{};const c=document.getElementById('va-ouvir');c.checked=true;c.dispatchEvent(new Event('change'));});
    const r=await pedir('plano particular 8 aulas');assert.equal(r.txt,'Plano particular com 8 aulas por mês: R$ 1.260 por mês.');
-   assert.equal(await p.evaluate(()=>window.__u.pop()),'Plano particular com 8 aulas por mês: 1.260 reais por mês.');
+   assert.equal(await p.evaluate(()=>window.__u.pop()),'Plano particular com 8 aulas por mês: 1260 reais por mês.');
    const tudo=await p.evaluate(()=>document.getElementById('va-conversa').textContent);
    assert.doesNotMatch(tudo,/desconto/i);
    assert.deepEqual(await p.evaluate(()=>({ped:MEU.pedidos.length,wa:window.__wa.length})),{ped:0,wa:0});
+  });
+  await check('fala natural (16/12): "quanto tenho de crédito" é saldo; "como pago" é pagamento; "oi" e "obrigado" respondem curto',async()=>{
+   await entrar();
+   let r=await pedir('quanto tenho de crédito?');assert.match(r.txt,/^Você tem 3 créditos/);
+   r=await pedir('quanto custa o crédito?');assert.match(r.txt,/custa R\$/);
+   r=await pedir('como pago?');assert.doesNotMatch(r.txt,/não sei responder/);
+   r=await pedir('oi');assert.equal(r.txt,'Oi, Aluno! Pode perguntar: por exemplo, se tem horário livre amanhã ou quantos créditos você tem.');
+   r=await pedir('Obrigado!');assert.equal(r.txt,'De nada! Se precisar, é só chamar.');
+   r=await pedir('oi, quanto custa a locação?');assert.equal(r.txt,'A locação da quadra custa R$ 70 por hora.','oi no começo de uma pergunta segue a pergunta');
+   r=await pedir('funciona amanhã?');assert.match(r.txt,/^Amanhã, qua 21\/10 os horários vão/);
   });
   assert.deepEqual(erros,[]);await c.close();
  }finally{await browser.close();server.close();}

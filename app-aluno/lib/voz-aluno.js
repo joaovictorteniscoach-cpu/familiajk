@@ -28,6 +28,8 @@ const NUMS={'vinte e tres':23,'vinte e dois':22,'vinte e um':21,'vinte':20,'deze
 function hojeK(){const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());}
 function somarDia(base,n){const d=new Date(base+'T12:00:00');d.setDate(d.getDate()+n);return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());}
 function diaValido(y,m,d){const x=new Date(y,m-1,d,12);return x.getFullYear()===y&&x.getMonth()===m-1&&x.getDate()===d?y+'-'+pad(m)+'-'+pad(d):'';}
+const emDia=dk=>(dk===hojeK()||dk===somarDia(hojeK(),1)?'':'em ')+rotDia(dk);   // "amanhã, qua 21/10" sem "em"
+const EmDia=dk=>{const x=emDia(dk);return x.charAt(0).toUpperCase()+x.slice(1);};
 const rotDia=dk=>{const d=new Date(dk+'T12:00:00');return (dk===hojeK()?'hoje, ':dk===somarDia(hojeK(),1)?'amanhã, ':'')+DIAS_C[d.getDay()]+' '+dk.slice(8,10)+'/'+dk.slice(5,7);};
 
 /* ---- entender a frase ---- */
@@ -72,13 +74,17 @@ function lerHoras(t){
  return naGrade.length?naGrade:hs.slice(0,1);
 }
 function intencao(t){
+ if(/^(?:(?:muito )?obrigad[oa]|brigad[oa]|valeu|obg|beleza|perfeito|otimo|show)(?: (?:assistente|ajudante|mesmo))?$/.test(t))return 'obrigado';
+ if(/^(?:oi|ola|opa|ei|e ai|bom dia|boa tarde|boa noite)(?: (?:tudo bem|tudo bom|assistente|ajudante))?$/.test(t))return 'oi';
  const cancel=/\b(cancel\w*|desmarc\w*)\b/.test(t);
  if(cancel&&/\b(ate quando|prazo|regra|antecedencia|quantas horas|com quanto tempo)\b/.test(t))return 'regraCancel';
  if(cancel)return 'cancelar';
  if(/\b(chuva|chover|chovendo)\b/.test(t))return 'chuva';
  if(/\b(repor|repoe|reposic\w*)\b/.test(t)&&!/\b(quanto|preco|valor|custa)\b/.test(t))return 'repor';
  if(/\b(minha mensalidade|meu plano|eu pago|estou devendo|to devendo|devo|em dia|vencimento|vence|meu pagamento|paguei|quanto falta)\b/.test(t))return 'minhaMens';
- if(/\b(pix|pagar|pagamento|cartao|chave)\b/.test(t))return 'pagar';
+ if(/\b(pix|pagar|pagamento|cartao|chave|como pago|onde pago)\b/.test(t))return 'pagar';
+ // "quanto tenho de crédito?" é saldo, não preço
+ if(/\b(credito|creditos|saldo)\b/.test(t)&&!/\b(preco|precos|valor|custa|custam|comprar)\b/.test(t))return 'creditos';
  if(/\b(quanto|preco|precos|valor|valores|custa|custam|custo|cobra|mensalidade|mensalidades|planos?|pacotes?)\b/.test(t))return 'precos';
  // "agendadas"/"marcadas" é pergunta sobre as aulas, não pedido de agendar
  if(/\b(agend(?!ad)\w*|marc(?!ad)\w*|reserv(?!ad)\w*|quero (?:uma )?aula|quero jogar|quero treinar)\b/.test(t))return 'agendar';
@@ -245,13 +251,13 @@ function reporResposta(r){
     oferece horário livre particular para quem é só de grupo. */
  if(fn('tipoReposAluno')==='grupo'){responder(txt+' Sua reposição é de aula em grupo: na agenda, toque num horário de aula em grupo e escolha “Reposição na aula em grupo”.',[['Abrir agenda',abrirTela(irAgenda)]]);return;}
  const livres=proximosLivres(6,r.data);
- if(!livres.length){responder(txt+' Não achei horário livre '+(r.data?'em '+rotDia(r.data):'nos próximos 7 dias')+'. Fale com o João.',[whatsJoao('Quero marcar reposição e não achei horário livre.')]);return;}
+ if(!livres.length){responder(txt+' Não achei horário livre '+(r.data?emDia(r.data):'nos próximos 7 dias')+'. Fale com o João.',[whatsJoao('Quero marcar reposição e não achei horário livre.')]);return;}
  responder(txt+' Escolha um horário livre e toque em “Marcar reposição”'+(Math.min(n||1,saldo)>1?'; marque uma aula de cada vez':'')+'.',livres.map(([dk,h])=>['Repor '+rotDia(dk)+' '+h,()=>agendarEm(dk,h)]));
 }
 function funcionamentoResposta(r){
  const abertos=dk=>gradeHoras().filter(h=>{try{return w.slotModo(new Date(dk+'T12:00:00'),h)!=='fechado';}catch(e){return true;}});
  const faixa=hs=>hs.length?'das '+hs[0]+' às '+hs[hs.length-1]:'fechada';
- if(r.data){const hs=abertos(r.data);responder(hs.length?'Em '+rotDia(r.data)+' os horários vão '+faixa(hs)+'.':'Em '+rotDia(r.data)+' a quadra está fechada.');return;}
+ if(r.data){const hs=abertos(r.data);responder(hs.length?EmDia(r.data)+' os horários vão '+faixa(hs)+'.':EmDia(r.data)+' a quadra está fechada.');return;}
  const seg=somarDia(hojeK(),(8-new Date(hojeK()+'T12:00:00').getDay())%7||7);   // próxima segunda: semana padrão
  const ds=[...Array(7)].map((_,i)=>{const dk=somarDia(seg,i);return [DIAS_C[new Date(dk+'T12:00:00').getDay()],faixa(abertos(dk))];});
  const grupos=[];ds.forEach(([d,f])=>{const g=grupos[grupos.length-1];if(g&&g.f===f)g.ate=d;else grupos.push({de:d,ate:'',f});});
@@ -292,6 +298,8 @@ function infoResposta(r){
   case 'espera':esperaResposta();return true;
   case 'aviso':{const a=pub()&&pub().aviso;responder(a?'Aviso do João: '+a:'Nenhum aviso no momento.');return true;}
   case 'regraCancel':{let L=4;try{L=LIMITE_CANCEL_H;}catch(e){}responder('Você pode cancelar pelo app até '+L+' horas antes da aula. Depois disso, fale com o João.');return true;}
+  case 'oi':{const nome=String((eu()&&eu().nome)||'').split(' ')[0];responder('Oi'+(nome?', '+nome:'')+'! Pode perguntar: por exemplo, se tem horário livre amanhã ou quantos créditos você tem.');return true;}
+  case 'obrigado':responder('De nada! Se precisar, é só chamar.');return true;
   case 'chuva':responder('Se a aula for cancelada por chuva, o app avisa e você não gasta crédito.');return true;
   case 'contato':responder('Fale com o João pelo WhatsApp.',[whatsJoao('')]);return true;
   case 'ajuda':responder('Posso ver horários livres, agendar, cancelar, mostrar suas aulas e créditos,'+(fn('soCreditosAluno')?'':' reposições,')+' preços e planos, sua mensalidade e vencimento, como pagar, horários da quadra, torneio, avisos e seu nível.');return true;
@@ -333,12 +341,12 @@ function executar(frase){
   const lista=(w.aulasAgendadasAluno()||[]).filter(a=>!r.data||a.data===r.data);
   if(!lista.length){responder(r.data?'Você não tem aula marcada em '+rotDia(r.data)+'.':'Você não tem aulas marcadas nos próximos dias.',[['Ver horários livres',()=>{fechar();try{w.goAluno('agenda',porId('nav-al-agenda'));}catch(e){}}]]);return;}
   const top=lista.slice(0,5);
-  responder((r.data?'Em '+rotDia(r.data)+': ':'Suas próximas aulas: ')+top.map(a=>rotDia(a.data)+' às '+a.hora+(a.tipo==='torneio'?' (torneio)':a.tipo==='locacao'?' (locação)':'')+(a.pendente?' (aguardando)':'')).join('; ')+'.');return;
+  responder((r.data?EmDia(r.data)+': ':'Suas próximas aulas: ')+top.map(a=>rotDia(a.data)+' às '+a.hora+(a.tipo==='torneio'?' (torneio)':a.tipo==='locacao'?' (locação)':'')+(a.pendente?' (aguardando)':'')).join('; ')+'.');return;
  }
  if(r.acao==='cancelar'){
   const minhas=(w.aulasAgendadasAluno()||[]).filter(a=>!a.pendente&&(!r.data||a.data===r.data)&&(!r.horas.length||r.horas.includes(a.hora)));
   if(!r.data&&!r.horas.length){responder('Qual aula você quer cancelar? Diga o dia e a hora, por exemplo "cancelar terça às 9".',minhas.slice(0,4).map(a=>['Cancelar '+rotDia(a.data)+' '+a.hora,()=>cancelarEm(a)]));return;}
-  if(!minhas.length){responder('Não achei aula sua '+(r.data?'em '+rotDia(r.data):'')+(r.horas.length?' às '+r.horas.join(' ou '):'')+'.');return;}
+  if(!minhas.length){responder('Não achei aula sua '+(r.data?emDia(r.data):'')+(r.horas.length?' às '+r.horas.join(' ou '):'')+'.');return;}
   if(minhas.length===1){responder('Encontrei sua aula de '+rotDia(minhas[0].data)+' às '+minhas[0].hora+'. O app vai pedir a confirmação.',[['Cancelar esta aula',()=>cancelarEm(minhas[0])]]);return;}
   responder('Você tem '+minhas.length+' aulas nesse dia. Qual delas?',minhas.slice(0,6).map(a=>['Cancelar '+a.hora,()=>cancelarEm(a)]));return;
  }
@@ -355,7 +363,7 @@ function executar(frase){
  if(!r.horas.length){
   const livres=livresDoDia(r.data);
   if(!livres.length){responder('Não há horário livre para aula em '+rotDia(r.data)+'.');return;}
-  responder('Horários livres em '+rotDia(r.data)+': '+livres.join(', ')+'. Toque em um para agendar.',botoesHoras(r.data,livres,'agendar'));return;
+  responder('Horários livres '+emDia(r.data)+': '+livres.join(', ')+'. Toque em um para agendar.',botoesHoras(r.data,livres,'agendar'));return;
  }
  if(r.horas.length>1){responder('De manhã ou à noite?',r.horas.map(h=>[(r.acao==='agendar'?'Agendar ':'')+h,()=>r.acao==='agendar'?agendarEm(r.data,h):executar(rotDia(r.data)+' as '+h+' livre')]));return;}
  const h=r.horas[0];
@@ -376,23 +384,103 @@ function executar(frase){
 }
 
 /* ---- fala ---- */
-/* A qualidade da voz instalada vem antes do gênero; sem mexer no tom
-   natural para imitar outra pessoa. Não seleciona vozes remotas da lista. */
-const VOZES_MASC=/\b(?:antonio|daniel|felipe|fabio|humberto|donato|julio|valerio|nicolau|thiago|eddy|reed|rocko|grandpa|ptd|male|masculin[oa])\b/;
-const VOZ_NATURAL=/\b(?:premium|enhanced|natural|aprimorad[ao]|melhorad[ao]|neural|high[\s._-]*quality)\b/;
-function escolherVoz(){
+/* ===== Fala natural (16/12, pedido do João) =====
+   Bloco igual, letra por letra, em app-gestao/lib/acoes-voz.js e
+   app-aluno/lib/voz-aluno.js (ferramentas/testar-fala-natural.cjs confere).
+   A tela não muda: só o que é falado. Horas, datas, dinheiro e símbolos
+   viram fala de gente ("às 8 e meia", "21 de outubro", "170 reais"),
+   texto comprido vai em frases curtas e a voz é a melhor do aparelho, ou a
+   escolhida em "Voz deste celular" (guardada só no aparelho). Vozes da
+   internet continuam fora: a resposta tem nome de aluno e valores, e o texto
+   não sai do celular. As vozes antigas e robóticas do iPhone (Eddy, Reed,
+   Rocko, Grandpa…) só entram se forem as únicas ou se forem escolhidas. */
+const FN_MESES=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+const FN_MES_ABREV={jan:0,fev:1,mar:2,abr:3,mai:4,jun:5,jul:6,ago:7,set:8,out:9,nov:10,dez:11};
+const FN_DIAS={dom:'domingo',seg:'segunda',ter:'terça',qua:'quarta',qui:'quinta',sex:'sexta',sab:'sábado','sáb':'sábado'};
+const FN_CHAVE_VOZ='jv-fala-voz';
+function fnChave(s){return String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[._()\-]+/g,' ').replace(/\s+/g,' ').trim();}
+/* "8:00" → "8 horas", "8:30" → "8 e meia", "19:15" → "19 e 15". */
+function fnHora(h,m){
+ h=Number(h);m=Number(m);
+ if(!m)return h===0?'meia-noite':h===1?'1 hora':h+' horas';
+ return (h===0?'meia-noite':h)+' e '+(m===30?'meia':m);
+}
+function fnLista(itens){return itens.length<2?itens.join(''):itens.slice(0,-1).join(', ')+' e '+itens[itens.length-1];}
+function fnReais(inteiro,cent){
+ const r=Number(String(inteiro).replace(/\./g,'')),c=Number(cent||0);
+ const reais=r===1?'1 real':r+' reais',centavos=c===1?'1 centavo':c+' centavos';
+ return r&&c?reais+' e '+centavos:c?centavos:reais;
+}
+function textoFalado(texto){
+ let t=' '+String(texto||'')+' ';
+ t=t.replace(/[“”"«»]/g,'').replace(/\s*→\s*/g,' para ').replace(/\s+[–—]\s+/g,', ').replace(/\s*·\s*/g,', ');
+ t=t.replace(/\b(\d{1,2})\s?[–—]\s?(\d{1,2})\b/g,'$1 a $2');
+ // dinheiro: "R$ 1.260,50" → "1260 reais e 50 centavos" (o ponto final da frase fica fora)
+ t=t.replace(/R\$\s?(?:•+|\*+)/g,'valor oculto');
+ t=t.replace(/R\$\s?(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d{1,2}))?/g,(m,a,b)=>fnReais(a,b&&b.length===1?b+'0':b));
+ // datas: "qua 21/10" → "quarta, 21 de outubro"; "5/10/2026" → "5 de outubro de 2026"; "25 OUT 2026".
+ // Sem ano, só dd/mm com dois dígitos: contador como "2/4" não vira data.
+ t=t.replace(/\b(dom|seg|ter|qua|qui|sex|s[áa]b)\.?,?\s+(\d{1,2}\/\d{1,2})/gi,(m,d,data)=>(FN_DIAS[d.toLowerCase()]||d)+', '+data);
+ t=t.replace(/\b(\d{1,2})\/(\d{1,2})\/(\d{4})\b|\b(\d{2})\/(\d{2})\b/g,(m,d1,m1,a,d2,m2)=>{
+  let d=d1||d2,mes=m1||m2;
+  d=Number(d);mes=Number(mes);if(d<1||d>31||mes<1||mes>12)return m;
+  return d+' de '+FN_MESES[mes-1]+(a?' de '+a:'');
+ });
+ t=t.replace(/\b(\d{1,2}) (jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)\b\.?(?: (\d{4}))?/gi,(m,d,mes,a)=>Number(d)+' de '+FN_MESES[FN_MES_ABREV[mes.toLowerCase()]]+(a?' de '+a:''));
+ // várias horas cheias seguidas: "07:00, 08:00 e 09:00" → "7, 8 e 9 horas"
+ t=t.replace(/\b\d{1,2}:00(?:(?:,| e) \d{1,2}:00)+\b/g,m=>fnLista(m.split(/,| e /).map(x=>String(Number(x.trim().slice(0,-3)))))+' horas');
+ t=t.replace(/\b(\d{1,2}):(\d{2})\b/g,(m,h,mm)=>fnHora(h,mm));
+ t=t.replace(/\b(\d{1,2})h(\d{2})\b/g,(m,h,mm)=>fnHora(h,mm));
+ t=t.replace(/\b(\d{1,2}) ?h\b/g,(m,h)=>fnHora(h,0));
+ t=t.replace(/\b(\d+)x\b/g,'$1 vezes').replace(/\b[nN]º\s?/g,'número ');
+ t=t.replace(/(\D)\/(m[eê]s|semana|aula|pessoa|hora|dia)\b/g,'$1 por $2');
+ t=t.replace(/\s*\(([^()]*)\)/g,', $1,').replace(/;\s*/g,'. ');
+ // símbolos e emojis não são falados
+ t=t.replace(/[←-⇿⌀-⏿①-⓿■-➿⬀-⯿️‍]|[\uD83C-\uD83E][\uDC00-\uDFFF]/g,'');
+ t=t.replace(/\s+/g,' ').replace(/\s+([,.;:!?])/g,'$1').replace(/,(?:\s*,)+/g,',').replace(/,\s*([.!?:])/g,'$1').replace(/^[\s,.]+/,'');
+ return t.trim();
+}
+/* Texto comprido em frases de até ~200 letras: no celular a fala longa às
+   vezes para no meio, e a pausa entre frases soa mais natural. */
+function pedacosDaFala(texto){
+ const t=String(texto||'').trim();if(!t)return [];
+ if(t.length<=200)return [t];
+ const frases=t.match(/[^.!?]+(?:[.!?]+|$)/g)||[t],out=[];
+ let atual='';
+ const por=s=>{s=s.trim();if(!s)return;if(atual&&(atual+' '+s).length>200){out.push(atual);atual=s;}else atual=atual?atual+' '+s:s;};
+ frases.forEach(f=>{
+  if(f.trim().length<=260){por(f);return;}
+  f.split(/,\s+/).forEach((parte,i,arr)=>por(parte+(i<arr.length-1?',':'')));
+ });
+ if(atual)out.push(atual);
+ return out;
+}
+const FN_ROBOTICA=/\b(?:eloquence|eddy|flo|grandma|grandpa|reed|rocko|sandy|shelley|espeak|robo\w*)\b/;
+const FN_PREMIUM=/\b(?:premium|neural|natural)\b/;
+const FN_APRIMORADA=/\b(?:enhanced|aprimorad[ao]|melhorad[ao]|high quality|hq)\b/;
+const FN_MASC=/\b(?:antonio|daniel|felipe|fabio|humberto|donato|julio|valerio|nicolau|thiago|ptd|male|masculin[oa])\b/;
+function vozDoAparelho(v){
+ const idioma=String(v&&v.lang||'').toLowerCase().replace(/_/g,'-');
+ const chave=fnChave(String(v&&v.name||'')+' '+String(v&&v.voiceURI||''));
+ return /^pt(?:-|$)/.test(idioma)&&v.localService!==false&&!/\bonline\b/.test(chave)&&!/\bnetwork\b/.test(chave);
+}
+function pontosDaVoz(v){
+ const idioma=String(v.lang||'').toLowerCase().replace(/_/g,'-');
+ const chave=fnChave(String(v.name||'')+' '+String(v.voiceURI||''));
+ return (idioma==='pt-br'?100:0)+(v.localService===true?20:0)+(FN_PREMIUM.test(chave)?16:FN_APRIMORADA.test(chave)?12:0)
+  -(FN_ROBOTICA.test(chave)?40:0)+(FN_MASC.test(chave)?2:0)+(v.default?1:0);
+}
+function vozesDoAparelho(){
  let vs=[];try{vs=w.speechSynthesis.getVoices()||[];}catch(e){}
- let voz=null,melhor=-1;
- for(const v of vs){
-  const idioma=String(v.lang||'').toLowerCase().replace(/_/g,'-');
-  const nome=String(v.name||'')+' '+String(v.voiceURI||'');
-  const chave=norm(nome);
-  if(!/^pt(?:-|$)/.test(idioma)||v.localService===false||/\bonline\b/.test(chave))continue;
-  const pontos=(idioma==='pt-br'?100:0)+(v.localService===true?20:0)
-    +(VOZ_NATURAL.test(chave)?10:0)+(VOZES_MASC.test(chave)?2:0)+(v.default?1:0);
-  if(pontos>melhor){melhor=pontos;voz=v;}
- }
- return {voz};
+ return vs.filter(vozDoAparelho).sort((a,b)=>pontosDaVoz(b)-pontosDaVoz(a));
+}
+function idDaVoz(v){return String(v&&(v.voiceURI||v.name)||'');}
+function vozGuardada(){try{return localStorage.getItem(FN_CHAVE_VOZ)||'';}catch(e){return '';}}
+function guardarVoz(id){try{if(id)localStorage.setItem(FN_CHAVE_VOZ,id);else localStorage.removeItem(FN_CHAVE_VOZ);}catch(e){}}
+function escolherVoz(){
+ const vs=vozesDoAparelho(),guardada=vozGuardada();
+ const escolhida=guardada&&vs.find(v=>idDaVoz(v)===guardada);
+ return {voz:escolhida||vs[0]||null};
 }
 function ajustarVoz(u){
  const {voz}=escolherVoz();
@@ -402,6 +490,29 @@ function ajustarVoz(u){
  u.rate=0.94;
  return u;
 }
+/* Nome da voz como a pessoa entende: "Luciana · aprimorada", "Reed · robótica". */
+function rotuloVoz(v){
+ const chave=fnChave(String(v.name||'')+' '+String(v.voiceURI||''));
+ const nome=String(v.name||'Voz').replace(/\s*\(.*$/,'').replace(/^(?:Microsoft|Google|Apple)\s+/i,'').trim()||'Voz';
+ const tipo=FN_ROBOTICA.test(chave)?'robótica':FN_PREMIUM.test(chave)?'natural':FN_APRIMORADA.test(chave)?'aprimorada':'padrão';
+ return nome+' · '+tipo+(/^pt-pt/i.test(String(v.lang||'').replace(/_/g,'-'))?' · de Portugal':'');
+}
+/* Preenche o seletor "Voz deste celular" (opção 1 = automática). */
+function preencherVozes(sel){
+ if(!sel)return;
+ const vs=vozesDoAparelho(),guardada=vozGuardada(),vistos=new Set();
+ sel.replaceChildren();
+ const auto=document.createElement('option');auto.value='';auto.textContent=vs.length?'Automática':'Voz padrão do celular';sel.append(auto);
+ vs.forEach(v=>{const id=idDaVoz(v);if(!id||vistos.has(id))return;vistos.add(id);const o=document.createElement('option');o.value=id;o.textContent=rotuloVoz(v);sel.append(o);});
+ sel.value=guardada&&vistos.has(guardada)?guardada:'';
+}
+/* Toca uma frase de exemplo com a voz escolhida, mesmo com a leitura desligada. */
+function falarAmostra(texto){
+ if(!w.speechSynthesis||!w.SpeechSynthesisUtterance)return false;
+ try{w.speechSynthesis.cancel();}catch(e){}
+ try{pedacosDaFala(textoFalado(texto)).forEach(p=>w.speechSynthesis.speak(ajustarVoz(new w.SpeechSynthesisUtterance(p))));return true;}catch(e){return false;}
+}
+/* ===== fim da Fala natural ===== */
 /* O iPhone trava se a fala e o microfone disputam o som ao mesmo tempo:
    não fala enquanto o microfone está ligado, espera o microfone soltar antes
    de responder e espera a fala parar antes de ligar o microfone. */
@@ -410,18 +521,16 @@ function falando(){try{return !!(w.speechSynthesis&&(w.speechSynthesis.speaking|
 function calarFala(){clearTimeout(filaFala);filaFala=null;try{if(w.speechSynthesis&&falando())w.speechSynthesis.cancel();}catch(e){}}
 function falarResposta(texto){
  if(!st.ouvir||!st.aberto||!w.speechSynthesis||!w.SpeechSynthesisUtterance)return;
- const fala=texto.replace(/R\$\s?([\d.]+)(?:,(\d{2}))?/g,(m,a,b)=>a+' reais'+(b&&b!=='00'?' e '+b+' centavos':'')).replace(/(\d{2}):00/g,'$1 horas').replace(/\b(\d{2})\/(\d{2})\b/g,'$1 do $2');
+ const partes=pedacosDaFala(textoFalado(texto));   // fala de gente, em frases curtas
  const dizer=()=>{
   filaFala=null;if(!st.aberto||!st.ouvir||st.rec)return;
-  try{
-   const u=ajustarVoz(new w.SpeechSynthesisUtterance(fala));
-   w.speechSynthesis.speak(u);
-  }catch(e){}
+  try{partes.forEach(p=>w.speechSynthesis.speak(ajustarVoz(new w.SpeechSynthesisUtterance(p))));}catch(e){}
  };
  const jaFalava=falando();calarFala();
  const espera=Math.max(jaFalava?250:0,(st.fimRec||0)+600-Date.now());   // microfone acabou de soltar o som
  if(espera>0)filaFala=setTimeout(dizer,espera);else dizer();
 }
+function ouvirAmostra(){if(st.rec)return;calarFala();falarAmostra('Olá! É com esta voz que vou te responder. Por exemplo: sua aula de amanhã é às 08:30.');}
 function status(t){const s=porId('va-status');if(s)s.textContent=t;}
 /* Escuta com saída garantida: para sozinha 2,5 s depois da última palavra,
    no máximo em 12 s, e se o celular não avisar que parou, o app solta o
@@ -513,7 +622,7 @@ function abrir(){
  const nome=String((eu()&&eu().nome)||'').split(' ')[0];
  const h=new Date().getHours(),saud=h<12?'Bom dia':h<18?'Boa tarde':'Boa noite';
  responder(saud+(nome?', '+nome:'')+'! Como posso te ajudar? Caso tenha alguma dúvida, é só me perguntar.');
- porId('va-ouvir').checked=st.ouvir;atualizar();
+ porId('va-ouvir').checked=st.ouvir;preencherVozes(porId('va-voz'));atualizar();
  marcarOuvindo();
  status(reconhecimento()?'Toque em “Toque e fale” ou escreva.':'Escreva, ou toque no campo e use o microfone do teclado 🎤.');
 }
@@ -568,6 +677,7 @@ function iniciarVoz(){
  if(!porId('va-painel'))return;
  const arr=arrastavel(porId('va-atalho'),'jv-va-posicao');porId('va-atalho').onclick=()=>{if(!arr.acabouDeArrastar())abrir();};porId('va-fechar').onclick=fechar;porId('va-falar').onclick=ouvir;porId('va-enviar').onclick=enviar;
  porId('va-texto').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();enviar();}});
+ const selVoz=porId('va-voz');if(selVoz){preencherVozes(selVoz);selVoz.addEventListener('change',()=>{guardarVoz(selVoz.value);ouvirAmostra();});porId('va-voz-ouvir').onclick=ouvirAmostra;try{w.speechSynthesis.addEventListener('voiceschanged',()=>preencherVozes(selVoz));}catch(e){}}
  porId('va-ouvir').addEventListener('change',()=>{st.ouvir=porId('va-ouvir').checked;try{localStorage.setItem('jv-va-ouvir',st.ouvir?'1':'0');}catch(e){}if(!st.ouvir)try{w.speechSynthesis.cancel();}catch(e){}});
  porId('va-painel').addEventListener('click',e=>{if(e.target===porId('va-painel'))fechar();});
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&st.aberto)fechar();});

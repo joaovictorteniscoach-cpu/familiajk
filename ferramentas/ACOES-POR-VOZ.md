@@ -107,6 +107,19 @@ No iPhone, o toque em Falar libera a voz do aparelho (fala muda), para a
 resposta poder sair sozinha depois. Na fala, setas e separadores da tela viram
 fala natural (“créditos 3 para 2”).
 
+**Fala natural (16/12, Gestão e aluno):** o bloco “Fala natural” é igual nos dois
+arquivos de voz (`testar-fala-natural.cjs` confere). `textoFalado` transforma só o que
+é falado (a tela não muda): “às 20:00” → “às 20 horas”, “08:30” → “8 e meia”, lista
+de horas → “7, 8 e 9 horas”, “qua 21/10” → “quarta, 21 de outubro”, “25 OUT 2026”,
+“R$ 1.260,50” → “1260 reais e 50 centavos” (antes “R$ 170.” virava “170. reais”),
+parênteses, ponto e vírgula, aspas e emojis. `pedacosDaFala` divide textos acima de
+200 letras por frase. `escolherVoz` deixa as vozes robóticas do iPhone (Eddy, Reed,
+Rocko, Grandpa…) para o fim, prefere premium > aprimorada > comum e continua sem vozes
+da internet (o texto tem nome de aluno e valores). “Voz deste celular” (`#voz-voz`,
+`#va-voz`, chave `jv-fala-voz` só no aparelho) lista as vozes instaladas e toca uma
+amostra. O aviso de “entendi” varia a cada pedido da conversa (o primeiro continua
+“Claro, João. Só um minuto.”); “obrigado”/“bom dia” têm resposta curta (`conversaCurta`).
+
 Recusa (nada muda): frase com “não”, duas ações juntas, dia passado, horário
 ambíguo (“às quatro”), nada para mudar. Depois de uma ação salva na nuvem, a
 conversa continua para o próximo pedido; pendência na nuvem segue bloqueando.

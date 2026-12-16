@@ -72,7 +72,7 @@ const PUB0={horas:HORAS,profs:[],horarioCfg:{},horarioData:{},reservasRespostas:
   });
   await check('"tem horário livre amanhã?" lista só os livres para aula (sem ocupado e sem torneio)',async()=>{
    const r=await pedir('Tem horário livre amanhã?');
-   assert.match(r.txt,/Horários livres em amanhã, qua 21\/10: 07:00, 09:00, 10:00, 17:00, 18:00, 19:00\. /);
+   assert.match(r.txt,/Horários livres amanhã, qua 21\/10: 07:00, 09:00, 10:00, 17:00, 18:00, 19:00\. /);
    assert.ok(!r.bts.some(b=>/08:00|11:00/.test(b)));assert.equal(r.bts[0],'Agendar 07:00');
   });
   await check('tocar em "Agendar 10:00" fecha o assistente e abre a janela de agendamento do app',async()=>{
@@ -168,6 +168,27 @@ const PUB0={horas:HORAS,profs:[],horarioCfg:{},horarioData:{},reservasRespostas:
    await p.evaluate(()=>{JVVozAluno.fechar();JVVozAluno.abrir();});
    assert.equal(await p.evaluate(()=>document.querySelector('#va-conversa p').textContent),'Boa noite, Aluno! Como posso te ajudar? Caso tenha alguma dúvida, é só me perguntar.');
    await p.evaluate(()=>JVVozAluno.fechar());
+  });
+  await check('Voz deste celular (16/12): lista só vozes do aparelho, guarda a escolha e toca a amostra mesmo com a leitura desligada',async()=>{
+   await entrar();
+   const r=await p.evaluate(()=>{
+    const vozes=[{name:'Luciana',lang:'pt-BR',localService:true,voiceURI:'com.apple.voice.compact.pt-BR.Luciana'},{name:'Luciana (Aprimorada)',lang:'pt-BR',localService:true,voiceURI:'com.apple.voice.enhanced.pt-BR.Luciana'},{name:'Google português do Brasil',lang:'pt-BR',localService:false}];
+    window.SpeechSynthesisUtterance=function(t){this.text=t;};window.__u=[];
+    speechSynthesis.getVoices=()=>vozes;speechSynthesis.speak=u=>__u.push([u.text,u.voice&&u.voice.name]);speechSynthesis.cancel=()=>{};
+    const c=document.getElementById('va-ouvir');c.checked=false;c.dispatchEvent(new Event('change'));
+    JVVozAluno.fechar();JVVozAluno.abrir();
+    const sel=document.getElementById('va-voz'),ops=[...sel.options].map(o=>o.textContent);
+    document.querySelector('#va-painel .va-voz').open=true;
+    sel.value='com.apple.voice.compact.pt-BR.Luciana';sel.dispatchEvent(new Event('change'));
+    const depois=__u.slice();document.getElementById('va-voz-ouvir').click();
+    return {ops,guardada:localStorage.getItem('jv-fala-voz'),depois,toque:__u.length-depois.length,escolhida:JVVozAluno.escolherVoz().voz.name};});
+   assert.deepEqual(r.ops,['Automática','Luciana · aprimorada','Luciana · padrão']);
+   assert.equal(r.guardada,'com.apple.voice.compact.pt-BR.Luciana');assert.equal(r.escolhida,'Luciana');
+   assert.deepEqual(r.depois,[['Olá! É com esta voz que vou te responder. Por exemplo: sua aula de amanhã é às 8 e meia.','Luciana']]);
+   assert.equal(r.toque,1,'"Ouvir" toca de novo');
+   const caixa=await p.evaluate(()=>{const s=document.getElementById('va-voz').getBoundingClientRect(),b=document.getElementById('va-voz-ouvir').getBoundingClientRect();return {sh:s.height,bh:b.height,dentro:b.right<=innerWidth,fs:getComputedStyle(document.getElementById('va-voz')).fontSize};});
+   assert.ok(caixa.sh>=44&&caixa.bh>=44&&caixa.dentro,JSON.stringify(caixa));assert.equal(caixa.fs,'16px','sem zoom do iPhone ao tocar');
+   await p.evaluate(()=>{localStorage.removeItem('jv-fala-voz');JVVozAluno.fechar();});
   });
   assert.deepEqual(erros,[]);await c.close();
  }finally{await browser.close();server.close();}
