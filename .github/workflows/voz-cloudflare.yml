@@ -1,0 +1,117 @@
+name: Servidor da voz do João (Cloudflare)
+
+# Publica servidor-voz/ na Cloudflare (plano grátis). Só faz algo com os
+# segredos cadastrados no GitHub (Settings → Secrets and variables → Actions):
+# CLOUDFLARE_API_TOKEN e CLOUDFLARE_ACCOUNT_ID (os mesmos do servidor de
+# avisos), VOZ_ELEVENLABS_CHAVE e VOZ_ELEVENLABS_ID. Sem eles, diz o que falta.
+# Passo a passo: ferramentas/VOZ-DO-JOAO.md
+# Nunca roda em pull request: segredo não chega a código que não foi aprovado.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'servidor-voz/**'
+      - '.github/workflows/voz-cloudflare.yml'
+  workflow_dispatch:
+    inputs:
+      amostra:
+        description: 'Gerar um áudio de amostra para ouvir (gasta ~100 letras de crédito)'
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: voz-cloudflare
+  cancel-in-progress: false
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      VOZ_CHAVE: ${{ secrets.VOZ_ELEVENLABS_CHAVE }}
+      VOZ_ID: ${{ secrets.VOZ_ELEVENLABS_ID }}
+      WRANGLER: wrangler@4.144.0
+    steps:
+      - name: Conferir se os segredos já foram cadastrados
+        id: seg
+        run: |
+          falta=""
+          [ -n "$CLOUDFLARE_API_TOKEN" ] || falta="$falta CLOUDFLARE_API_TOKEN"
+          [ -n "$CLOUDFLARE_ACCOUNT_ID" ] || falta="$falta CLOUDFLARE_ACCOUNT_ID"
+          [ -n "$VOZ_CHAVE" ] || falta="$falta VOZ_ELEVENLABS_CHAVE"
+          [ -n "$VOZ_ID" ] || falta="$falta VOZ_ELEVENLABS_ID"
+          if [ -n "$falta" ]; then
+            echo "::notice::Servidor da voz não publicado: faltam os segredos$falta (passo a passo em ferramentas/VOZ-DO-JOAO.md)."
+            echo "ok=0" >> "$GITHUB_OUTPUT"
+          elif ! printf '%s' "$VOZ_ID" | grep -Eq '^[A-Za-z0-9]{10,40}$'; then
+            echo "::error::VOZ_ELEVENLABS_ID não parece um código de voz da ElevenLabs (só letras e números, sem espaço)."
+            exit 1
+          else
+            echo "ok=1" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.seg.outputs.ok == '1'
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        if: steps.seg.outputs.ok == '1'
+        with:
+          node-version: '22'
+      - name: Testes do servidor (sem rede)
+        if: steps.seg.outputs.ok == '1'
+        run: node ferramentas/testar-servidor-voz.mjs
+      - name: Conferir o endereço workers.dev da conta
+        if: steps.seg.outputs.ok == '1'
+        run: |
+          r=$(curl -s -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/subdomain")
+          sub=$(printf '%s' "$r" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const j=JSON.parse(s);process.stdout.write((j.result&&j.result.subdomain)||"")}catch(e){}})')
+          if [ -z "$sub" ]; then
+            echo "::error::A conta da Cloudflare ainda não tem endereço workers.dev. Abra dash.cloudflare.com → Workers e Pages uma vez (ele cria o endereço) e rode de novo."
+            exit 1
+          fi
+          echo "Endereço da conta: $sub.workers.dev"
+      - name: Publicar na Cloudflare
+        if: steps.seg.outputs.ok == '1'
+        working-directory: servidor-voz
+        run: npx --yes "$WRANGLER" deploy | tee ../publicacao-voz.txt
+      - name: Guardar a chave e a voz no servidor (nunca no código)
+        if: steps.seg.outputs.ok == '1'
+        working-directory: servidor-voz
+        run: |
+          printf '%s' "$VOZ_CHAVE" | npx --yes "$WRANGLER" secret put VOZ_CHAVE
+          printf '%s' "$VOZ_ID" | npx --yes "$WRANGLER" secret put VOZ_ID
+      - name: Conferir o servidor no ar
+        if: steps.seg.outputs.ok == '1'
+        run: |
+          url=$(grep -Eo 'https://jv-voz\.[a-z0-9-]+\.workers\.dev' publicacao-voz.txt | head -1)
+          [ -n "$url" ] || { echo "::error::Não achei o endereço do servidor na publicação."; exit 1; }
+          for i in 1 2 3 4 5 6; do
+            e=$(curl -s -H 'Origin: https://joaovictorteniscoach-cpu.github.io' "$url/estado" || true)
+            printf '%s' "$e" | grep -q '"ativa":true' && break
+            sleep 10
+          done
+          printf '%s' "$e" | grep -q '"ativa":true' || { echo "::error::O servidor respondeu: $e"; exit 1; }
+          echo "::notice::Servidor da voz no ar: $url (este endereço entra em VOZ_PROFESSOR_URL no app do aluno)."
+      - name: Gerar amostra da voz (só ao rodar à mão)
+        if: steps.seg.outputs.ok == '1' && github.event_name == 'workflow_dispatch' && inputs.amostra
+        run: |
+          mkdir -p amostra
+          code=$(curl -s -o amostra/voz-do-joao-amostra.mp3 -w '%{http_code}' \
+            -H "xi-api-key: $VOZ_CHAVE" -H 'Content-Type: application/json' -H 'Accept: audio/mpeg' \
+            -d '{"text":"Bom dia! Como posso te ajudar? Por exemplo: sua aula de amanhã é às 8 e meia.","model_id":"eleven_flash_v2_5","language_code":"pt"}' \
+            "https://api.elevenlabs.io/v1/text-to-speech/$VOZ_ID?output_format=mp3_22050_32")
+          if [ "$code" != "200" ]; then
+            echo "::error::A ElevenLabs recusou a amostra (código $code). Confira a chave, o código da voz e os créditos."
+            exit 1
+          fi
+          echo "Amostra gerada: $(wc -c < amostra/voz-do-joao-amostra.mp3) bytes."
+      - uses: actions/upload-artifact@v4
+        if: steps.seg.outputs.ok == '1' && github.event_name == 'workflow_dispatch' && inputs.amostra
+        with:
+          name: voz-do-joao-amostra
+          path: amostra/voz-do-joao-amostra.mp3
+          retention-days: 1

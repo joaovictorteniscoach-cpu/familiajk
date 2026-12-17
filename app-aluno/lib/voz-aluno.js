@@ -513,13 +513,109 @@ function falarAmostra(texto){
  try{pedacosDaFala(textoFalado(texto)).forEach(p=>w.speechSynthesis.speak(ajustarVoz(new w.SpeechSynthesisUtterance(p))));return true;}catch(e){return false;}
 }
 /* ===== fim da Fala natural ===== */
+/* ===== Voz do João (17/12, pedido do João: "deixar na minha voz") =====
+   Com VOZ_PROFESSOR_URL preenchido no index (servidor em servidor-voz/,
+   passo a passo em ferramentas/VOZ-DO-JOAO.md), as respostas saem na voz do
+   João, feita pela ElevenLabs a partir da gravação dele. Só para aparelho
+   aprovado: o servidor confere o login no Firebase. O texto da resposta vai
+   ao servidor para virar áudio; quem escolhe uma voz do celular em "Voz deste
+   celular" não envia nada. Qualquer falha (sem internet, servidor fora, sem
+   crédito, mais de 5 s de espera) volta na hora para a voz do celular. */
+const VJ_ESPERA=5000,VJ_MAX=600,VJ_SEMPRE=Number.MAX_SAFE_INTEGER;
+const VJ_SILENCIO='data:audio/wav;base64,UklGRsQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YaAAAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICA';
+const NOTA_CELULAR='Só vozes instaladas no celular: o texto não sai do aparelho. No iPhone, dá para baixar uma voz melhor em Ajustes › Acessibilidade › Conteúdo Falado › Vozes.';
+const NOTA_JOAO='Na voz do João, a resposta vai pela internet para virar áudio. Para não enviar nada, escolha uma voz do celular.';
+const vj={fora:0,motivo:'',audio:null,cache:new Map(),pedido:0,destravado:false};
+function urlVozJoao(){let u='';try{u=String(w.VOZ_PROFESSOR_URL||'');}catch(e){}u=u.trim().replace(/\/+$/,'');return /^https:\/\/[a-z0-9.-]+$/i.test(u)?u:'';}
+function vozJoaoLigada(){return !!urlVozJoao()&&Date.now()>=vj.fora;}
+/* Voz do João = primeira opção do seletor; uma voz do celular escolhida (e
+   instalada neste aparelho) fica com a do celular. */
+function vozDoCelularEscolhida(){const g=vozGuardada();return !!g&&vozesDoAparelho().some(v=>idDaVoz(v)===g);}
+function querVozJoao(){return vozJoaoLigada()&&!vozDoCelularEscolhida();}
+function audioJoao(){if(!vj.audio){try{vj.audio=new Audio();vj.audio.preload='auto';vj.audio.setAttribute('playsinline','');}catch(e){vj.audio=null;}}return vj.audio;}
+/* iPhone: o som só toca se o app "tocar algo" durante um toque da pessoa.
+   No primeiro toque no assistente, um silêncio curtinho libera o tocador. */
+function destravarAudio(){
+ if(!urlVozJoao()||vj.destravado)return;
+ const a=audioJoao();if(!a)return;
+ try{a.src=VJ_SILENCIO;vj.destravado=true;const p=a.play();if(p&&p.catch)p.catch(e=>{if(e&&e.name==='NotAllowedError')vj.destravado=false;});}catch(e){vj.destravado=false;}
+}
+function audioJoaoTocando(){const a=vj.audio;return !!(a&&!a.paused&&!a.ended&&a.src!==VJ_SILENCIO);}
+function pararAudioJoao(){if(audioJoaoTocando())try{vj.audio.pause();}catch(e){}}
+/* Falha que não passa sozinha (servidor desligado, sem crédito, aparelho não
+   aprovado, limite do dia): voz do celular até abrir o app de novo. Falha de
+   rede ou demora: tenta de novo em 2 minutos. */
+function marcarFalhaJoao(e){
+ const m=String((e&&e.message)||'');vj.motivo=m;
+ vj.fora=/^(desligada|sem-credito|chave-recusada|nao-aprovado|login|limite-aluno|limite-dia|origem|texto|caminho)$/.test(m)?VJ_SEMPRE:Date.now()+2*60000;
+ const sel=porId('va-voz');if(sel)pintarVozes(sel);
+}
+async function audioDaFrase(txt){
+ if(vj.cache.has(txt))return vj.cache.get(txt);
+ const fb=w.firebase,u=fb&&fb.auth&&fb.auth().currentUser;
+ if(!u)throw new Error('login');
+ const tok=await u.getIdToken();
+ const r=await fetch(urlVozJoao()+'/falar',{method:'POST',headers:{'Authorization':'Bearer '+tok,'Content-Type':'application/json'},body:JSON.stringify({texto:txt}),credentials:'omit',cache:'no-store'});
+ if(!r.ok){let m='';try{m=(await r.json()).erro||'';}catch(x){}throw new Error(m||('http-'+r.status));}
+ const b=await r.blob();if(!b.size)throw new Error('vazio');
+ const url=URL.createObjectURL(b);
+ vj.cache.set(txt,url);
+ if(vj.cache.size>30){const [k,v]=vj.cache.entries().next().value;vj.cache.delete(k);try{URL.revokeObjectURL(v);}catch(e){}}
+ return url;
+}
+/* forcar = amostra do seletor: toca mesmo com a leitura desligada. */
+function falarComJoao(texto,forcar){
+ calarFala();
+ const n=++vj.pedido,txt=textoFalado(texto);
+ if(!txt)return;
+ if(txt.length>VJ_MAX||navigator.onLine===false){falarNoCelular(texto,forcar);return;}
+ let acabou=false;
+ const desistir=()=>{if(acabou||n!==vj.pedido)return;acabou=true;falarNoCelular(texto,forcar);};
+ const relogio=setTimeout(()=>{if(acabou)return;vj.fora=Date.now()+2*60000;vj.motivo='demora';desistir();},VJ_ESPERA);
+ audioDaFrase(txt).then(url=>{
+  clearTimeout(relogio);
+  if(acabou||n!==vj.pedido)return;acabou=true;
+  const tocar=()=>{
+   filaFala=null;
+   if(n!==vj.pedido||st.rec||(!forcar&&(!st.aberto||!st.ouvir)))return;
+   const a=audioJoao();if(!a){falarNoCelular(texto,forcar);return;}
+   try{a.pause();}catch(e){}
+   a.src=url;
+   let p;try{p=a.play();}catch(e){p=Promise.reject(e);}
+   if(p&&p.catch)p.catch(e=>{
+    if(n!==vj.pedido||(e&&e.name==='AbortError'))return;
+    vj.destravado=false;vj.fora=Date.now()+2*60000;vj.motivo='tocar';   // o celular não deixou tocar: volta à voz dele
+    falarNoCelular(texto,forcar);
+   });
+  };
+  const espera=Math.max(0,(st.fimRec||0)+600-Date.now());   // microfone acabou de soltar o som
+  if(espera>0)filaFala=setTimeout(tocar,espera);else tocar();
+ },e=>{clearTimeout(relogio);if(acabou||n!==vj.pedido)return;marcarFalhaJoao(e);desistir();});
+}
+/* Seletor: com a voz do João ligada, a primeira opção é ela. */
+function pintarVozes(sel){
+ if(!sel)return;
+ preencherVozes(sel);
+ const joao=vozJoaoLigada();
+ if(joao&&sel.options[0])sel.options[0].textContent='Voz do João';
+ if(joao&&!vozDoCelularEscolhida())sel.value='';
+ const nota=porId('va-voz-nota');if(nota)nota.textContent=joao?NOTA_JOAO:NOTA_CELULAR;
+}
+/* ===== fim da Voz do João ===== */
 /* O iPhone trava se a fala e o microfone disputam o som ao mesmo tempo:
    não fala enquanto o microfone está ligado, espera o microfone soltar antes
    de responder e espera a fala parar antes de ligar o microfone. */
 let filaFala=null;
-function falando(){try{return !!(w.speechSynthesis&&(w.speechSynthesis.speaking||w.speechSynthesis.pending));}catch(e){return false;}}
-function calarFala(){clearTimeout(filaFala);filaFala=null;try{if(w.speechSynthesis&&falando())w.speechSynthesis.cancel();}catch(e){}}
+function falandoCelular(){try{return !!(w.speechSynthesis&&(w.speechSynthesis.speaking||w.speechSynthesis.pending));}catch(e){return false;}}
+function falando(){return falandoCelular()||audioJoaoTocando();}
+function calarFala(){clearTimeout(filaFala);filaFala=null;vj.pedido++;pararAudioJoao();try{if(w.speechSynthesis&&falandoCelular())w.speechSynthesis.cancel();}catch(e){}}
 function falarResposta(texto){
+ if(!st.ouvir||!st.aberto)return;
+ if(querVozJoao()){falarComJoao(texto,false);return;}
+ falarNoCelular(texto,false);
+}
+function falarNoCelular(texto,forcar){
+ if(forcar){calarFala();falarAmostra(texto);return;}
  if(!st.ouvir||!st.aberto||!w.speechSynthesis||!w.SpeechSynthesisUtterance)return;
  const partes=pedacosDaFala(textoFalado(texto));   // fala de gente, em frases curtas
  const dizer=()=>{
@@ -530,7 +626,8 @@ function falarResposta(texto){
  const espera=Math.max(jaFalava?250:0,(st.fimRec||0)+600-Date.now());   // microfone acabou de soltar o som
  if(espera>0)filaFala=setTimeout(dizer,espera);else dizer();
 }
-function ouvirAmostra(){if(st.rec)return;calarFala();falarAmostra('Olá! É com esta voz que vou te responder. Por exemplo: sua aula de amanhã é às 08:30.');}
+const AMOSTRA_ALUNO='Olá! É com esta voz que vou te responder. Por exemplo: sua aula de amanhã é às 08:30.';
+function ouvirAmostra(){if(st.rec)return;calarFala();if(querVozJoao())falarComJoao(AMOSTRA_ALUNO,true);else falarAmostra(AMOSTRA_ALUNO);}
 function status(t){const s=porId('va-status');if(s)s.textContent=t;}
 /* Escuta com saída garantida: para sozinha 2,5 s depois da última palavra,
    no máximo em 12 s, e se o celular não avisar que parou, o app solta o
@@ -622,7 +719,7 @@ function abrir(){
  const nome=String((eu()&&eu().nome)||'').split(' ')[0];
  const h=new Date().getHours(),saud=h<12?'Bom dia':h<18?'Boa tarde':'Boa noite';
  responder(saud+(nome?', '+nome:'')+'! Como posso te ajudar? Caso tenha alguma dúvida, é só me perguntar.');
- porId('va-ouvir').checked=st.ouvir;preencherVozes(porId('va-voz'));atualizar();
+ porId('va-ouvir').checked=st.ouvir;pintarVozes(porId('va-voz'));atualizar();
  marcarOuvindo();
  status(reconhecimento()?'Toque em “Toque e fale” ou escreva.':'Escreva, ou toque no campo e use o microfone do teclado 🎤.');
 }
@@ -675,10 +772,11 @@ function arrastavel(bt,chave){
 function iniciarVoz(){
  try{if(w.speechSynthesis){w.speechSynthesis.getVoices();}}catch(e){}
  if(!porId('va-painel'))return;
- const arr=arrastavel(porId('va-atalho'),'jv-va-posicao');porId('va-atalho').onclick=()=>{if(!arr.acabouDeArrastar())abrir();};porId('va-fechar').onclick=fechar;porId('va-falar').onclick=ouvir;porId('va-enviar').onclick=enviar;
+ const arr=arrastavel(porId('va-atalho'),'jv-va-posicao');porId('va-atalho').onclick=()=>{if(!arr.acabouDeArrastar()){destravarAudio();abrir();}};porId('va-fechar').onclick=fechar;porId('va-falar').onclick=ouvir;porId('va-enviar').onclick=enviar;
  porId('va-texto').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();enviar();}});
- const selVoz=porId('va-voz');if(selVoz){preencherVozes(selVoz);selVoz.addEventListener('change',()=>{guardarVoz(selVoz.value);ouvirAmostra();});porId('va-voz-ouvir').onclick=ouvirAmostra;try{w.speechSynthesis.addEventListener('voiceschanged',()=>preencherVozes(selVoz));}catch(e){}}
- porId('va-ouvir').addEventListener('change',()=>{st.ouvir=porId('va-ouvir').checked;try{localStorage.setItem('jv-va-ouvir',st.ouvir?'1':'0');}catch(e){}if(!st.ouvir)try{w.speechSynthesis.cancel();}catch(e){}});
+ const selVoz=porId('va-voz');if(selVoz){pintarVozes(selVoz);selVoz.addEventListener('change',()=>{guardarVoz(selVoz.value);ouvirAmostra();});porId('va-voz-ouvir').onclick=ouvirAmostra;try{w.speechSynthesis.addEventListener('voiceschanged',()=>pintarVozes(selVoz));}catch(e){}}
+ porId('va-painel').addEventListener('click',destravarAudio,true);porId('va-texto').addEventListener('keydown',destravarAudio,true);
+ porId('va-ouvir').addEventListener('change',()=>{st.ouvir=porId('va-ouvir').checked;try{localStorage.setItem('jv-va-ouvir',st.ouvir?'1':'0');}catch(e){}if(!st.ouvir)calarFala();});
  porId('va-painel').addEventListener('click',e=>{if(e.target===porId('va-painel'))fechar();});
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&st.aberto)fechar();});
  document.querySelectorAll('.va-ex').forEach(b=>b.addEventListener('click',()=>{porId('va-texto').value=b.textContent.replace(/[“”"]/g,'');enviar();}));
