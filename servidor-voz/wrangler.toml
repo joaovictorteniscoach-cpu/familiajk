@@ -1,0 +1,36 @@
+# Servidor da voz do João (Cloudflare Workers, plano grátis).
+# Publicado pela Action .github/workflows/voz-cloudflare.yml só quando os
+# segredos existem no GitHub. A chave da ElevenLabs fica só na Cloudflare.
+# Passo a passo: ferramentas/VOZ-DO-JOAO.md
+name = "jv-voz"
+main = "voz.js"
+compatibility_date = "2025-06-01"
+workers_dev = true
+preview_urls = false
+
+[vars]
+DB_URL = "https://academia-jv-tenis-default-rtdb.firebaseio.com"
+# Endereços do app do aluno que podem pedir a voz (sem barra no fim).
+ORIGENS = "https://joaovictorteniscoach-cpu.github.io,https://appalunos.netlify.app"
+# Modelo da ElevenLabs: o "flash" é rápido e gasta metade dos créditos.
+# Para mais fidelidade (e o dobro de gasto), troque por eleven_multilingual_v2.
+MODELO = "eleven_flash_v2_5"
+# Limites de áudios NOVOS por dia (frase repetida não conta: sai guardada).
+POR_ALUNO_DIA = "40"
+TOTAL_DIA = "300"
+LIMITE_TEXTO = "600"
+# Ajuste fino da voz (0 a 1): estabilidade maior = mais igual, menos expressiva.
+ESTABILIDADE = "0.5"
+SEMELHANCA = "0.8"
+
+[[durable_objects.bindings]]
+name = "CONTAGEM"
+class_name = "Contagem"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Contagem"]
+
+# Sem registro de pedidos: o pedido leva o login do aparelho e o texto.
+[observability]
+enabled = false

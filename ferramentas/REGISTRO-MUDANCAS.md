@@ -14,6 +14,45 @@ Sem nomes reais de alunos ou de familiares aqui (o repositório é público).
 
 ---
 
+## 2026-12-17 · Claude: voz do João no app do aluno (preparada, desligada) e cópia legada só com quem espera aprovação
+
+Pedido: "Sim falando com minha voz . Sim quero a comparação . As mais criticas".
+Versão **2026-12-17-1**, branch `claude/academia-app-cleanup-ayvphe`.
+
+- **Servidor da voz** (`servidor-voz/`, Worker `jv-voz` na Cloudflare, plano grátis):
+  recebe o texto da resposta, confere no Firebase se o aparelho está aprovado
+  (`aluno_vinculos/<uid>/ativo` lido com o token do próprio aluno), pede o áudio à
+  ElevenLabs com a voz clonada do João e devolve o mp3. Frase repetida sai guardada (não
+  gasta crédito). Limites por dia: 40 por aluno e 300 no total (`wrangler.toml`); falha da
+  ElevenLabs não conta. Chave e voz só como segredos (`VOZ_CHAVE`, `VOZ_ID`), nunca no
+  código; registros da Cloudflare desligados (`observability`). Publicado pela Action
+  `voz-cloudflare` **só quando os 4 segredos existirem**; até lá, nada vai ao ar.
+- **App do aluno** (`voz-aluno.js`, bloco "Voz do João"): só liga com `VOZ_PROFESSOR_URL`
+  preenchido no `index.html` (hoje **vazio = tudo como antes**). Ligado: "Voz do João" vira
+  a primeira opção de "Voz deste celular", com nota de que a resposta vai pela internet;
+  escolher uma voz do celular não envia nada. Reserva: sem resposta em 5 s, sem crédito,
+  chave recusada, sem internet ou texto longo → voz do celular, sem travar.
+  O "Fala natural" não mudou (continua igual nos dois arquivos). Gestão não usa a voz do João
+  (decisão do João: só no app do aluno).
+- **Item crítico de segurança (P0):** a cópia legada `jvtenis-app-aluno` (que qualquer
+  aparelho com login anônimo consegue ler enquanto a regra `etapa3` vale) passa a levar só os
+  alunos que **ainda esperam aprovação** (`publicacaoLegadaEnxuta(pub, aprovados)`,
+  `codigosComAppAprovado`, `gradeLegadaSoPendentes`); horários dos aprovados viram "ocupado"
+  sem nome nem código. Se a Gestão não conseguir ler os vínculos, publica como antes.
+  **Efeito colateral avisado:** aluno já aprovado que trocar de celular vê "Este código já tem
+  um celular aprovado… aguarde o João aprovar" (`codigosComApp` no `entrar()`), em vez de
+  entrar pela cópia aberta. Regras do Firebase não mudaram; `etapa4` continua esperando o João.
+- Privacidade (`app-aluno/privacidade.html` e `site/privacidade.html`): Cloudflare e
+  ElevenLabs citados como serviços usados.
+- Passo a passo do João: `ferramentas/VOZ-DO-JOAO.md` (conta, gravação, chave com limite,
+  segredos, rodar a Action, amostra antes de ligar). `SEGURANCA-P0.md` atualizado.
+- Ainda dependem do João: chave do App Check, liberar a regra `etapa4`, decisão sobre o
+  repositório público.
+- Testes novos (no `validar-pr`): `testar-servidor-voz.mjs` (12), `testar-voz-do-joao-browser.cjs`
+  (8), `testar-legado-so-pendentes-browser.cjs` (6). O servidor também rodou no workerd local.
+
+---
+
 ## 2026-12-16 · Claude: voz mais natural no assistente da Gestão e do aluno (pedido do João)
 
 Pedido: "voz muito mais natural para o botão, tanto para o aluno quanto para a gestão;

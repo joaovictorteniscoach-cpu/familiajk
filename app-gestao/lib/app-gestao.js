@@ -19,7 +19,7 @@ const BOOKKEY='jvtenis-agendamentos';
    É o carimbo da PUBLICAÇÃO, não deste arquivo: os dois apps comparam com o
    mesmo valor na nuvem, então têm de andar iguais mesmo que só um mude.
    Ao publicar, suba os dois — ferramentas/checar-versao.py exige. */
-const VERSAO='2026-12-16-1';
+const VERSAO='2026-12-17-1';
 
 const AVATAR_GESTAO_KEY='jvt-avatar-gestao-v1';
 function carregarAvatarGestao(){
@@ -3088,7 +3088,7 @@ async function publicarSeguro(pub){
    agendamento no dia 10 para quem vence depois. O aparelho ainda não aprovado vê
    "após aprovação" no lugar do valor (valoresOcultos). A situação (pago ou
    pendente) fica, porque é ela que libera ou trava o agendamento. */
-function publicacaoLegadaEnxuta(pub){
+function publicacaoLegadaEnxuta(pub,aprovados){
   const out=Object.assign({},pub);
   out.alunos=(pub.alunos||[]).map(a=>Object.assign({},a,{
     ultimoPago:'',cardLink:'',mfitLink:'',avaliacoes:[],evoMes:[],registros:[],
@@ -3096,7 +3096,42 @@ function publicacaoLegadaEnxuta(pub){
     familia:a.familia?{papel:a.familia.papel}:null
   }));
   out.historico={};
+  /* Só quem ainda espera aprovação (17/12, item crítico da lista do João): o
+     aluno com aparelho aprovado lê tudo pelo bloco privado e sai daqui, com
+     nome, código, saldo e situação. Na grade, as aulas dele viram "ocupado",
+     como na publicação segura. Sem a lista de vínculos (aprovados=null), fica
+     como antes, para ninguém perder o app por falha de leitura. */
+  if(aprovados instanceof Set){
+    out.alunos=out.alunos.filter(a=>!aprovados.has(String(a.codigo||'')));
+    const pend=new Set(out.alunos.map(a=>String(a.codigo||'')).filter(Boolean));
+    out.grade=gradeLegadaSoPendentes(pub.grade,pend);
+    out.chuvas=(pub.chuvas||[]).map(c=>Object.assign({},c,{cods:(Array.isArray(c.cods)?c.cods:[]).filter(x=>pend.has(String(x||'')))})).filter(c=>c.cods.length);
+    out.soPendentes=1;
+    // só os códigos (sem nome): o celular novo de quem já tem app aprovado ouve "aguarde a aprovação", não "código não encontrado"
+    out.codigosComApp=[...aprovados].sort();
+  }
   return out;
+}
+/* A grade da publicação segura (sem nome nem código) mais as aulas de quem
+   ainda espera aprovação, do jeito que o app do aluno junta no aparelho
+   aprovado (juntarGradeSegura). */
+function gradeLegadaSoPendentes(g,pend){
+  g=g||{fixos:[],eventos:[],excecoes:[]};
+  const pub=gradePublicaSegura(g);
+  const mf=(g.fixos||[]).filter(f=>pend.has(String(f.cod||''))),me=(g.eventos||[]).filter(e=>pend.has(String(e.cod||'')));
+  const idsF=new Set(mf.map(x=>x.id)),idsE=new Set(me.map(x=>x.id));
+  return {fixos:pub.fixos.filter(x=>!idsF.has(x.id)).concat(mf),eventos:pub.eventos.filter(x=>!idsE.has(x.id)).concat(me),excecoes:pub.excecoes,duracoes:pub.duracoes};
+}
+/* Códigos dos alunos com aparelho aprovado; null se os vínculos não foram lidos. */
+function codigosComAppAprovado(links){
+  if(typeof VINC_LIDO==='undefined'||!VINC_LIDO)return null;
+  const s=new Set();
+  Object.keys(links||{}).forEach(uid=>{
+    const lk=links[uid];if(!lk||lk.ativo!==true)return;
+    const base=DB.alunos.find(x=>x.id===lk.alunoId)||DB.alunos.find(x=>String(x.codigo||'')===String(lk.codigo||''));
+    if(base&&base.codigo)s.add(String(base.codigo));
+  });
+  return s;
 }
 /* inativo: só quem o João marcou como inativo (arquivado===true). Quem só
    joga torneio ou só aluga a quadra fica sem plano e sem mensalidade, e
@@ -3231,7 +3266,8 @@ async function doPublish(){
       if(!c||!c.data||!c.hora||c.data<dKey(hoje)||c.data>dKey(lim))return;
       pub.grade.eventos.push({id:'k'+c.data+c.hora,data:c.data,hora:c.hora,tipo:'bloqueio'});
     });
-    await cloudSet(PUBKEY,JSON.stringify(publicacaoLegadaEnxuta(pub)));   // legado: retirar quando a migração terminar
+    let aprovados=null;try{aprovados=codigosComAppAprovado(await lerVinculosNuvem());}catch(e){}
+    await cloudSet(PUBKEY,JSON.stringify(publicacaoLegadaEnxuta(pub,aprovados)));   // legado: só quem espera aprovação; sai com a regra final
     try{await publicarSeguro(pub);}catch(e){console.warn('Publicação segura pendente:',e);}
     // Nó público mínimo: só os três preços de grupo, que é tudo o que o site
     // do jvtenis.com.br precisa. Sem ele, o site teria que ler a publicação

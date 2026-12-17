@@ -128,6 +128,8 @@ jobs:
           node ferramentas/testar-cancelado-recriado-browser.cjs
           node ferramentas/testar-voz-aluno-browser.cjs
           node ferramentas/testar-voz-perguntas-browser.cjs
+          node ferramentas/testar-voz-do-joao-browser.cjs
+          node ferramentas/testar-legado-so-pendentes-browser.cjs
           node ferramentas/testar-voz-microfone-browser.cjs
           node ferramentas/testar-voz-arrastar-browser.cjs
           node ferramentas/testar-voz-saudacao-gestao-browser.cjs
@@ -147,6 +149,7 @@ jobs:
           node ferramentas/testar-telas-leves-browser.cjs
           node ferramentas/testar-avisos-celular-browser.cjs
           node ferramentas/testar-servidor-avisos.mjs
+          node ferramentas/testar-servidor-voz.mjs
           node ferramentas/testar-resumo-escritorio-browser.cjs
           node ferramentas/testar-sincronizacao-familiajk.cjs
           node ferramentas/testar-extratos-familiajk.cjs
