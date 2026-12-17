@@ -3099,16 +3099,15 @@ function publicacaoLegadaEnxuta(pub,aprovados){
   /* Só quem ainda espera aprovação (17/12, item crítico da lista do João): o
      aluno com aparelho aprovado lê tudo pelo bloco privado e sai daqui, com
      nome, código, saldo e situação. Na grade, as aulas dele viram "ocupado",
-     como na publicação segura. Sem a lista de vínculos (aprovados=null), fica
-     como antes, para ninguém perder o app por falha de leitura. */
+     como na publicação segura. Nenhuma lista de códigos dos aprovados vai junto
+     (revisão do PR #318). Sem a lista de vínculos (aprovados=null) a função
+     monta a cópia inteira, mas o doPublish nem grava nesse caso. */
   if(aprovados instanceof Set){
     out.alunos=out.alunos.filter(a=>!aprovados.has(String(a.codigo||'')));
     const pend=new Set(out.alunos.map(a=>String(a.codigo||'')).filter(Boolean));
     out.grade=gradeLegadaSoPendentes(pub.grade,pend);
     out.chuvas=(pub.chuvas||[]).map(c=>Object.assign({},c,{cods:(Array.isArray(c.cods)?c.cods:[]).filter(x=>pend.has(String(x||'')))})).filter(c=>c.cods.length);
     out.soPendentes=1;
-    // só os códigos (sem nome): o celular novo de quem já tem app aprovado ouve "aguarde a aprovação", não "código não encontrado"
-    out.codigosComApp=[...aprovados].sort();
   }
   return out;
 }
@@ -3122,9 +3121,19 @@ function gradeLegadaSoPendentes(g,pend){
   const idsF=new Set(mf.map(x=>x.id)),idsE=new Set(me.map(x=>x.id));
   return {fixos:pub.fixos.filter(x=>!idsF.has(x.id)).concat(mf),eventos:pub.eventos.filter(x=>!idsE.has(x.id)).concat(me),excecoes:pub.excecoes,duracoes:pub.duracoes};
 }
-/* Códigos dos alunos com aparelho aprovado; null se os vínculos não foram lidos. */
+/* Uma vez por abertura: a Gestão não leu a lista de aparelhos aprovados e
+   não atualizou a cópia de quem espera aprovação. */
+let _legadoAdiadoAvisado=false;
+function avisarLegadoAdiado(){
+  console.warn('Cópia de quem espera aprovação não atualizada: lista de aparelhos não lida');
+  if(_legadoAdiadoAvisado)return;_legadoAdiadoAvisado=true;
+  try{toast('Não consegui ler os aparelhos aprovados: quem espera aprovação vê os dados de antes até a próxima publicação.');}catch(e){}
+}
+/* Códigos dos alunos com aparelho aprovado; null se os vínculos não foram lidos.
+   Vínculo revogado (ativo:false) não conta: sem outro aparelho aprovado, o aluno
+   volta a ser "espera aprovação", como antes desta mudança. */
 function codigosComAppAprovado(links){
-  if(typeof VINC_LIDO==='undefined'||!VINC_LIDO)return null;
+  if(!links||typeof links!=='object')return null;
   const s=new Set();
   Object.keys(links||{}).forEach(uid=>{
     const lk=links[uid];if(!lk||lk.ativo!==true)return;
@@ -3266,8 +3275,13 @@ async function doPublish(){
       if(!c||!c.data||!c.hora||c.data<dKey(hoje)||c.data>dKey(lim))return;
       pub.grade.eventos.push({id:'k'+c.data+c.hora,data:c.data,hora:c.hora,tipo:'bloqueio'});
     });
-    let aprovados=null;try{aprovados=codigosComAppAprovado(await lerVinculosNuvem());}catch(e){}
-    await cloudSet(PUBKEY,JSON.stringify(publicacaoLegadaEnxuta(pub,aprovados)));   // legado: só quem espera aprovação; sai com a regra final
+    /* Lista de aparelhos lida agora, direto da nuvem (não a guardada): se a
+       leitura falhar, a cópia aberta fica como estava, em vez de voltar a
+       levar todos os alunos (revisão do PR #318). */
+    let aprovados=null;
+    try{const vs=await window.fbDB.ref('jvtenis/'+VINC_KEY).get();aprovados=codigosComAppAprovado(vs.exists()?(vs.val()||{}):{});}catch(e){}
+    if(aprovados)await cloudSet(PUBKEY,JSON.stringify(publicacaoLegadaEnxuta(pub,aprovados)));   // legado: só quem espera aprovação; sai com a regra final
+    else avisarLegadoAdiado();
     try{await publicarSeguro(pub);}catch(e){console.warn('Publicação segura pendente:',e);}
     // Nó público mínimo: só os três preços de grupo, que é tudo o que o site
     // do jvtenis.com.br precisa. Sem ele, o site teria que ler a publicação

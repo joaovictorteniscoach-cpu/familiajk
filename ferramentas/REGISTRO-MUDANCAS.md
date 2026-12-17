@@ -38,10 +38,13 @@ Versão **2026-12-17-1**, branch `claude/academia-app-cleanup-ayvphe`.
   aparelho com login anônimo consegue ler enquanto a regra `etapa3` vale) passa a levar só os
   alunos que **ainda esperam aprovação** (`publicacaoLegadaEnxuta(pub, aprovados)`,
   `codigosComAppAprovado`, `gradeLegadaSoPendentes`); horários dos aprovados viram "ocupado"
-  sem nome nem código. Se a Gestão não conseguir ler os vínculos, publica como antes.
-  **Efeito colateral avisado:** aluno já aprovado que trocar de celular vê "Este código já tem
-  um celular aprovado… aguarde o João aprovar" (`codigosComApp` no `entrar()`), em vez de
-  entrar pela cópia aberta. Regras do Firebase não mudaram; `etapa4` continua esperando o João.
+  sem nome nem código, e nenhuma lista de códigos vai junto. Se a Gestão não conseguir ler
+  os vínculos na hora (leitura direta, não a guardada), **não grava** a cópia aberta (fica a
+  anterior) e avisa uma vez (`avisarLegadoAdiado`); nunca volta a levar todos (revisão do PR
+  #318). Vínculo revogado não conta como aprovado.
+  **Efeito colateral avisado:** aluno já aprovado que trocar de celular vê "Não achei este
+  código. Se você já usa o app em outro celular, este aparelho pediu acesso: aguarde o João
+  aprovar…" (`soPendentes` + `VINCULO_ESTADO` no `entrar()`), em vez de entrar pela cópia aberta. Regras do Firebase não mudaram; `etapa4` continua esperando o João.
 - Privacidade (`app-aluno/privacidade.html` e `site/privacidade.html`): Cloudflare e
   ElevenLabs citados como serviços usados.
 - Passo a passo do João: `ferramentas/VOZ-DO-JOAO.md` (conta, gravação, chave com limite,

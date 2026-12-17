@@ -34,24 +34,23 @@ let count=0;async function check(n,fn){await fn();console.log('✅ '+n);count++;
   const g=await c.newPage(),erros=[];g.on('pageerror',e=>erros.push(e.message));
   await g.clock.setFixedTime(AGORA);
   await g.goto(base+'/app-gestao/',{waitUntil:'load'});await g.waitForFunction(()=>typeof publicacaoLegadaEnxuta==='function'&&typeof DB!=='undefined'&&DB.alunos&&DB.alunos.length===2,null,{timeout:20000});
-  const montar=(lido)=>g.evaluate(({GRADE,lido})=>{
-   VINCULOS={'uid-ap':{codigo:'5501',alunoId:'ap',ativo:true,ts:1},'uid-velho':{codigo:'5502',alunoId:'pe',ativo:false,ts:1}};
-   VINC_LIDO=lido;
+  const VINC={'uid-ap':{codigo:'5501',alunoId:'ap',ativo:true,ts:1},'uid-velho':{codigo:'5502',alunoId:'pe',ativo:false,ts:1}};
+  const montar=(links)=>g.evaluate(({GRADE,links})=>{
    const pub={alunos:DB.alunos.map(alunoPublicado),historico:{x:1},grade:JSON.parse(JSON.stringify(GRADE)),
     chuvas:[{data:'2026-12-10',hora:'08:00',cods:['5501','5502']},{data:'2026-12-11',hora:'08:00',cods:['5501']}],torneio:null};
-   return publicacaoLegadaEnxuta(pub,codigosComAppAprovado(VINCULOS));
-  },{GRADE,lido});
+   return publicacaoLegadaEnxuta(pub,codigosComAppAprovado(links));
+  },{GRADE,links});
 
   let legado;
   await check('aluno com aparelho aprovado sai da cópia aberta; quem espera aprovação fica',async()=>{
-   legado=await montar(true);
+   legado=await montar(VINC);
    assert.deepEqual(legado.alunos.map(a=>a.codigo),['5502']);
    assert.equal(legado.soPendentes,1);
-   const txt=JSON.stringify(Object.assign({},legado,{codigosComApp:null}));
-   assert.ok(!txt.includes('Aprovado de Teste')&&!txt.includes('5501'),'nem nome nem código do aprovado');
+   const txt=JSON.stringify(legado);
+   assert.ok(!txt.includes('Aprovado de Teste')&&!txt.includes('5501'),'nem nome nem código do aprovado, em nenhum lugar da cópia');
+   assert.equal(legado.codigosComApp,undefined,'nenhuma lista de códigos dos aprovados');
    assert.equal(legado.alunos[0].mensalidade,null,'valores continuam fora');
    assert.deepEqual(legado.historico,{});
-   assert.deepEqual(legado.codigosComApp,['5501'],'só o código, para o celular novo saber que é caso de aprovação');
   });
   await check('grade: aulas do aprovado viram "ocupado" sem nome; as do pendente ficam como estavam',async()=>{
    const f1=legado.grade.fixos.find(x=>x.id==='f1'),e1=legado.grade.eventos.find(x=>x.id==='e1');
@@ -63,16 +62,37 @@ let count=0;async function check(n,fn){await fn();console.log('✅ '+n);count++;
    assert.deepEqual(legado.grade.excecoes,[{fixoId:'f1',data:'2026-12-24'}]);
    assert.deepEqual(legado.chuvas,[{data:'2026-12-10',hora:'08:00',cods:['5502']}]);
   });
-  await check('sem a lista de aparelhos (falha de leitura): publica como antes, ninguém perde o app',async()=>{
-   const l=await montar(false);
-   assert.deepEqual(l.alunos.map(a=>a.codigo),['5501','5502']);
-   assert.equal(l.soPendentes,undefined);
-   assert.equal(l.grade.eventos.find(x=>x.id==='e1').cod,'5501');
+  await check('aparelho revogado não conta como aprovado; aprovado com outro aparelho revogado continua fora',async()=>{
+   const soRevogado=await montar({'uid-x':{codigo:'5501',alunoId:'ap',ativo:false,ts:1}});
+   assert.deepEqual(soRevogado.alunos.map(a=>a.codigo),['5501','5502'],'sem aparelho aprovado: volta a ser "espera aprovação", como antes');
+   const trocou=await montar({'uid-perdido':{codigo:'5501',alunoId:'ap',ativo:false,ts:1},'uid-novo':{codigo:'5501',alunoId:'ap',ativo:true,ts:2}});
+   assert.deepEqual(trocou.alunos.map(a=>a.codigo),['5502'],'celular perdido revogado não reabre os dados de quem tem o novo aprovado');
+   assert.ok(!JSON.stringify(trocou).includes('5501'));
+   assert.equal(await g.evaluate(()=>codigosComAppAprovado(null)),null,'sem lista lida: null');
   });
-  await check('a publicação usa a lista de aparelhos aprovados',async()=>{
-   const src=fs.readFileSync(path.join(root,'app-gestao/lib/app-gestao.js'),'utf8');
-   assert.match(src,/aprovados=codigosComAppAprovado\(await lerVinculosNuvem\(\)\)/);
-   assert.match(src,/cloudSet\(PUBKEY,JSON\.stringify\(publicacaoLegadaEnxuta\(pub,aprovados\)\)\)/);
+  await check('publicação: lista lida agora vai reduzida; falha ao ler a lista não grava a cópia aberta (fica a anterior) e avisa',async()=>{
+   const r=await g.evaluate(async VINC=>{
+    const guarda={ehDono,hasCloud,cloudSet,publicarSeguro,toast,fb:window.fbDB,CARREGADO,cloudPending};
+    const escritos=[],avisos=[];let falhar=false;
+    ehDono=()=>true;hasCloud=()=>true;CARREGADO=true;cloudPending=false;
+    cloudSet=async(k,v)=>{escritos.push([k,v]);};publicarSeguro=async()=>{};toast=m=>avisos.push(m);
+    window.fbDB={ref:p=>({get:async()=>{if(falhar&&/aluno_vinculos$/.test(p))throw new Error('sem rede');return {exists:()=>true,val:()=>VINC};},set:async()=>{}})};
+    try{
+     await doPublish();
+     const ok=escritos.find(x=>x[0]===PUBKEY);
+     falhar=true;escritos.length=0;
+     await doPublish();await doPublish();
+     return {ok:ok&&JSON.parse(ok[1]),falhou:escritos.filter(x=>x[0]===PUBKEY).length,avisos};
+    }finally{
+     ehDono=guarda.ehDono;hasCloud=guarda.hasCloud;cloudSet=guarda.cloudSet;publicarSeguro=guarda.publicarSeguro;toast=guarda.toast;
+     window.fbDB=guarda.fb;CARREGADO=guarda.CARREGADO;cloudPending=guarda.cloudPending;
+    }
+   },VINC);
+   assert.ok(r.ok,'com a lista lida, grava a cópia');
+   assert.deepEqual(r.ok.alunos.map(a=>a.codigo),['5502']);assert.equal(r.ok.soPendentes,1);
+   assert.ok(!JSON.stringify(r.ok).includes('5501'));
+   assert.equal(r.falhou,0,'com falha na leitura, não grava nada na cópia aberta');
+   assert.equal(r.avisos.filter(m=>/aparelhos aprovados/.test(m)).length,1,'avisa uma vez só');
   });
   await check('app do aluno com aparelho ainda não aprovado: vê as próprias aulas e o horário do outro como ocupado',async()=>{
    const a=await c.newPage();a.on('pageerror',e=>erros.push(e.message));
@@ -90,23 +110,26 @@ let count=0;async function check(n,fn){await fn();console.log('✅ '+n);count++;
    assert.notEqual(r.outro,'meu');
    assert.notEqual(r.bloq,'livre');
   });
-  await check('celular novo de quem já tem app aprovado: "aguarde o João aprovar", não "código não encontrado"',async()=>{
+  await check('celular novo de quem já tem app aprovado: "este aparelho pediu acesso", sem revelar se o código existe',async()=>{
    const a=await c.newPage();a.on('pageerror',e=>erros.push(e.message));
    await a.goto(base+'/app-aluno/',{waitUntil:'load'});await a.waitForFunction(()=>typeof entrar==='function');
    const r=await a.evaluate(async leg=>{
     carregarMeuNuvem=async()=>{};
     let pediu='pendente';   // o refresh de verdade grava o pedido de acesso deste celular (VINCULO_ESTADO='pendente')
-    refresh=async()=>{if(pediu)VINCULO_ESTADO=pediu;PUB=JSON.parse(JSON.stringify(leg));EU=PUB.alunos.find(x=>x.codigo===MEU.codigo)||null;return true;};
+    let copia=leg;
+    refresh=async()=>{if(pediu)VINCULO_ESTADO=pediu;PUB=JSON.parse(JSON.stringify(copia));EU=PUB.alunos.find(x=>x.codigo===MEU.codigo)||null;return true;};
     const tenta=async cod=>{VINCULO_ESTADO='desconhecido';document.getElementById('code-in').value=cod;await entrar();return document.getElementById('login-err').textContent;};
     const r={aprovado:await tenta('5501'),errado:await tenta('9999')};
     pediu=false;r.semPedido=await tenta('5501');   // pedido não gravado (sem internet): não promete aprovação
     pediu='aprovado-sem-dados';r.chegando=await tenta('5501');   // aprovado agora, Gestão ainda publicando
+    pediu='pendente';copia=Object.assign({},leg,{soPendentes:undefined});r.copiaVelha=await tenta('9999');   // cópia de antes (todos): igual a antes
     return r;
    },legado);
-   assert.match(r.aprovado,/aguarde o João aprovar/);
-   assert.equal(r.errado,'Código não encontrado. Confira com o João.');
-   assert.match(r.semPedido,/Não consegui pedir acesso/);assert.doesNotMatch(r.semPedido,/aguarde/);
+   assert.match(r.aprovado,/este aparelho pediu acesso: aguarde o João aprovar/);
+   assert.equal(r.errado,r.aprovado,'mesma resposta para código errado: a cópia não revela quais códigos existem');
+   assert.equal(r.semPedido,'Código não encontrado. Confira com o João.','sem pedido gravado, não promete aprovação');
    assert.match(r.chegando,/já foi aprovado/);
+   assert.equal(r.copiaVelha,'Código não encontrado. Confira com o João.');
   });
   assert.deepEqual(erros,[]);
   console.log(`\n${count} verificações · cópia aberta só com quem espera aprovação`);

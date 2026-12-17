@@ -26,7 +26,8 @@ Na fase final, o blob legado fecha para alunos e as filas exigem UID vinculado +
 que ainda **não** têm aparelho aprovado (`publicacaoLegadaEnxuta(pub,aprovados)`,
 `codigosComAppAprovado`, `gradeLegadaSoPendentes`). Quem já tem aparelho aprovado sai
 dele (nome, código, saldo, situação) e as aulas dele vão como "ocupado", igual à
-publicação segura. Se a Gestão não conseguir ler os vínculos, publica como antes.
+publicação segura, sem lista de códigos. Se a Gestão não conseguir ler os vínculos na
+hora, não grava o blob legado (fica o anterior) e avisa; nunca volta a abrir todos.
 Efeito: um aluno aprovado que abrir o app num aparelho novo, ainda não aprovado, só
 vê o aviso de aguardar o João (o mesmo que a etapa 4 fará). A regra continua a de
 transição: o que sobra aberto (os pendentes e as filas) só fecha com a etapa 4.

@@ -3182,15 +3182,12 @@ async function entrar(){
     err.textContent='Não consegui acessar os dados. Verifique sua internet.';MEU.codigo=null;return;
   }
   if(!EU){
-    /* Código de quem já tem outro celular aprovado (17/12): a cópia aberta não
-       traz mais os dados dele. O refresh já pediu acesso para este celular (pendente). */
-    if(PUB&&Array.isArray(PUB.codigosComApp)&&PUB.codigosComApp.includes(c)){
-      err.textContent=VINCULO_ESTADO==='pendente'
-        ?'Este código já tem um celular aprovado. Pedimos acesso para este também: aguarde o João aprovar e tente de novo.'
-        :VINCULO_ESTADO==='aprovado-sem-dados'
-        ?'Este aparelho já foi aprovado. Seus dados ainda estão chegando: tente de novo em instantes.'
-        :'Este código já tem um celular aprovado. Não consegui pedir acesso para este agora: confira a internet e tente de novo.';
-      return;
+    /* Desde 17/12 a cópia aberta (soPendentes) só traz quem espera aprovação:
+       quem já usa o app em outro celular não está nela, e ela não diz quais
+       códigos existem. O refresh já pediu acesso para este celular (pendente). */
+    if(PUB&&PUB.soPendentes){
+      if(VINCULO_ESTADO==='aprovado-sem-dados'){err.textContent='Este aparelho já foi aprovado. Seus dados ainda estão chegando: tente de novo em instantes.';return;}
+      if(VINCULO_ESTADO==='pendente'){err.textContent='Não achei este código. Se você já usa o app em outro celular, este aparelho pediu acesso: aguarde o João aprovar. Se não, confira o código com o João.';return;}
     }
     err.textContent='Código não encontrado. Confira com o João.';MEU.codigo=null;return;
   }
