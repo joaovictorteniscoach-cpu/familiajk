@@ -233,6 +233,9 @@ let ESC_FIG = 1;
 let ARO = true;
 let FOTO_FIXA = false;      // desenho em cima da foto da quadra inteira (moldura fixa)             // o aro colorido de quem é quem (a folha não usa: lá o modelo não tem)
 let ROTULOS = [];            // rótulos já colocados, para não empilhar
+// os rótulos são desenhados por último, por cima de setas e bonecos: antes,
+// uma seta desenhada depois cobria o texto e o professor não lia a quadra
+let CAMADA_ROTULOS = [];
 let PECAS = [];              // as peças deste desenho, para um jogador poder
                              // olhar as outras e saber para onde vai bater
 
@@ -756,7 +759,7 @@ function qZona(x, y, larg, alt, rot){
 /* Caminho no chão entre dois pontos, com a curva do exercício. É amostrado em
    pedaços e projetado pedaço a pedaço: uma reta na quadra não é uma reta na
    tela depois da perspectiva, e ligar só as pontas saía torto. */
-function qCaminho(x1, y1, x2, y2, curva, cor, tracejado, marcador){
+function qCaminho(x1, y1, x2, y2, curva, cor, tracejado, marcador, rot){
   var mx = (x1 + x2) / 2, my = (y1 + y2) / 2, dx = x2 - x1, dy = y2 - y1;
   var comp = Math.sqrt(dx * dx + dy * dy) || 1;
   var cx = mx - dy / comp * (curva || 0) * comp * 0.5;
@@ -777,7 +780,17 @@ function qCaminho(x1, y1, x2, y2, curva, cor, tracejado, marcador){
       '" stroke-linecap="round" stroke-linejoin="round"' + tr + ' transform="translate(' + nQ(w * 0.25) + ' ' + nQ(w * 0.35) + ')"/>') +
     '<path d="' + d + '" fill="none" stroke="' + cor + '" stroke-width="' + nQ(w) +
     '" stroke-linecap="round" stroke-linejoin="round"' + tr +
-    ' marker-end="url(#' + marcador + ')"/>';
+    ' marker-end="url(#' + marcador + ')"/>' + nomeDoCaminho(x1, y1, cx, cy, x2, y2, rot, cor);
+}
+
+/* O nome da seta ("1. defesa", "entra e ataca", "cruzado") vai escrito nela,
+   na cor da própria seta: limão para a bola, branco para o deslocamento.
+   Sem ele, quem não montou o exercício não sabe qual seta é qual. */
+function nomeDoCaminho(x1, y1, cx, cy, x2, y2, rot, cor){
+  if (!rot || MINI) return '';
+  var t = 0.55;
+  var p = proj((1-t)*(1-t)*x1 + 2*(1-t)*t*cx + t*t*x2, (1-t)*(1-t)*y1 + 2*(1-t)*t*cy + t*t*y2, 0);
+  return qTexto(p.x, p.y, rot, { fundo:'rgba(9,22,35,.84)', cor:cor });
 }
 
 /* ==========================================================================
@@ -794,9 +807,10 @@ function bate(a, b){
    não serve para nada. Devolve [x, y]. */
 function lugarLivre(x, y, w, h){
   var passo = h * 1.1, lado = w * 0.55, i, j, cand;
-  var desvios = [0, lado, -lado, lado * 2, -lado * 2];
+  // com a letra maior, procura mais longe antes de desistir e empilhar
+  var desvios = [0, lado, -lado, lado * 2, -lado * 2, lado * 3, -lado * 3];
   for (j = 0; j < desvios.length; j++) {
-    for (i = 0; i < 8; i++) {
+    for (i = 0; i < 14; i++) {
       cand = { x:x + desvios[j], y:y + passo * i, w:w, h:h };
       if (dentroDaVista(cand) && !ROTULOS.some(function(r){ return bate(cand, r); })) return [cand.x, cand.y];
       cand = { x:x + desvios[j], y:y - passo * i, w:w, h:h };
@@ -814,7 +828,9 @@ function dentroDaVista(c){
 function qTexto(x, y, txt, op){
   if (MINI) return '';
   op = op || {};
-  var tam = Math.max(VISTA.w * 0.024, Math.min(op.tam || VISTA.w * 0.030, VISTA.w * 0.036));
+  // letra legível no celular: 4% a 5% da largura do desenho (uns 14 a 18 px
+  // na ficha). Antes era 2,4% a 3,6% e o rótulo ficava com uns 10 px.
+  var tam = Math.max(VISTA.w * 0.040, Math.min(op.tam || VISTA.w * 0.044, VISTA.w * 0.050));
   var margem = VISTA.w * 0.012;
   var cabe = VISTA.w - margem * 2;
   var larg = String(txt).length * tam * 0.56 + tam * 0.8;
@@ -829,7 +845,7 @@ function qTexto(x, y, txt, op){
   var cima = Math.max(VISTA.y, Math.min(pos[1], VISTA.y + VISTA.h - alt));
   x = esqX - dx;
   ROTULOS.push({ x:esqX, y:cima, w:larg, h:alt });
-  return '<g>' +
+  CAMADA_ROTULOS.push('<g>' +
     '<rect x="' + nQ(esqX) + '" y="' + nQ(cima) + '" width="' + nQ(larg) + '" height="' + nQ(alt) +
       '" rx="' + nQ(tam * 0.4) + '" fill="' + (op.fundo || CQ.fundoTx) + '" stroke="#E4DDB8" stroke-opacity=".75" stroke-width="' + nQ(tam * 0.07) + '"/>' +
     // textLength manda o navegador caber o texto na largura calculada. Sem isso
@@ -839,7 +855,8 @@ function qTexto(x, y, txt, op){
       (op.cor || CQ.texto) + '" font-size="' + nQ(tam) + '" font-weight="700" textLength="' +
       nQ(Math.max(larg - tam * 0.8, tam)) + '" lengthAdjust="spacingAndGlyphs">' +
       String(txt).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') +
-    '</text></g>';
+    '</text></g>');
+  return '';
 }
 
 /* ==========================================================================
@@ -856,8 +873,8 @@ function qElemento(e){
   if (t === 'zona')   return qZona(e[1], e[2], e[3], e[4], e[5]);
   // Setas de direção no chão; a altura da bola está nas instruções. Não
   // converter uma curva de lob em desvio lateral para fora da quadra.
-  if (t === 'bola')   return qCaminho(e[1], e[2], e[3], e[4], 0, CQ.bola, true, 'seta-bola');
-  if (t === 'mov')    return qCaminho(e[1], e[2], e[3], e[4], e[5], CQ.mov, false, 'seta-mov');
+  if (t === 'bola')   return qCaminho(e[1], e[2], e[3], e[4], 0, CQ.bola, true, 'seta-bola', e[6]);
+  if (t === 'mov')    return qCaminho(e[1], e[2], e[3], e[4], e[5], CQ.mov, false, 'seta-mov', e[6]);
   if (t === 'texto')  { var pt = proj(e[1], e[2], 0); return qTexto(pt.x, pt.y, e[3], {}); }
   if (t === 'marca') {
     var p = proj(e[1], e[2], 0), r = Math.max(0.6, escalaEm(p) * 0.12);
@@ -951,6 +968,7 @@ function svgQuadra(fig, op){
   // rótulo. Sem isso o rótulo caía em cima do aluno — e um desenho com o texto
   // escrito por cima da pessoa não serve para nada.
   ROTULOS = [];
+  CAMADA_ROTULOS = [];
   PECAS = fig.el;
   fig.el.forEach(function(e){
     var t = e[0];
@@ -1007,6 +1025,7 @@ function svgQuadra(fig, op){
         '<image href="' + foto.arq + '" x="0" y="0" width="' + foto.larg + '" height="' + foto.alt +
         '" preserveAspectRatio="none"/>' + antes + (FOTO_FIXA ? '<defs><clipPath id="net-occlusion"><path d="M 34 455 L 1257 455 L 1263 584 L 35 584 Z"/></clipPath></defs><image href="' + foto.arq + '" x="0" y="0" width="' + foto.larg + '" height="' + foto.alt + '" clip-path="url(#net-occlusion)"/>' : '') + depois
       : piso(base) + antes + rede() + depois) +
+    CAMADA_ROTULOS.join('') +
   '</svg>';
 }
 
@@ -1028,13 +1047,15 @@ function marcaPapel(tipo, cor){
 }
 
 function legendaQuadra(){
+  // a legenda diz o que cada marca É, para um professor que nunca viu o app
   return '<div class="qd-leg">' +
+    '<span class="qd-leg-tit">Como ler: quadra vista de trás do aluno, na posição de início do exercício.</span>' +
     '<span>' + marcaPapel('aluno', CQ.aluno) + 'aluno</span>' +
     '<span>' + marcaPapel('prof', CQ.prof) + 'professor</span>' +
     '<span>' + marcaPapel('colega', CQ.colega) + 'colega</span>' +
-    '<span><i class="tr" style="background:' + CQ.bola + '"></i>bola</span>' +
-    '<span><i class="tr" style="background:' + CQ.mov + '"></i>deslocamento</span>' +
+    '<span><i class="tr" style="background:' + CQ.bola + '"></i>caminho da bola</span>' +
+    '<span><i class="tr" style="background:' + CQ.mov + '"></i>caminho do aluno</span>' +
     '<span><i class="cn" style="background:' + CQ.cone + '"></i>cone</span>' +
-    '<span><i class="zn"></i>alvo</span>' +
+    '<span><i class="zn"></i>alvo / zona</span>' +
   '</div>';
 }
