@@ -227,6 +227,7 @@ header.bar{
   font-size:14px;font-weight:800;color:var(--gold-soft);background:var(--deep)}
 .pronta .bt button:active{transform:scale(.95)}
 .pronta[hidden]{display:none}
+.jv-novidade[hidden]{display:none!important}
 
 /* ---------- barra de baixo ---------- */
 .rodape{position:fixed;left:0;right:0;bottom:0;z-index:55;
@@ -703,9 +704,9 @@ header.bar{
   background:linear-gradient(160deg,#E6F27F 0%,#D4FF4F 55%,#D2E657 100%);font-size:9.4pt;line-height:1.28;color:#27313A}
 .ftr-nota b{text-transform:uppercase;letter-spacing:.02em}
 </style>
-<link rel="stylesheet" href="premium.css?v=cadastro-20261208-2">
-<link rel="stylesheet" href="jv-editorial.css?v=cadastro-20261208-2">
-<link rel="stylesheet" href="jv-completa.css?v=cadastro-20261208-2">
+<link rel="stylesheet" href="premium.css?v=temas-20261218-1">
+<link rel="stylesheet" href="jv-editorial.css?v=temas-20261218-1">
+<link rel="stylesheet" href="jv-completa.css?v=temas-20261218-1">
 </head>
 <body>
 
@@ -728,11 +729,11 @@ header.bar{
 </div></section>
 
 <section class="wrap jv-novidade" aria-label="Ficha da apostila em destaque">
-  <a href="?treino=D2-FH-03&v=cadastro-20261208-2" class="jv-novidade-link">
+  <a href="?treino=D2-FH-03&v=temas-20261218-1" class="jv-novidade-link">
     <img src="forehand-jv-realista.png" alt="Forehand de destro em movimento" width="160" height="106">
     <span><small>APOSTILA · TREINO 22 · D2-FH-03</small><strong>Forehand em movimento</strong><span>Imagem, sequência e instruções completas</span></span><b>Ver ficha →</b>
   </a>
-  <div class="jv-novidade-downloads"><a href="?treino=D2-FH-03&amp;v=cadastro-20261208-2">Abra a ficha revisada e use o botão folha para exportar</a></div>
+  <div class="jv-novidade-downloads"><a href="?treino=D2-FH-03&amp;v=temas-20261218-1">Abra a ficha revisada e use o botão folha para exportar</a></div>
 </section>
 <div class="section-label wrap">ESCOLHA O TEMA DO TREINO</div>
 <nav class="tira centro" id="tiraTemas" aria-label="Tema do mês"></nav>
@@ -877,12 +878,12 @@ header.bar{
   </div>
 </div>
 
-<script src="quadra.js?v=cadastro-20261208-2"></script>
-<script src="exercicios.js?v=cadastro-20261208-2"></script>
-<script src="treino22.js?v=cadastro-20261208-2"></script>
-<script src="cenas.js?v=cadastro-20261208-2"></script>
-<script src="revisao145.js?v=cadastro-20261208-2"></script>
-<script src="fichas.js?v=cadastro-20261208-2"></script>
+<script src="quadra.js?v=temas-20261218-1"></script>
+<script src="exercicios.js?v=temas-20261218-1"></script>
+<script src="treino22.js?v=temas-20261218-1"></script>
+<script src="cenas.js?v=temas-20261218-1"></script>
+<script src="revisao145.js?v=temas-20261218-1"></script>
+<script src="fichas.js?v=temas-20261218-1"></script>
 
 <!-- as folhas de treino, montadas só na hora de imprimir -->
 <div id="folhasImp" aria-hidden="true"></div>
@@ -982,7 +983,10 @@ function desenharFoco(){
   el('focoEt').textContent = (t.id === doMes.id ? MESES_NOME[new Date().getMonth()] + ' · foco do mês'
                                                  : t.mesesTx + ' · tema escolhido');
   el('focoTema').textContent = t.nome;
-
+  // o destaque da apostila é uma ficha de forehand: no tema de outro golpe
+  // (backhand, saque…) ele sai, para a tela mostrar só o golpe escolhido
+  var dest = document.querySelector('.jv-novidade');
+  if (dest) dest.hidden = !!F.tema && F.tema !== 'forehand';
 }
 
 function desenharTemas(){
@@ -1748,6 +1752,15 @@ function desenharPlano(){
   el('planoTitulo').textContent = 'Aula · ' + t.nome;
 }
 
+/* Forehand tem só exercício de forehand, backhand só de backhand, saque só de
+   saque: o tema de cada exercício é o golpe que ele treina de verdade. O que
+   serve em qualquer mês (transversal: aquecimento, jogo, fechamento) entra na
+   aula de todo tema, mas nunca no miolo — o bloco "Tema do dia" é só do tema. */
+function entraNoTema(e, temaId, blocoId){
+  if (e.tema.indexOf(temaId) >= 0) return true;
+  return !!e.transv && blocoId !== 'tema';
+}
+
 /* Monta uma aula do tema respeitando os 4 blocos e o tempo disponível.
    Não é mágica: escolhe entre o que passa nos filtros de nível, material e
    formato, e prefere o que o professor já marcou como favorito. O plano sai
@@ -1768,7 +1781,7 @@ function montarLista(minutos, temaId, niveis){
     var teto = Math.max(4, Math.round(minutos * alvo[b.id]));
     var cand = BANCO.filter(function(e){
       if (e.bloco !== b.id) return false;
-      if (e.tema.indexOf(t.id) < 0) return false;
+      if (!entraNoTema(e, t.id, b.id)) return false;
       if (nvs.length && !nvs.some(function(n){ return e.niveis.indexOf(n) >= 0; })) return false;
       if (F.form && e.form.indexOf(F.form) < 0) return false;
       if (F.mat) {
@@ -1780,6 +1793,9 @@ function montarLista(minutos, temaId, niveis){
     // ordem de confiança: favoritos, depois os da apostila, depois os mais longos
     // (mais longo primeiro aproveita melhor o tempo do bloco)
     cand.sort(function(a, b2){
+      // o exercício do próprio tema vem antes do que serve em qualquer mês
+      var dt = (a.tema.indexOf(t.id) >= 0 ? 0 : 1) - (b2.tema.indexOf(t.id) >= 0 ? 0 : 1);
+      if (dt) return dt;
       var fa = (FAV.indexOf(a.id) >= 0 ? 0 : 1) - (FAV.indexOf(b2.id) >= 0 ? 0 : 1);
       if (fa) return fa;
       var ap = (a.fonte === 'apostila' ? 0 : 1) - (b2.fonte === 'apostila' ? 0 : 1);
@@ -1972,7 +1988,7 @@ function candidatos(blocoId){
     if (e.bloco !== blocoId) return false;
     if (dentro.indexOf(e.id) >= 0 && e.id !== TROCANDO) return false;
     if (e.id === TROCANDO) return false;
-    if (e.tema.indexOf(t.id) < 0) return false;
+    if (!entraNoTema(e, t.id, blocoId)) return false;
     if (PLANO.nivel && e.niveis.indexOf(PLANO.nivel) < 0) return false;
     return true;
   });
