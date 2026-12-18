@@ -100,6 +100,23 @@ que um treinador sente falta** quando monta a aula. São 13, e o banco tem
 Nos exercícios de duplas com quatro pessoas no desenho, a folha diz
 **4 (duplas)** em *Nº de jogadores*, em vez de "1 a 4".
 
+### Clássicos das academias brasileiras — 3 exercícios acrescentados
+
+Em dezembro de 2026 o banco foi conferido contra os exercícios que circulam nos
+cursos de capacitação de professores da CBT (bolas e quadras adaptadas, drills
+e jogos de fundo, transição e rede) e nas aulas em grupo das academias. A CBT
+não publica uma lista oficial de exercícios; a comparação foi feita com os
+clássicos desses cursos. Quase todos já estavam aqui: rei da quadra (**T05**),
+volta ao mundo (**T13**), bola viva (**T14**), borboleta (**M15**), oito
+deitado (**D26**), dois contra um (**D27**), equis (**F14**), aranha (**F15**),
+mini-tênis (**M13**) e frontão (**FH15**). Faltavam três, e o banco passou a ter **166**:
+
+| lacuna | o que entrou |
+|---|---|
+| formação de duplas só aparecia como variação | **R28** duplas: formação australiana e em "I" |
+| jogo de trio clássico | **M16** canadense: um contra dois (corredor só para quem joga sozinho) |
+| progressão de bola por cor | **T15** Play and Stay: vermelha, laranja, verde, com passaporte de cor |
+
 ## Como a tela está organizada
 
 **O plano de aula também mostra o desenho.** Cada item do plano traz a

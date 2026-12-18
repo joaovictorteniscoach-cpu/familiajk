@@ -4436,7 +4436,100 @@ const EX = [
   dica:`Se a bola sai longa, o aluno está batendo. Peça para "segurar" a raquete no contato e só empurrar com o passo.`,
   foco:[`Raquete à frente do corpo`, `Sem balanço`, `Passo curto em direção à bola`, `Punho firme no contato`],
   erros:[`Fazer swing`, `Esperar a bola parado`, `Raquete abaixo da altura da bola`],
-  dificultar:[`Bola alimentada com raquete`, `Alvo no quadrado de saque`, `Alternar forehand e backhand sem aviso`] }
+  dificultar:[`Bola alimentada com raquete`, `Alvo no quadrado de saque`, `Alternar forehand e backhand sem aviso`] },
+
+/* ---------- CLÁSSICOS DAS ACADEMIAS BRASILEIRAS ------------------------
+   Conferência de dezembro de 2026 contra o que circula nos cursos de
+   capacitação de professores da CBT (bolas e quadras adaptadas, drills e
+   jogos de fundo, transição e rede) e nas aulas em grupo das academias.
+   Quase todos os clássicos já estavam aqui (rei da quadra, volta ao mundo,
+   bola viva, borboleta, oito, dois contra um, equis, aranha, mini-tênis,
+   frontão). Faltavam três, escritos na linguagem da metodologia:
+   · Formação australiana e em "I" nas duplas → R28
+   · Canadense (um contra dois, corredor só para quem joga sozinho) → M16
+   · Play and Stay com passaporte de cor (vermelha, laranja, verde) → T15 */
+
+{ id:'R28', nome:'Duplas: formação australiana e em "I"', fonte:'banco',
+  tema:['rede'], camada:5, bloco:'tema',
+  niveis:['construcao','ascensao','topo'], min:15, int:'alta',
+  objetivo:`Fechar a devolução cruzada do adversário nas duplas: com o jogador da rede do MESMO lado do sacador, o devolvedor é obrigado a jogar paralelo ou por cima — as bolas que ele menos treina.`,
+  montagem:`Quatro jogadores (o professor completa, se faltar um). Sacador perto da marca central; o parceiro na rede do mesmo lado do sacador, perto da linha central, a uns 3 metros da rede.`,
+  execucao:`Na australiana, o jogador da rede fica do mesmo lado do sacador e fecha a cruzada; o sacador saca e, no mesmo impulso, corre para cobrir o lado que ficou vazio. Na formação em "I", o jogador da rede fica agachado em cima da linha central e, no saque, sai para o lado combinado com sinal nas costas; o sacador vai para o outro. Seis saques em cada lado; depois, pontos valendo.`,
+  prog:{ construcao:`Só a australiana, no lado dos iguais, com devolução cooperativa.`,
+         ascensao:`Australiana nos dois lados; o devolvedor pode tentar o lob.`,
+         topo:`Formação em "I" com sinal nas costas, em pontos valendo.` },
+  erro:`O sacador ficar parado depois do saque: na australiana o lado dele fica vazio, e ele precisa sair para o outro lado no mesmo impulso do saque.`,
+  sucesso:`Em dez saques, sete devoluções obrigadas a sair paralelas ou por cima, com o sacador chegando a tempo no lado vazio.`,
+  mat:['nada'], form:['trio','dupla'],
+  nec:['duplas','saque1','tatica'],
+  fig:{base:'inteira', el:[
+    ['colega',0.9,12.2,'saca','saque'],
+    ['bola',0.9,11.8, -2.4,-5.0, .08, ''],
+    ['aluno',1.4,3.2,'rede do mesmo lado','voleio'],
+    ['prof',-3.0,-11.4,'devolve'],
+    ['bola',-3.0,-11.0, -2.8,9.4, .03, 'só sobra a paralela'],
+    ['mov',0.9,12.0, -2.4,10.6, -.1, 'cobre o lado vazio']
+  ], nota:`Australiana: sacador e parceiro do mesmo lado. A cruzada fica fechada e o sacador corre para cobrir o lado vazio.`},
+  passos:[`Duplas: sacador perto da marca central, parceiro na rede do MESMO lado.`, `O jogador da rede fica perto da linha central, a uns 3 metros da rede, fechando a cruzada.`, `O sacador saca e, no mesmo impulso, corre para cobrir o lado que ficou vazio.`, `Formação em "I": o da rede fica agachado na linha central e sai, no saque, para o lado combinado com sinal nas costas.`, `Seis saques em cada lado; depois, pontos valendo.`],
+  dica:`Use a australiana quando o devolvedor está ganhando pontos com a cruzada, ou no lado em que o saque do aluno é mais fraco. A formação incomoda pela surpresa: guarde a em "I" para os pontos importantes.`,
+  foco:[`Parceiro do mesmo lado, perto da linha central`, `Sacador saindo para o lado vazio logo depois do saque`, `Sinal combinado antes de cada ponto`, `Primeiro voleio no meio ou nos pés`],
+  erros:[`Jogador da rede longe demais da linha central`, `Formação em "I" sem sinal: os dois vão para o mesmo lado`, `Saque aberto, que facilita a paralela`],
+  dificultar:[`Formação em "I" com sinal nas costas`, `Devolvedor liberado para o lob`, `Ponto só vale se o primeiro voleio decidir`] },
+
+{ id:'M16', nome:'Canadense: um contra dois', fonte:'banco',
+  tema:['movimentacao','rede'], camada:5, bloco:'jogo',
+  niveis:['construcao','ascensao','topo'], min:15, int:'alta',
+  objetivo:`Jogar pontos de um contra dois com a regra clássica da canadense: a dupla só pode jogar na quadra de simples, e quem está sozinho pode usar os corredores. O sozinho treina cobrir a quadra e escolher a bola; a dupla treina rede e meio.`,
+  montagem:`Três jogadores. Um sozinho de um lado; a dupla do outro, um no fundo e um na rede. Os corredores de duplas valem só para as bolas de quem está sozinho. Contador de pontos.`,
+  execucao:`Games de 7 pontos. Quem saca é sempre quem tem a vez no rodízio; a dupla mira dentro da quadra de simples e o sozinho pode mirar nos corredores. Bola da dupla no corredor é ponto do sozinho. Acabou o game, roda: cada um joga sozinho um game.`,
+  prog:{ construcao:`Pontos começam com bola do professor para o sozinho; a dupla joga os dois no fundo.`,
+         ascensao:`Dupla em um em cima, um embaixo; pontos começam com saque.`,
+         topo:`Games de 7 pontos com o sozinho começando em 0 a 2; a dupla só pontua de voleio ou smash.` },
+  erro:`O sozinho não voltar para o meio das opções depois de cada bola: contra dois, a quadra abre na segunda batida.`,
+  sucesso:`Quem joga sozinho ganha 3 de cada 10 pontos ou mais; a dupla ganha na rede pelo menos metade dos pontos dela.`,
+  mat:['contador'], form:['trio'],
+  nec:['recuperacao','duplas','tatica'],
+  fig:{base:'inteira', el:[
+    ['aluno',0.4,11.2,'sozinho','prepara'],
+    ['colega',-2.0,-3.4,'','voleio'],
+    ['colega',2.4,-11.0,'','espera'],
+    ['zona',-4.8,-6.6,1.3,9.6,''],
+    ['zona',4.8,-6.6,1.3,9.6,'corredor vale para ele'],
+    ['bola',0.4,10.8, 4.8,-8.0, .06, ''],
+    ['texto',0,13.2,'a dupla joga só na quadra de simples',.5]
+  ], nota:`Canadense: o sozinho pode jogar nos corredores; a dupla precisa acertar a quadra de simples.`},
+  passos:[`Três jogadores: um sozinho de um lado, a dupla do outro (um no fundo, um na rede).`, `A dupla joga só na quadra de simples; o sozinho pode usar os corredores.`, `Bola da dupla no corredor é ponto do sozinho.`, `Games de 7 pontos, com saque de quem tem a vez.`, `Acabou o game, roda: cada um joga sozinho um game.`],
+  dica:`É o formato perfeito para trio: ninguém espera e cada um treina um papel. O corredor do sozinho só aparece depois de uma bola funda no meio — ensine a construir antes de procurar a linha.`,
+  foco:[`Sozinho voltando para o meio das opções`, `Sozinho usando o corredor quando a bola permite`, `Dupla fechando o meio`, `Comunicação da dupla: "minha" e "sua"`],
+  erros:[`Sozinho batendo forte e cedo demais`, `Dupla mirando no corredor, que não vale`, `Jogador da rede da dupla parado`],
+  dificultar:[`Sozinho começa o game perdendo de 0 a 2`, `Dupla só pontua de voleio ou smash`, `Sem segundo saque`] },
+
+{ id:'T15', nome:'Play and Stay: vermelha, laranja, verde', fonte:'banco', transv:true,
+  tema:['movimentacao'], camada:5, bloco:'jogo',
+  niveis:['base','impulso'], min:15, int:'media',
+  objetivo:`Colocar cada criança na bola e na quadra do tamanho dela — vermelha, laranja ou verde, como no Play and Stay da ITF — e só subir de cor quando ela sacar, trocar e pontuar na cor em que está.`,
+  montagem:`Três estações, uma por cor. Vermelha: bola vermelha entre as linhas de saque. Laranja: bola laranja, fundo marcado com cones a 9 metros da rede (18 metros no total), largura de simples. Verde: bola verde na quadra inteira. Um passaporte de papel por criança.`,
+  execucao:`Cada criança joga na estação da sua cor e cumpre o passaporte da cor: troca cooperativa de 10 bolas, 5 saques dentro em 10 e uma partida de 7 pontos com saque dela. Cumpriu os três itens, recebe o carimbo e começa a aula seguinte na cor de cima. Rodízio de adversários a cada partida.`,
+  prog:{ base:`Bola vermelha na mini-quadra; saque por baixo vale.`,
+         impulso:`Bola laranja nos 18 metros, saque por cima; passa para a verde quando sustenta 10 trocas.` },
+  erro:`Subir a criança de cor pela idade ou pela pressa, e não pelo passaporte: com a bola rápida demais ela volta a só rebater, sem trocar nem pontuar.`,
+  sucesso:`Cada criança joga pelo menos duas partidas de 7 pontos na sua cor; quem cumpre os três itens do passaporte sobe de cor na aula seguinte.`,
+  mat:['adaptada','cones','contador'], form:['kids','trio','dupla','particular'],
+  nec:['coordenacao','consistencia','saque1'],
+  kids:`Passaporte de papel com três carimbos por cor. A criança leva para casa e mostra a cor nova.`,
+  fig:{base:'inteira', el:[
+    ['colega',-0.8,-5.4,'','prepara'],
+    ['aluno',0.8,5.6,'','prepara'],
+    ['bola',-0.8,-5.2, 1.9,5.2, .12, 'vermelha'],
+    ['cone',-4.1,9.0,''], ['cone',4.1,9.0,'laranja: 9 m'],
+    ['cone',-4.1,-9.0,''], ['cone',4.1,-9.0,''],
+    ['texto',0,13.1,'verde: quadra inteira',.5]
+  ], nota:`Três quadras numa só: vermelha entre as linhas de saque, laranja com cones a 9 metros da rede, verde na quadra inteira.`},
+  passos:[`Monte três estações: vermelha entre as linhas de saque, laranja com cones a 9 metros da rede, verde na quadra inteira.`, `Cada criança joga na estação da sua cor, com a bola da sua cor.`, `Passaporte da cor: 10 trocas cooperativas, 5 saques dentro em 10 e uma partida de 7 pontos com saque dela.`, `Cumpriu os três itens, ganha o carimbo e começa a próxima aula na cor de cima.`, `Rodízio de adversários a cada partida.`],
+  dica:`Os números do passaporte são da academia, não uma regra oficial: ajuste à turma. O que não muda é o princípio do Play and Stay — a criança saca, troca e pontua desde a primeira aula.`,
+  foco:[`Cada criança na cor certa`, `Saque da própria criança em todo ponto`, `Passaporte preenchido na hora`, `Rodízio de adversários`],
+  erros:[`Professor alimentando a bola no lugar do saque da criança`, `Quadra grande demais para a bola`, `Promover sem os três itens cumpridos`],
+  dificultar:[`Partida de 10 pontos`, `Saque por cima obrigatório na laranja`, `Alvo no fundo da quadra na troca`] }
 
 
 ];

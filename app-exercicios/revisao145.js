@@ -205,4 +205,38 @@ const REVISAO145 = [];
  corrigir('BH9','A bola facilitada vem da cesta.',e=>e.fig.el.push(['prof',3.4,5.2,'cesta','espera']));
  corrigir('S19','O recebedor começa atrás e dá o passo para dentro.',e=>{const a=pecas(e,'aluno')[0];a[1]=3.0;a[2]=12.0;});
  corrigir('F15','Cones com letras: os números ficam para a ordem das posições.',e=>pecas(e,'cone').forEach((c,i)=>c[3]='ABCDE'[i]));
+
+ /* Dez/2026 — revisão das folhas A4. Na folha os bonecos são grandes: quem
+    estava na mesma linha da câmera ficava escondido atrás do outro, e o
+    desenho não mostrava quem fazia o quê. Cada um ganha o seu lugar, sem
+    mudar o exercício; onde faltava gente ou bola, ela entra. */
+ corrigir('F02','Parceiro a 3 m na diagonal, na direção do golpe: os dois aparecem.',e=>{const a=pecas(e,'aluno')[0];a[1]=-1.2;a[2]=11.0;const c=pecas(e,'colega')[0];c[1]=1.6;c[2]=9.0;pecas(e,'bola')[0].splice(1,4,-0.9,10.8,1.3,9.2);});
+ corrigir('M04','Frente a frente, cada um na sua linha de base: um não esconde o outro.',e=>{pecas(e,'colega')[0][2]=-10.8;pecas(e,'mov')[1].splice(1,4,-1.6,-10.8,1.6,-10.8);});
+ corrigir('M09','Parceiro do elástico atrás e ao lado do aluno: os dois aparecem.',e=>{const a=pecas(e,'aluno')[0];a[1]=-0.6;a[2]=10.2;const p=pecas(e,'prof')[0];p[1]=-2.6;p[2]=11.6;const m=pecas(e,'mov');m[0].splice(1,4,-0.4,10.2,1.6,10.2);m[1].splice(1,4,1.6,10.5,-0.2,10.5);pecas(e,'texto')[0].splice(1,2,-2.6,12.9);});
+ corrigir('D16','Professor fora da linha do aluno.',e=>{const p=pecas(e,'prof')[0];p[1]=-2.0;p[2]=-4.4;pecas(e,'bola')[0].splice(1,2,-2.0,-4.2);});
+ corrigir('R03','Professor fora da linha do aluno.',e=>{const p=pecas(e,'prof')[0];p[1]=-2.0;p[2]=-3.4;pecas(e,'bola')[0].splice(1,2,-2.0,-3.2);});
+ corrigir('R09','Voleio de reflexo na diagonal: os dois aparecem.',e=>{const a=pecas(e,'aluno')[0];a[1]=1.0;a[2]=2.2;const c=pecas(e,'colega')[0];c[1]=-1.2;c[2]=-2.4;const b=pecas(e,'bola');b[0].splice(1,4,-1.2,-2.2,0.9,1.8);b[1].splice(1,4,0.9,1.9,-1.1,-2.0);});
+ corrigir('R27','Professor fora da linha do aluno.',e=>{const a=pecas(e,'aluno')[0];a[1]=0.6;const p=pecas(e,'prof')[0];p[1]=-1.4;p[2]=-2.6;const b=pecas(e,'bola');b[0].splice(1,4,-1.4,-2.4,0.9,2.0);b[1].splice(1,4,0.9,2.0,-1.2,-2.2);});
+ corrigir('R13','Os dois lado a lado, olhando a quadra.',e=>{const p=pecas(e,'prof')[0];p[1]=-2.2;p[2]=7.2;p[5]='costas';pecas(e,'aluno')[0][1]=0.4;});
+ corrigir('R04','Recuo na diagonal e professor fora da linha do aluno.',e=>{const a=pecas(e,'aluno')[0];a[1]=0.4;const p=pecas(e,'prof')[0];p[1]=-1.8;p[2]=-2.8;pecas(e,'bola')[0].splice(1,4,-1.8,-2.6,2.2,7.6);pecas(e,'mov')[0].splice(1,4,0.4,2.8,2.0,6.4);const k=pecas(e,'marca')[0];k[1]=2.2;k[2]=6.0;});
+ corrigir('R22','Recuo na diagonal: o boneco do smash não cobre o da rede.',e=>{pecas(e,'mov')[0].splice(1,4,0.6,3.0,2.2,5.8);const b=pecas(e,'bola');b[0].splice(3,2,2.2,6.2);b[1].splice(1,2,2.2,5.8);});
+ corrigir('R26','Smash é golpe por cima da cabeça; recuo na diagonal.',e=>{pecas(e,'aluno')[0][4]='saque';pecas(e,'mov')[0].splice(3,2,2.2,7.0);pecas(e,'bola')[0].splice(3,2,2.3,7.4);});
+ corrigir('R01','Approach, avanço e split em lugares diferentes da quadra: as três posições aparecem.',e=>{const b=pecas(e,'bola'),m=pecas(e,'mov');b[0].splice(3,2,-0.4,6.0);m[0].splice(1,4,0,11,-0.4,6.2);b[1].splice(1,4,-0.4,6.0,-3.0,-9.4);m[1].splice(1,4,-0.4,6.0,-2.0,2.6);pecas(e,'cone')[0].splice(1,2,-1.4,4.2);});
+ corrigir('R06','Cortina: a dupla anda junta um passo e meio; as setas bastam.',e=>{const m=pecas(e,'mov');m[0].splice(1,4,-1.8,3.0,-0.3,3.0);m[1].splice(1,4,1.8,3.0,3.3,3.0);});
+ corrigir('R08','A bola curta sai do professor; A entra, ataca e sobe; B resolve.',e=>{const p=pecas(e,'prof')[0];p[1]=-4.8;p[2]=-1.6;const a=pecas(e,'aluno')[0];a[1]=0.4;a[2]=11.0;const c=pecas(e,'colega')[0];c[1]=2.0;c[2]=-10.2;pecas(e,'bola')[0].splice(1,2,2.0,-9.8);e.fig.el=e.fig.el.filter(x=>x[0]!=='mov');e.fig.el.push(['bola',-4.6,-1.4,-0.6,6.2,0.1,''],['mov',0.4,10.8,-0.4,6.6,0,''],['bola',-0.6,6.2,1.8,-9.6,0,''],['mov',-0.4,6.4,-1.4,2.8,0,'']);});
+ corrigir('R19','Cada rótulo uma vez: o alvo já diz para onde vai cada bola.',e=>{const b=pecas(e,'bola');b[2][6]='';b[3][6]='';});
+ corrigir('FH5','Três soluções em lugares diferentes: recua na diagonal para trás, sobe na diagonal para a frente.',e=>{const a=pecas(e,'aluno')[0];a[1]=2.4;a[2]=9.8;pecas(e,'bola')[0].splice(3,2,2.4,8.2);const m=pecas(e,'mov');m[0].splice(1,4,2.4,10.0,3.8,12.4);m[1].splice(1,4,2.4,9.6,1.0,7.2);});
+ corrigir('BH3','Três soluções em lugares diferentes: recua na diagonal para trás, sobe na diagonal para a frente.',e=>{const a=pecas(e,'aluno')[0];a[1]=-2.4;a[2]=10.0;pecas(e,'bola')[0].splice(3,2,-2.4,8.4);const m=pecas(e,'mov');m[0].splice(1,4,-2.4,10.2,-3.8,12.4);m[1].splice(1,4,-2.4,9.8,-1.0,7.4);});
+ corrigir('S21','Sacador e o lugar aonde ele chega afastados: os dois aparecem.',e=>{pecas(e,'colega')[0][1]=2.6;pecas(e,'mov')[0].splice(1,4,2.6,-11.6,-0.4,-5.6);pecas(e,'bola')[0].splice(3,2,-0.4,-5.8);pecas(e,'zona')[0][1]=-0.4;});
+ corrigir('FH21','Professor fora da linha do aluno, mandando a bola de lado.',e=>{const p=pecas(e,'prof')[0];p[1]=-1.2;p[2]=4.4;pecas(e,'bola')[0].splice(1,2,-1.0,4.6);});
+ for(const id of ['T07','T08'])corrigir(id,'Jogo de turma: as setas mostram o caminho, sem repetir o boneco.',e=>{e.fig.semPassos=true;});
+ corrigir('R02','Entrada na diagonal: a posição do approach não esconde a de partida.',e=>{const a=pecas(e,'aluno')[0];a[1]=-1.2;a[2]=10.8;pecas(e,'mov')[0].splice(1,4,-1.2,10.6,0.6,7.8);});
+ corrigir('BH15','Professor fora da linha do aluno.',e=>{const p=pecas(e,'prof')[0];p[1]=0.6;p[2]=-2.4;pecas(e,'bola')[0].splice(1,2,0.6,-2.2);});
+ corrigir('BH16','Depois da deixada, o jogador fecha para o meio.',e=>{pecas(e,'mov')[1].splice(3,2,0.6,3.2);});
+ corrigir('M04','Um rótulo por ideia: a seta já diz que ele espelha.',e=>{pecas(e,'colega')[0][3]='';});
+ corrigir('M09','Nota geral no meio da quadra, longe dos bonecos.',e=>{pecas(e,'texto')[0].splice(1,2,0,7.0);});
+ // Peças que ficavam fora da foto da quadra abriam uma faixa lisa ao lado dela.
+ corrigir('FH8','Cone dentro da foto da quadra.',e=>{const c=pecas(e,'cone').find(c=>c[1]>5);if(c){c[1]=4.5;c[2]=10.6;}});
+ corrigir('F13','Cone do celular dentro da foto da quadra.',e=>{const c=pecas(e,'cone').find(c=>c[1]<-5);if(c)c[1]=-4.8;});
+ corrigir('BH5','Bola larga dentro da foto da quadra.',e=>{const b=pecas(e,'bola')[0];b[3]=-4.6;const m=pecas(e,'marca')[0];if(m)m[1]=-4.6;});
 })();

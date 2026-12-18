@@ -625,6 +625,16 @@ header.bar{
 .ft-corpo{flex:0 0 auto;display:grid;grid-template-columns:61.5% 1fr;gap:4.4mm;padding:4.6mm 8mm 0;align-items:stretch}
 .ft-qd{border-radius:3mm;overflow:hidden;align-self:start;box-shadow:0 .6mm 2.4mm rgba(0,0,0,.18)}
 .ft-qd svg{display:block;width:100%;height:auto}
+/* a legenda do desenho, numa faixa embaixo da quadra */
+.ft-leg{display:flex;flex-wrap:wrap;align-items:center;gap:1.2mm 3.6mm;background:#0B0E0D;color:#E9ECEE;
+  padding:1.7mm 3mm;font-weight:600;font-size:8.2pt;line-height:1.1;letter-spacing:.01em}
+.ft-leg span{display:inline-flex;align-items:center;gap:1.4mm;white-space:nowrap}
+.ft-leg .ft-leg-tit{color:#D4FF4F;font-weight:700;text-transform:uppercase;letter-spacing:.06em}
+.ft-leg .ft-leg-v{margin-left:auto;color:#AEB6BC;font-style:italic}
+.ft-leg i.tr{display:inline-block;width:8mm;height:.9mm;border-radius:.45mm}
+.ft-leg i.zn{display:inline-block;width:4.2mm;height:3mm;border:.3mm dashed #D8B45C;background:rgba(216,180,92,.28);border-radius:.4mm}
+.ft-leg b{display:inline-flex;align-items:center;justify-content:center;width:3.9mm;height:3.9mm;border-radius:50%;
+  color:#10140F;font-weight:900;font-size:7.4pt;margin-right:-.4mm}
 .ft-qd svg text{font-family:"JV Cond","Arial Narrow",sans-serif!important;font-weight:700;
   text-transform:uppercase;letter-spacing:.02em}
 .ft-lado{display:flex;flex-direction:column;gap:3.6mm;min-height:0}
@@ -704,9 +714,9 @@ header.bar{
   background:linear-gradient(160deg,#E6F27F 0%,#D4FF4F 55%,#D2E657 100%);font-size:9.4pt;line-height:1.28;color:#27313A}
 .ftr-nota b{text-transform:uppercase;letter-spacing:.02em}
 </style>
-<link rel="stylesheet" href="premium.css?v=poses-20261218-1">
-<link rel="stylesheet" href="jv-editorial.css?v=poses-20261218-1">
-<link rel="stylesheet" href="jv-completa.css?v=poses-20261218-1">
+<link rel="stylesheet" href="premium.css?v=folhas-20261218-1">
+<link rel="stylesheet" href="jv-editorial.css?v=folhas-20261218-1">
+<link rel="stylesheet" href="jv-completa.css?v=folhas-20261218-1">
 </head>
 <body>
 
@@ -729,11 +739,11 @@ header.bar{
 </div></section>
 
 <section class="wrap jv-novidade" aria-label="Ficha da apostila em destaque">
-  <a href="?treino=D2-FH-03&v=poses-20261218-1" class="jv-novidade-link">
+  <a href="?treino=D2-FH-03&v=folhas-20261218-1" class="jv-novidade-link">
     <img src="forehand-jv-realista.png" alt="Forehand de destro em movimento" width="160" height="106">
     <span><small>APOSTILA · TREINO 22 · D2-FH-03</small><strong>Forehand em movimento</strong><span>Imagem, sequência e instruções completas</span></span><b>Ver ficha →</b>
   </a>
-  <div class="jv-novidade-downloads"><a href="?treino=D2-FH-03&amp;v=poses-20261218-1">Abra a ficha revisada e use o botão folha para exportar</a></div>
+  <div class="jv-novidade-downloads"><a href="?treino=D2-FH-03&amp;v=folhas-20261218-1">Abra a ficha revisada e use o botão folha para exportar</a></div>
 </section>
 <div class="section-label wrap">ESCOLHA O TEMA DO TREINO</div>
 <nav class="tira centro" id="tiraTemas" aria-label="Tema do mês"></nav>
@@ -878,12 +888,12 @@ header.bar{
   </div>
 </div>
 
-<script src="quadra.js?v=poses-20261218-1"></script>
-<script src="exercicios.js?v=poses-20261218-1"></script>
-<script src="treino22.js?v=poses-20261218-1"></script>
-<script src="cenas.js?v=poses-20261218-1"></script>
-<script src="revisao145.js?v=poses-20261218-1"></script>
-<script src="fichas.js?v=poses-20261218-1"></script>
+<script src="quadra.js?v=folhas-20261218-1"></script>
+<script src="exercicios.js?v=folhas-20261218-1"></script>
+<script src="treino22.js?v=folhas-20261218-1"></script>
+<script src="cenas.js?v=folhas-20261218-1"></script>
+<script src="revisao145.js?v=folhas-20261218-1"></script>
+<script src="fichas.js?v=folhas-20261218-1"></script>
 
 <!-- as folhas de treino, montadas só na hora de imprimir -->
 <div id="folhasImp" aria-hidden="true"></div>
@@ -1283,7 +1293,7 @@ function folhaTreino(e, minutos, nivelSel, pagina){
     '</div>' +
 
     '<div class="ft-corpo">' +
-      '<div class="ft-qd">' + svgQuadra(e.fig, { inteira:true, escalaFig:2.3, aro:false }) + '</div>' +
+      '<div class="ft-qd">' + svgQuadra(e.fig, { inteira:true, escalaFig:2.3, aro:false, letra:0.85 }) + legendaFolha(e.fig) + '</div>' +
       '<div class="ft-lado">' +
         '<div class="ft-aplicar"><h3>Como aplicar</h3><ol>' +
           (e.passos || []).slice(0, 6).map(function(x, i){
