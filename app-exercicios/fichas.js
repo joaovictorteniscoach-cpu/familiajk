@@ -135,13 +135,23 @@ function fichaEditorial(e,focos){
 }
 function folhaComplemento(e,minutos){
  if(e.id === "D2-FH-03") return folhaInstrucoes22(e,minutos);
- var ad=adaptacoesDaFicha(e),t=tema(e.tema[0]);
+ var ad=adaptacoesDaFicha(e),v=visualDaFicha(e),comFoto=!!(v&&v.src);
+ var objetivo=painelEditorial('Objetivo completo','<p>'+esc(e.objetivo)+'</p>')+painelEditorial('Montagem','<p>'+esc(e.montagem)+'</p>');
+ /* Com foto de referência, a foto fica ao lado do texto e os quadros curtos
+    (materiais, tags e frase) passam para a folha de orientações. */
+ var abertura=comFoto?'<div class="jv-foto-lado"><img src="'+esc(v.src)+'" alt="'+esc(v.alt)+'" decoding="async"><div class="jv-foto-lado-txt">'+
+   painelEditorial('Referência do golpe','<p>'+esc(v.legenda)+'</p><p>'+esc(v.cue)+'</p>')+objetivo+'</div></div>':objetivo;
  return '<section class="ft ft-complemento"><header><span>JV TÊNIS · FICHA COMPLETA</span><h1>'+esc(e.id)+' · '+esc(e.nome)+'</h1><p>Instruções e adaptações · '+esc(minutos||e.min)+' min · '+esc(niveisDaFicha(e))+' · '+esc(camada(e.camada).nome)+' · Intensidade '+esc({baixa:'Baixa',media:'Média',alta:'Alta'}[e.int])+'</p></header>'+sequenciaDaFicha(e)+
- '<div class="jv-papel-dados">'+painelEditorial('Objetivo completo','<p>'+esc(e.objetivo)+'</p>')+painelEditorial('Montagem','<p>'+esc(e.montagem)+'</p>')+fotoDaFicha(e,'jv-papel-foto')+painelEditorial('Execução e aplicação em jogo','<p>'+esc(e.execucao)+'</p>'+(e.aplicacaoJogo?'<p>'+esc(e.aplicacaoJogo)+'</p>':''))+
+ '<div class="jv-papel-dados">'+abertura+painelEditorial('Execução e aplicação em jogo','<p>'+esc(e.execucao)+'</p>'+(e.aplicacaoJogo?'<p>'+esc(e.aplicacaoJogo)+'</p>':''))+
  '<div class="jv-coach">'+painelEditorial('Como facilitar',ad.facilitar)+painelEditorial('Variações por nível',ad.variacoes)+'</div>'+
- painelEditorial('Materiais e formatos','<p>'+esc(e.mat.map(function(id){var v=material(id);return v?v.nome:id;}).join(' · '))+'</p><p>'+esc(e.form.map(function(id){var v=formato(id);return v?v.nome:id;}).join(' · '))+'</p>')+
- painelEditorial('Tags','<p>'+esc(e.tema.concat(e.nec).join(' · '))+'</p>')+painelEditorial('Frase pedagógica','<p>“'+esc(e.frasePedagogica||(t?t.frase:bloco(e.bloco).desc))+'”</p>')+painelEditorial('Funcionou se','<p>'+esc(e.sucesso)+'</p>','jv-sucesso')+'</div></section>';
+ (comFoto?'':quadrosCurtos(e))+painelEditorial('Funcionou se','<p>'+esc(e.sucesso)+'</p>','jv-sucesso')+'</div></section>';
 }
+function quadrosCurtos(e){
+ var t=tema(e.tema[0]);
+ return painelEditorial('Materiais e formatos','<p>'+esc(e.mat.map(function(id){var v=material(id);return v?v.nome:id;}).join(' · '))+'</p><p>'+esc(e.form.map(function(id){var v=formato(id);return v?v.nome:id;}).join(' · '))+'</p>')+
+ painelEditorial('Tags','<p>'+esc(e.tema.concat(e.nec).join(' · '))+'</p>')+painelEditorial('Frase pedagógica','<p>“'+esc(e.frasePedagogica||(t?t.frase:bloco(e.bloco).desc))+'”</p>');
+}
+function temFotoNaFicha(e){var v=visualDaFicha(e);return !!(v&&v.src)&&e.id!=='D2-FH-03';}
 
 function folhaOrientacoes(e){
  return '<section class="ft ft-complemento"><header><span>JV TÊNIS · ORIENTAÇÕES COMPLETAS</span><h1>'+esc(e.id)+' · '+esc(e.nome)+'</h1><p>Foco, observações técnicas e progressões</p></header><div class="jv-papel-dados">'+
@@ -149,14 +159,14 @@ function folhaOrientacoes(e){
  painelEditorial('Erro principal a observar','<p>'+esc(e.erro)+'</p>')+
  painelEditorial('Erros mais comuns',listaEditorial(e.erros))+
  painelEditorial('Como dificultar',listaEditorial(e.dificultar))+
- painelEditorial('Dica JV','<p>'+esc(e.dica)+'</p>','jv-dica')+'</div></section>';
+ painelEditorial('Dica JV','<p>'+esc(e.dica)+'</p>','jv-dica')+(temFotoNaFicha(e)?quadrosCurtos(e):'')+'</div></section>';
 }
 // Se a síntese da primeira folha encurta uma orientação, acrescente o texto
 // integral. O conteúdo pedagógico não é perdido para caber na página.
 function paginasTreino(e,minutos,nivelSel,pagina){
  var paginas=[folhaTreino(e,minutos,nivelSel,pagina),folhaComplemento(e,minutos)];
  var html=paginas.join(''),orientacoes=[e.erro,e.dica].concat(e.foco,e.erros,e.dificultar);
- if(orientacoes.some(s=>!html.includes(esc(s))))paginas.push(folhaOrientacoes(e));
+ if(temFotoNaFicha(e)||orientacoes.some(s=>!html.includes(esc(s))))paginas.push(folhaOrientacoes(e));
  return paginas;
 }
 

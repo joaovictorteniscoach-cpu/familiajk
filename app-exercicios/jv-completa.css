@@ -149,3 +149,12 @@
 .qd-leg .qd-leg-n{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;background:#D8B45C;color:#10140F;font-size:11px;font-weight:900;margin-right:2px}
 .qd-leg i.tr.tracejado{height:4px}
 }
+
+/* Folha 2 com foto de referência: a foto fica ao lado do texto e tudo cabe no A4. */
+.ft-complemento .jv-papel-dados{grid-template-columns:minmax(0,1fr)}
+.ft-complemento .jv-foto-lado{display:grid;grid-template-columns:84mm minmax(0,1fr);gap:2.4mm;align-items:start;break-inside:avoid}
+.ft-complemento .jv-foto-lado>img{display:block;width:84mm;height:auto;border-radius:2mm}
+.ft-complemento .jv-foto-lado-txt{display:grid;gap:2mm;min-width:0}
+/* Treino 22, folha ilustrada: foto menor para os quadros de texto não serem espremidos. */
+.ft-ilustrada22 .jv-papel-foto{width:138mm}
+.ft-ilustrada22>section{flex-shrink:0}

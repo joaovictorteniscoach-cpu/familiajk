@@ -235,12 +235,14 @@ let PROP = 0;            // proporcao pedida (largura/altura); 0 = a do padrao
    o boneco sai em ESCALA DE LEITURA, maior que o real, como em toda folha de
    treino impressa. Só a folha usa isto; a tela continua em escala real. */
 let ESC_FIG = 1;
+let LETRA = 1;              // tamanho da letra dos rótulos (a folha A4 usa um pouco menor: lá a quadra é grande)
 let ARO = true;
 let FOTO_FIXA = false;      // desenho em cima da foto da quadra inteira (moldura fixa)             // o aro colorido de quem é quem (a folha não usa: lá o modelo não tem)
 let ROTULOS = [];            // rótulos já colocados, para não empilhar
 // os rótulos são desenhados por último, por cima de setas e bonecos: antes,
 // uma seta desenhada depois cobria o texto e o professor não lia a quadra
 let CAMADA_ROTULOS = [];
+let DONO_DO_PASSO = null;     // de onde saiu o atleta que este boneco de passo repete
 let PECAS = [];              // as peças deste desenho, para um jogador poder
                              // olhar as outras e saber para onde vai bater
 
@@ -596,7 +598,10 @@ function vistaDoJogador(x, y, tipo){
     });
   }
   if (destino === null) {
-    var parceiros=PECAS.filter(e=>['aluno','colega','prof'].includes(e[0])&&((e[1]-x)**2+(e[2]-y)**2)>.1);
+    // a outra posição do MESMO atleta não é parceiro: o boneco do passo 2
+    // olhava para o passo 1 e saía de frente, como se fosse outra pessoa
+    var parceiros=PECAS.filter(e=>['aluno','colega','prof'].includes(e[0])&&((e[1]-x)**2+(e[2]-y)**2)>.1&&
+      !(DONO_DO_PASSO&&Math.abs(e[1]-DONO_DO_PASSO[0])<.001&&Math.abs(e[2]-DONO_DO_PASSO[1])<.001));
     var opostos=parceiros.filter(e=>e[2]*y<0),perto=Infinity;
     (opostos.length?opostos:(parceiros.length===1?parceiros:[])).forEach(function(e){
       var d=(e[1]-x)**2+(e[2]-y)**2;
@@ -632,6 +637,13 @@ function qRecorte(x, y, rot, tipo, nome){
   if (h < 3) h = 3;
   var l = h * g[1];
   var cx = pe.x;                         // os pés ficam em cima do ponto do exercício
+  // na foto a moldura é fixa e a figura é ampliada: quem está no corredor
+  // sairia cortado pela lateral. Ali ela entra o bastante para caber inteira.
+  if (FOTO_FIXA) {
+    var ix = cx - l * g[2], folgaX = VISTA.w * 0.004;
+    if (ix < VISTA.x + folgaX) cx += VISTA.x + folgaX - ix;
+    else if (ix + l > VISTA.x + VISTA.w - folgaX) cx -= ix + l - (VISTA.x + VISTA.w - folgaX);
+  }
   // quem é quem: um aro na cor do papel, deitado no chão embaixo dos pés
   var cor = tipo === 'prof' ? CQ.prof : (tipo === 'colega' ? CQ.colega : CQ.aluno);
   var rx = h * 0.24, ry = h * 0.055;
@@ -806,23 +818,32 @@ function bate(a, b){
   return !(a.x + a.w < b.x || b.x + b.w < a.x || a.y + a.h < b.y || b.y + b.h < a.y);
 }
 
-/* Acha onde o rótulo cabe: desce, sobe, e por fim anda para os lados. Sem o
-   passo lateral, três rótulos perto do mesmo jogador acabavam empilhados em
-   cima dele — e um desenho com o nome do exercício escrito por cima do aluno
-   não serve para nada. Devolve [x, y]. */
+/* Acha onde o rótulo cabe: o lugar livre MAIS PERTO do ponto que ele nomeia.
+   Antes a busca descia e subia até 20 linhas antes de tentar o lado, e só em
+   saltos de meio rótulo: com a letra grande da folha, o rótulo ia parar longe
+   do dono (o "cesta" do professor saía no pé da folha). Agora testa uma grade
+   fina em volta, já encostada na moldura, e fica com o lugar livre cuja
+   borda passa mais perto do ponto. Sem lugar nenhum, fica onde estava. */
 function lugarLivre(x, y, w, h){
-  var passo = h * 1.1, lado = w * 0.55, i, j, cand;
-  // com a letra maior, procura mais longe antes de desistir e empilhar
-  var desvios = [0, lado, -lado, lado * 2, -lado * 2, lado * 3, -lado * 3, lado * 4, -lado * 4];
-  for (j = 0; j < desvios.length; j++) {
-    for (i = 0; i < 20; i++) {
-      cand = { x:x + desvios[j], y:y + passo * i, w:w, h:h };
-      if (dentroDaVista(cand) && !ROTULOS.some(function(r){ return bate(cand, r); })) return [cand.x, cand.y];
-      cand = { x:x + desvios[j], y:y - passo * i, w:w, h:h };
-      if (i && dentroDaVista(cand) && !ROTULOS.some(function(r){ return bate(cand, r); })) return [cand.x, cand.y];
+  var ax = x + w / 2, ay = y + h / 2, melhor = null, dMelhor = Infinity, i, j;
+  var m = VISTA.w * 0.012;
+  var minX = VISTA.x + m, maxX = Math.max(minX, VISTA.x + VISTA.w - m - w);
+  var minY = VISTA.y, maxY = Math.max(minY, VISTA.y + VISTA.h - h);
+  var livre = function(c){ return !ROTULOS.some(function(r){ return bate(c, r); }); };
+  for (i = -40; i <= 40; i++) {
+    for (j = -10; j <= 10; j++) {
+      var cx = Math.max(minX, Math.min(x + j * w * 0.25, maxX));
+      var cy = Math.max(minY, Math.min(y + i * h * 0.55, maxY));
+      // distância do ponto até a borda do rótulo; o centro desempata
+      var px = Math.max(cx, Math.min(ax, cx + w)), py = Math.max(cy, Math.min(ay, cy + h));
+      var d = Math.sqrt((px - ax) * (px - ax) + (py - ay) * (py - ay)) +
+              0.15 * Math.sqrt((cx + w / 2 - ax) * (cx + w / 2 - ax) + (cy + h / 2 - ay) * (cy + h / 2 - ay));
+      if (d >= dMelhor) continue;
+      if (!livre({ x:cx, y:cy, w:w, h:h })) continue;
+      melhor = [cx, cy]; dMelhor = d;
     }
   }
-  return [x, y];
+  return melhor || [x, y];
 }
 
 function dentroDaVista(c){
@@ -835,7 +856,7 @@ function qTexto(x, y, txt, op){
   op = op || {};
   // letra legível no celular: 4% a 5% da largura do desenho (uns 14 a 18 px
   // na ficha). Antes era 2,4% a 3,6% e o rótulo ficava com uns 10 px.
-  var tam = Math.max(VISTA.w * 0.040, Math.min(op.tam || VISTA.w * 0.044, VISTA.w * 0.050));
+  var tam = Math.max(VISTA.w * 0.040, Math.min(op.tam || VISTA.w * 0.044, VISTA.w * 0.050)) * LETRA;
   var margem = VISTA.w * 0.012;
   var cabe = VISTA.w - margem * 2;
   var larg = String(txt).length * tam * 0.56 + tam * 0.8;
@@ -886,6 +907,9 @@ function comPassos(el){
   // não haver duas contagens no mesmo desenho
   var numerado = el.some(function(x){ return (x[0] === 'bola' || x[0] === 'mov') && /^\s*\d+\s*[.ºª)]/.test(x[6] || ''); });
   var usados = [], saida = [], extra = [];
+  // com o aluno e o colega andando, só o aluno leva números: duas contagens
+  // (1, 2 dourado e 1, 2 azul) no mesmo desenho confundem quem lê
+  var alunoAndou = false;
   // o aluno primeiro: o deslocamento é quase sempre dele
   var atletas = el.filter(function(p){ return p[0] === 'aluno'; }).concat(el.filter(function(p){ return p[0] === 'colega'; }));
   var trocar = new Map();
@@ -909,16 +933,18 @@ function comPassos(el){
       if (!pos.some(function(q){ return dist(q[0], q[1], m[3], m[4]) < 2.0; })) pos.push([m[3], m[4]]);
     });
     if (pos.length < 2) return;
+    var semNumero = numerado || (p[0] === 'colega' && alunoAndou);
+    if (p[0] === 'aluno') alunoAndou = true;
     var semRaquete = p[4] === 'esperaLivre';
     var golpe = POSES_DE_GOLPE.indexOf(p[4]) >= 0 ? p[4] : 'prepara';
     var pronto = semRaquete ? 'esperaLivre' : 'espera';
     var q = p.slice(0, 5);
     while (q.length < 5) q.push('');
     q[4] = !semRaquete && bolaChega(p[1], p[2]) ? golpe : pronto;
-    q[5] = numerado ? 0 : 1;
+    q[5] = semNumero ? 0 : 1;
     trocar.set(p, q);
     pos.slice(1).forEach(function(xy, i){
-      extra.push(['passo', xy[0], xy[1], numerado ? 0 : i + 2, p[0], !semRaquete && bolaChega(xy[0], xy[1]) ? golpe : pronto]);
+      extra.push(['passo', xy[0], xy[1], semNumero ? 0 : i + 2, p[0], !semRaquete && bolaChega(xy[0], xy[1]) ? golpe : pronto, [p[1], p[2]]]);
     });
   });
   el.forEach(function(e){ saida.push(trocar.get(e) || e); });
@@ -927,15 +953,24 @@ function comPassos(el){
 
 /* O número do passo, num círculo na cor do atleta, ao lado da cabeça. Vai
    na camada dos rótulos: nunca fica escondido atrás de seta ou de boneco. */
-function seloDoPasso(x, y, n, tipo){
-  if (MINI) return '';
+/* Onde fica o número: ao lado da cabeça, à esquerda, sem sair da moldura.
+   É reservado ANTES dos rótulos (como o lugar dos bonecos): o rótulo é que
+   desvia do número, e não o contrário — senão o "cesta" do professor caía
+   embaixo do "1" do aluno. */
+function lugarDoSelo(x, y){
   var pe = proj(x, y, 0), topo = proj(x, y, 1.65);
   var h = (pe.y - topo.y) * ESC_FIG;
   if (FOTO_FIXA) h = Math.min(h, (pe.y - VISTA.y) * 0.97);
   var r = Math.max(VISTA.w * 0.026, h * 0.14);
-  var cx = pe.x - h * 0.34, cy = Math.max(VISTA.y + r * 1.1, pe.y - h * 0.86);
+  var cx = Math.max(VISTA.x + r * 1.1, Math.min(pe.x - h * 0.34, VISTA.x + VISTA.w - r * 1.1));
+  var cy = Math.max(VISTA.y + r * 1.1, pe.y - h * 0.86);
+  return { cx:cx, cy:cy, r:r };
+}
+
+function seloDoPasso(x, y, n, tipo){
+  if (MINI) return '';
+  var s = lugarDoSelo(x, y), cx = s.cx, cy = s.cy, r = s.r;
   var cor = tipo === 'colega' ? CQ.colega : CQ.aluno;
-  ROTULOS.push({ x:cx - r, y:cy - r, w:r * 2, h:r * 2 });
   CAMADA_ROTULOS.push('<g><circle cx="' + nQ(cx) + '" cy="' + nQ(cy) + '" r="' + nQ(r) + '" fill="' + cor +
     '" stroke="#10140F" stroke-width="' + nQ(r * 0.16) + '"/><text x="' + nQ(cx) + '" y="' + nQ(cy + r * 0.42) +
     '" text-anchor="middle" font-size="' + nQ(r * 1.25) + '" font-weight="900" fill="#10140F">' + n + '</text></g>');
@@ -949,11 +984,17 @@ function seloDoPasso(x, y, n, tipo){
 function qElemento(e){
   var t = e[0];
   // e[4] opcional: o nome do recorte a usar ('saque', 'rede', 'backhand'…)
-  if (t === 'aluno')  return qJogador(e[1], e[2], e[3], 'aluno', e[4]) + (e[5] ? seloDoPasso(e[1], e[2], e[5], 'aluno') : '');
+  // e[5] também pode ser a vista forçada ('frente'/'costas'): selo só com número
+  if (t === 'aluno')  return qJogador(e[1], e[2], e[3], 'aluno', e[4]) + (typeof e[5] === 'number' && e[5] ? seloDoPasso(e[1], e[2], e[5], 'aluno') : '');
   if (t === 'prof')   return qJogador(e[1], e[2], e[3], 'prof', e[4]);
-  if (t === 'colega') return qJogador(e[1], e[2], e[3], 'colega', e[4]) + (e[5] ? seloDoPasso(e[1], e[2], e[5], 'colega') : '');
+  if (t === 'colega') return qJogador(e[1], e[2], e[3], 'colega', e[4]) + (typeof e[5] === 'number' && e[5] ? seloDoPasso(e[1], e[2], e[5], 'colega') : '');
   // o mesmo atleta, em outra posição do exercício: ['passo', x, y, nº, tipo, pose]
-  if (t === 'passo')  return '<g opacity=".86">' + qJogador(e[1], e[2], '', e[4], e[5]) + '</g>' + (e[3] ? seloDoPasso(e[1], e[2], e[3], e[4]) : '');
+  if (t === 'passo') {
+    DONO_DO_PASSO = e[6] || null;
+    var fig = qJogador(e[1], e[2], '', e[4], e[5]);
+    DONO_DO_PASSO = null;
+    return '<g opacity=".86">' + fig + '</g>' + (e[3] ? seloDoPasso(e[1], e[2], e[3], e[4]) : '');
+  }
   if (t === 'cone')   return qCone(e[1], e[2], e[3]);
   if (t === 'zona')   return qZona(e[1], e[2], e[3], e[4], e[5]);
   // Setas de direção no chão; a altura da bola está nas instruções. Não
@@ -1000,6 +1041,17 @@ function profundidadeDe(e){
    O DESENHO PRONTO
    ========================================================================== */
 
+/* Cada desenho com os seus próprios nomes internos (setas, céu, luz, recorte
+   da rede). Com o mesmo nome em todos, o navegador usava as peças do PRIMEIRO
+   desenho da página. Na impressão esse primeiro desenho é uma miniatura
+   escondida da lista: o recorte da rede não valia e a foto da quadra era
+   pintada de novo por cima do professor e das bolas, que sumiam do papel. */
+let QD_SEQ = 0;
+function idsUnicos(svg){
+  var u = 'q' + (++QD_SEQ) + '-';
+  return svg.replace(/(id="|url\(#)(seta-bola|seta-mov|ceu|luz|net-occlusion|cn-?\d+)(?=["\)])/g, '$1' + u + '$2');
+}
+
 function svgQuadra(fig, op){
   if (!fig || !fig.el) return '';
   op = op || {};
@@ -1007,8 +1059,10 @@ function svgQuadra(fig, op){
   MODO_MONTAGEM = op.montagem === true;
   PROP = op.prop || 0;
   ESC_FIG = op.escalaFig || 1;
+  LETRA = op.letra || 1;
   var base = fig.base || 'meia';
-  var els = MINI ? fig.el : comPassos(fig.el);
+  // semPassos: jogo de turma (filas, rodízio) — as setas bastam, sem repetir o boneco
+  var els = MINI || fig.semPassos ? fig.el : comPassos(fig.el);
   var foto = op.desenho ? null : (FOTOS.jv || FOTOS[base]);
   ARO = op.aro !== false;
   FOTO_FIXA = !!(foto && foto.inteira);
@@ -1032,8 +1086,12 @@ function svgQuadra(fig, op){
     VISTA.x = Math.max(0, Math.min(VISTA.x, foto.larg - VISTA.w));
     VISTA.y = Math.max(0, Math.min(VISTA.y, foto.alt - VISTA.h));
     var x1 = VISTA.x, y1 = VISTA.y, x2 = x1 + VISTA.w, y2 = y1 + VISTA.h;
+    // na quadra inteira a moldura já é a foto toda: ela só cresce para caber
+    // uma peça que está FORA da foto, sem folga em volta. Com a folga, um cone
+    // perto da beirada abria uma faixa lisa de saibro desenhado ao lado da foto.
+    var semFolga = foto.inteira && op.inteira;
     function incluir(x, y, folga){
-      var p = proj(x, y, 0), margem = escalaEm(p) * folga;
+      var p = proj(x, y, 0), margem = semFolga ? 0 : escalaEm(p) * folga;
       x1 = Math.min(x1, p.x - margem); x2 = Math.max(x2, p.x + margem);
       y1 = Math.min(y1, p.y - margem); y2 = Math.max(y2, p.y + margem);
     }
@@ -1066,7 +1124,10 @@ function svgQuadra(fig, op){
       var h = (pe.y - ca.y) * ESC_FIG;
       if (FOTO_FIXA) h = Math.min(h, (pe.y - VISTA.y) * 0.97);
       var l = h * 0.34;
-      ROTULOS.push({ x:pe.x - l, y:pe.y - h, w:l * 2, h:h });
+      ROTULOS.push({ x:pe.x - l, y:pe.y - h, w:l * 2, h:h, pessoa:true });
+      // o número do passo também é reservado aqui, antes de qualquer rótulo
+      var numero = t === 'passo' ? e[3] : (typeof e[5] === 'number' ? e[5] : 0);
+      if (numero) { var sl = lugarDoSelo(e[1], e[2]); ROTULOS.push({ x:sl.cx - sl.r, y:sl.cy - sl.r, w:sl.r * 2, h:sl.r * 2 }); }
     } else if (t === 'cone') {
       var q = proj(e[1], e[2], 0), e2 = escalaEm(q);
       ROTULOS.push({ x:q.x - e2 * .3, y:q.y - e2 * .5, w:e2 * .6, h:e2 * .6 });
@@ -1088,7 +1149,7 @@ function svgQuadra(fig, op){
   var m = MINI ? 3.4 : 3.6;          // ponta grande, como a das setas da folha modelo
   var alt = op.altura ? ' height="' + op.altura + '"' : '';
   var rotulo = fig.nota ? ' aria-label="' + String((MODO_MONTAGEM ? 'Montagem inicial do exercício. ' : '') + fig.nota).replace(/"/g, '&quot;') + '"' : '';
-  return '<svg class="qd' + (MINI ? ' qd-mini-selo' : '') + ' qd-' + base + '" viewBox="' +
+  return idsUnicos('<svg class="qd' + (MINI ? ' qd-mini-selo' : '') + ' qd-' + base + '" viewBox="' +
     nQ(VISTA.x) + ' ' + nQ(VISTA.y) + ' ' + nQ(VISTA.w) + ' ' + nQ(VISTA.h) + '" ' +
     'width="100%"' + alt + ' role="img"' + rotulo + ' xmlns="http://www.w3.org/2000/svg">' +
     '<defs>' +
@@ -1114,7 +1175,7 @@ function svgQuadra(fig, op){
         '" preserveAspectRatio="none"/>' + antes + (FOTO_FIXA ? '<defs><clipPath id="net-occlusion"><path d="M 34 455 L 1257 455 L 1263 584 L 35 584 Z"/></clipPath></defs><image href="' + foto.arq + '" x="0" y="0" width="' + foto.larg + '" height="' + foto.alt + '" clip-path="url(#net-occlusion)"/>' : '') + depois
       : piso(base) + antes + rede() + depois) +
     CAMADA_ROTULOS.join('') +
-  '</svg>';
+  '</svg>');
 }
 
 /* Legenda do desenho — as mesmas cores, explicadas uma vez.
@@ -1132,6 +1193,22 @@ function marcaPapel(tipo, cor){
   // alto da imagem, e a legenda mostrava um pedaco de raquete.
   return '<i class="rosto" style="background-image:url(' + r.arq +
          ');background-position:' + (r.rosto || '50% 4%') + '"></i>';
+}
+
+/* A mesma legenda, em uma linha, para a folha A4: sem ela o professor que
+   recebe o papel não sabe que o tracejado é a bola e o traço contínuo é o
+   atleta andando. Só entra o que o desenho usa. */
+function legendaFolha(fig){
+  var el = (fig && fig.el) || [];
+  var tem = function(t){ return el.some(function(x){ return x[0] === t; }); };
+  var passos = !fig.semPassos && comPassos(el).some(function(x){ return x[0] === 'passo' && x[3]; });
+  var itens = [];
+  if (tem('bola')) itens.push('<span><i class="tr" style="background:repeating-linear-gradient(90deg,' + CQ.bola + ' 0 2.2mm,transparent 2.2mm 3.4mm)"></i>tracejado: a bola</span>');
+  if (tem('mov')) itens.push('<span><i class="tr" style="background:' + CQ.mov + '"></i>traço contínuo: o atleta se desloca</span>');
+  if (passos) itens.push('<span><b style="background:' + CQ.aluno + '">1</b><b style="background:' + CQ.aluno + '">2</b>ordem das posições</span>');
+  if (tem('zona')) itens.push('<span><i class="zn"></i>alvo</span>');
+  return '<div class="ft-leg"><span class="ft-leg-tit">Como ler</span>' + itens.join('') +
+    '<span class="ft-leg-v">vista de trás do aluno</span></div>';
 }
 
 function legendaQuadra(){
