@@ -59,14 +59,17 @@ EX.forEach((e, i) => {
   });
 });
 
-// cobertura: todo tema precisa de exercicio em todo bloco e em todo nivel
+// cobertura: a mesma regra do app (entraNoTema no index.html). O bloco "Tema
+// do dia" e' so' do tema; os outros blocos aceitam o transversal, que serve em
+// qualquer mes. E todo nivel precisa de miolo proprio do tema.
 TEMAS.forEach(t => {
   const doTema = EX.filter(e => e.tema.indexOf(t.id) >= 0);
+  const entra = (e, b) => e.tema.indexOf(t.id) >= 0 || (e.transv && b !== 'tema');
   BLOCOS.forEach(b => {
-    if (!doTema.some(e => e.bloco === b.id)) avisos.push(`tema "${t.nome}": nenhum exercicio no bloco "${b.nome}"`);
+    if (!EX.some(e => e.bloco === b.id && entra(e, b.id))) avisos.push(`tema "${t.nome}": nenhum exercicio no bloco "${b.nome}"`);
   });
   NIVEIS.forEach(n => {
-    if (!doTema.some(e => e.niveis.indexOf(n.id) >= 0)) avisos.push(`tema "${t.nome}": nada para o nivel "${n.nome}"`);
+    if (!doTema.some(e => e.bloco === 'tema' && e.niveis.indexOf(n.id) >= 0)) avisos.push(`tema "${t.nome}": nada no "Tema do dia" para o nivel "${n.nome}"`);
   });
 });
 NECESSIDADES.forEach(n => {

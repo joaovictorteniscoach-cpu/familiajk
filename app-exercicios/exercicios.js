@@ -286,7 +286,7 @@ const EX = [
   dificultar:[`O aluno lê as próprias marcas`, `O aluno prevê a marca antes de olhar`, `Comparar marcas de bola neutra e de defesa`] },
 
 { id:'F02', nome:'Carga e descarga', fonte:'banco',
-  tema:['footwork','forehand','backhand'], camada:1, bloco:'tema',
+  tema:['footwork'], camada:1, bloco:'tema',
   niveis:['construcao','ascensao','topo'], min:10, int:'alta',
   objetivo:`Sentir a transferência de peso como empurrão do chão, não como movimento de braço.`,
   montagem:`Medicine ball leve (1–3 kg) e uma parede, ou um parceiro a 3 metros.`,
@@ -414,7 +414,7 @@ const EX = [
   dificultar:[`Segunda bola no lado oposto`, `Três bolas alternadas em ritmo de jogo`, `Cone deslocado conforme a bola batida`] },
 
 { id:'F07', nome:'Sombra cantada', fonte:'banco',
-  tema:['footwork','forehand','backhand'], camada:1, bloco:'ativacao',
+  tema:['footwork'], camada:1, bloco:'ativacao',
   niveis:['base','impulso','construcao'], min:6, int:'media',
   objetivo:`Instalar a sequência completa — split, deslocamento, base, golpe, recuperação — sem a variável bola.`,
   montagem:`Nada, só a quadra. Raquete na mão.`,
@@ -739,7 +739,7 @@ const EX = [
   dificultar:[`Arremessos mais largos`, `Duas bolas seguidas para o mesmo lado`, `Ritmo máximo, sem pausa`] },
 
 { id:'M01', nome:'Preparação na chegada', fonte:'banco',
-  tema:['movimentacao','forehand','backhand'], camada:2, bloco:'tema',
+  tema:['movimentacao'], camada:2, bloco:'tema',
   niveis:['impulso','construcao','ascensao','topo'], min:12, int:'media',
   objetivo:`Separar as duas coisas que o aluno junta errado: a raquete prepara DURANTE o deslocamento, não na chegada.`,
   montagem:`Um cone a 3 passos de cada lado do aluno. Cesta.`,
@@ -842,7 +842,7 @@ const EX = [
   dificultar:[`Ritmo de jogo`, `Com raquete e sombra a cada parada`, `Comandos com mudança de direção`] },
 
 { id:'M05', nome:'Recuo em diagonal', fonte:'banco',
-  tema:['movimentacao','backhand'], camada:2, bloco:'tema',
+  tema:['movimentacao'], camada:2, bloco:'tema',
   niveis:['construcao','ascensao','topo'], min:12, int:'alta',
   objetivo:`Sair de trás de uma bola profunda sem virar as costas para a rede — a habilidade que separa defesa de desespero.`,
   montagem:`Um cone 1,5 m atrás da linha de base, em diagonal para cada lado. Cesta.`,
@@ -922,7 +922,7 @@ const EX = [
   dificultar:[`Bola em ritmo normal`, `Os dois lados`, `Com raquete, mantendo a referência da mão`] },
 
 { id:'M08', nome:'Duas bolas, uma decisão', fonte:'banco',
-  tema:['movimentacao','forehand','backhand'], camada:2, bloco:'tema',
+  tema:['movimentacao'], camada:2, bloco:'tema',
   niveis:['ascensao','topo'], min:12, int:'alta',
   objetivo:`Decidir o golpe no meio do deslocamento — treinar a escolha, não só a execução.`,
   montagem:`Professor com duas bolas nas mãos; aluno na linha de base.`,
@@ -1026,7 +1026,7 @@ const EX = [
 /* ---------- TEMA 3 · FOREHAND E VARIAÇÕES (Mar · Set) ------------------- */
 
 { id:'D13', nome:'Do chão pra mão', fonte:'apostila',
-  tema:['forehand','backhand'], camada:4, bloco:'tema',
+  tema:['footwork'], camada:4, bloco:'tema',
   niveis:['base','impulso','construcao','ascensao','topo'], min:12, int:'media',
   objetivo:`Construir (ou reconstruir) o golpe pela cadeia correta: de baixo pra cima. É o drill de manutenção técnica da metodologia.`,
   montagem:`Sem bola primeiro, depois bola facilitada de cesta.`,
@@ -1053,8 +1053,8 @@ const EX = [
   erros:[`Decompor e nunca juntar de novo`, `Acelerar antes de a ordem estar certa`, `Corrigir dois elos ao mesmo tempo`],
   dificultar:[`Bola de cesta em ritmo de jogo`, `Correção fina de um elo por ciclo`, `Conferir no vídeo antes e depois`] },
 
-{ id:'D14', nome:'Alvo grande, alvo pequeno', fonte:'apostila',
-  tema:['forehand','backhand','saque'], camada:4, bloco:'tema',
+{ id:'D14', nome:'Alvo grande, alvo pequeno', fonte:'apostila', transv:true,
+  tema:['movimentacao'], camada:4, bloco:'tema',
   niveis:['impulso','construcao','ascensao','topo'], min:14, int:'media',
   objetivo:`Trajetória e direção ANTES de força. O aluno aprende que mirar é uma habilidade treinável.`,
   montagem:`Alvos na quadra (bambolês, cones, zonas de giz) — grandes primeiro.`,
@@ -1162,7 +1162,7 @@ const EX = [
   dificultar:[`Três alturas a pedido`, `Aluno escolhe e justifica`, `Em troca viva`] },
 
 { id:'FH4', nome:'Topspin de baixo pra cima', fonte:'banco',
-  tema:['forehand','backhand'], camada:4, bloco:'tema',
+  tema:['forehand'], camada:4, bloco:'tema',
   niveis:['impulso','construcao','ascensao'], min:12, int:'media',
   objetivo:`Sentir o topspin como escovada de baixo para cima, gerada pela perna — não como "virar o punho".`,
   montagem:`Cesta. Corda alta sobre a rede. Um cone no canto profundo como alvo.`,
@@ -1214,7 +1214,7 @@ const EX = [
   dificultar:[`Duas soluções a pedido`, `Três soluções, aluno escolhe`, `Em troca viva`] },
 
 { id:'FH6', nome:'Deixadinha honesta', fonte:'banco',
-  tema:['forehand','backhand','rede'], camada:4, bloco:'tema',
+  tema:['forehand','rede'], camada:4, bloco:'tema',
   niveis:['ascensao','topo'], min:10, int:'media',
   objetivo:`Usar a deixadinha como jogada preparada, não como desespero — com o critério físico que separa as duas.`,
   montagem:`Fita marcando a área válida: dentro do quadrado de saque, próximo da rede. Cesta.`,
@@ -1238,7 +1238,7 @@ const EX = [
   dificultar:[`Só bolas que cumprem o critério`, `Deixadinha seguida de subida`, `Em ponto valendo`] },
 
 { id:'FH7', nome:'Passada cruzada e paralela', fonte:'banco',
-  tema:['forehand','backhand','rede'], camada:4, bloco:'tema',
+  tema:['forehand','rede'], camada:4, bloco:'tema',
   niveis:['ascensao','topo'], min:14, int:'alta',
   objetivo:`Resolver o adversário na rede com as duas passadas — e escolher qual pela posição dele, não pelo gosto.`,
   montagem:`Professor ou parceiro na rede. Cesta na mão do aluno no começo.`,
@@ -1315,8 +1315,8 @@ const EX = [
   erros:[`Contornar bola apertada`, `Esquecer a recuperação`, `Reclamar da regra em vez de ajustar`, `Bater de backhand por comodidade`],
   dificultar:[`Toda bola alcançável`, `Adversário explorando o lado aberto`, `Set inteiro com a regra`] },
 
-{ id:'FH10', nome:'Cinco bolas e define', fonte:'banco',
-  tema:['forehand','backhand'], camada:4, bloco:'jogo',
+{ id:'FH10', nome:'Cinco bolas e define', fonte:'banco', transv:true,
+  tema:['movimentacao'], camada:4, bloco:'jogo',
   niveis:['construcao','ascensao','topo'], min:15, int:'alta',
   objetivo:`Aprender que a bola de definição vem DEPOIS da construção — e treinar a paciência com um número.`,
   montagem:`Quadra normal, troca com o professor ou parceiro.`,
@@ -1366,7 +1366,7 @@ const EX = [
   dificultar:[`Bola em ritmo normal`, `Troca viva com o cone de referência`, `Cone mais à frente`] },
 
 { id:'FH12', nome:'Aceleração escalonada', fonte:'banco',
-  tema:['forehand','backhand'], camada:4, bloco:'tema',
+  tema:['forehand'], camada:4, bloco:'tema',
   niveis:['ascensao','topo'], min:12, int:'alta',
   objetivo:`Descobrir o próprio ponto ótimo de velocidade — o percentual em que o aluno bate forte E acerta.`,
   montagem:`Cesta. Papel ou celular para anotar. Alvo grande (meia quadra cruzada).`,
@@ -1724,7 +1724,7 @@ const EX = [
   dificultar:[`Alternar defensivo e de ataque`, `Lob de ataque seguido de subida`, `Voleador pressionando mais perto`] },
 
 { id:'BH13', nome:'Espelho dos dois lados', fonte:'banco',
-  tema:['backhand','forehand'], camada:4, bloco:'tema',
+  tema:['backhand'], camada:4, bloco:'tema',
   niveis:['impulso','construcao','ascensao','topo'], min:14, int:'alta',
   objetivo:`Equilibrar os dois lados na mesma sessão, para o aluno sentir a diferença de qualidade e não só ouvir falar dela.`,
   montagem:`Cesta. Dois alvos iguais, um em cada canto profundo. Contador.`,
@@ -2554,7 +2554,7 @@ const EX = [
    aula quando o tema do mês já está rodando, ou como bloco de aplicação. */
 
 { id:'D9', nome:'Quadra mapeada', fonte:'apostila', transv:true,
-  tema:['footwork','movimentacao','forehand','backhand','rede','saque'], camada:3, bloco:'tema',
+  tema:['footwork','movimentacao','rede'], camada:3, bloco:'tema',
   niveis:['base','impulso','construcao','ascensao','topo'], min:10, int:'baixa',
   objetivo:`Internalizar as zonas da quadra e o vocabulário que o professor vai usar o ano inteiro.`,
   montagem:`Faixas ou linhas desenhadas no saibro nomeando fundo, meio e rede.`,
@@ -2583,7 +2583,7 @@ const EX = [
   dificultar:[`Justificar em vez de só nomear`, `Corrigir a posição de um colega`, `Mapear um jogo inteiro`] },
 
 { id:'D10', nome:'Meio das opções', fonte:'apostila', transv:true,
-  tema:['footwork','movimentacao','forehand','backhand','rede','saque'], camada:3, bloco:'tema',
+  tema:['footwork','movimentacao','rede'], camada:3, bloco:'tema',
   niveis:['construcao','ascensao','topo'], min:12, int:'media',
   objetivo:`Esperar na bissetriz das respostas possíveis — não no meio da quadra.`,
   montagem:`Professor batendo de posições diferentes (canto aberto, centro, dentro da quadra); dois cones marcando esperas possíveis.`,
@@ -2610,7 +2610,7 @@ const EX = [
   dificultar:[`Sem cones, espera livre`, `Justificativa obrigatória`, `Integrado a pontos valendo`] },
 
 { id:'D11', nome:'Detetive', fonte:'apostila', transv:true,
-  tema:['footwork','movimentacao','forehand','backhand','rede','saque'], camada:3, bloco:'tema',
+  tema:['footwork','movimentacao','rede'], camada:3, bloco:'tema',
   niveis:['construcao','ascensao','topo'], min:10, int:'baixa',
   objetivo:`Ler o adversário ANTES do contato — antecipação é informação, não adivinhação.`,
   montagem:`Aluno na linha de base, observando o professor do outro lado.`,
@@ -2634,7 +2634,7 @@ const EX = [
   dificultar:[`Pistas reais em troca viva`, `Scouting de um set inteiro`, `Relatório verbal do que viu`] },
 
 { id:'D17', nome:'Corredor cruzado', fonte:'apostila', transv:true,
-  tema:['forehand','backhand','movimentacao','rede','saque'], camada:5, bloco:'jogo',
+  tema:['movimentacao','rede'], camada:5, bloco:'jogo',
   niveis:['construcao','ascensao','topo'], min:15, int:'alta',
   objetivo:`Treinar um padrão tático por restrição física da quadra, não só por regra combinada.`,
   montagem:`Fita ou linha de giz marcando um corredor diagonal (cruzado) na quadra do adversário; cones nos limites laterais do corredor.`,
@@ -2660,7 +2660,7 @@ const EX = [
   dificultar:[`Corredor mais estreito`, `Corredor mudando de lado`, `Em set valendo`] },
 
 { id:'D18', nome:'Zonas de intenção', fonte:'apostila', transv:true,
-  tema:['forehand','backhand','rede','saque'], camada:5, bloco:'jogo',
+  tema:['rede'], camada:5, bloco:'jogo',
   niveis:['construcao','ascensao','topo'], min:15, int:'alta',
   objetivo:`Intenção consciente por bola, comprovada fisicamente — não só falada.`,
   montagem:`Quadra do adversário dividida em 3 faixas com fita ou giz: fundo ("constrói"), meio ("neutra"), curta/ângulo ("define").`,
@@ -2686,7 +2686,7 @@ const EX = [
   dificultar:[`Zonas menores`, `Troca viva`, `O aluno escolhe a própria intenção`] },
 
 { id:'D19', nome:'Pro-set com contador', fonte:'apostila', transv:true,
-  tema:['forehand','backhand','rede','saque','movimentacao'], camada:5, bloco:'jogo',
+  tema:['rede','movimentacao'], camada:5, bloco:'jogo',
   niveis:['ascensao','topo'], min:20, int:'alta',
   objetivo:`Sustentar um plano tático por um set inteiro, com registro físico do cumprimento — não só memória subjetiva ao final.`,
   montagem:`Contador de mão ou cartão de marcação; tema definido antes ("atacar o backhand", "variar altura"); pro-set de 8 games.`,
@@ -2711,7 +2711,7 @@ const EX = [
   dificultar:[`Tema vindo de scouting`, `Contador feito pelo aluno`, `Set inteiro sem lembrete`] },
 
 { id:'D20', nome:'Cinco situações', fonte:'apostila', transv:true,
-  tema:['saque','rede','forehand','backhand'], camada:5, bloco:'jogo',
+  tema:['rede'], camada:5, bloco:'jogo',
   niveis:['construcao','ascensao','topo'], min:18, int:'alta',
   objetivo:`Reconhecer e resolver as cinco situações de jogo do tênis.`,
   montagem:`Pontos que COMEÇAM em situações montadas: sacando, devolvendo, ambos no fundo, um subindo (pós-approach), um na rede.`,
@@ -2738,7 +2738,7 @@ const EX = [
   dificultar:[`Situações sorteadas ponto a ponto`, `Placar de pressão em cada uma`, `Sem verbalizar antes`] },
 
 { id:'D21', nome:'Trilha da rotina', fonte:'apostila', transv:true,
-  tema:['saque','forehand','backhand','rede','movimentacao','footwork'], camada:6, bloco:'jogo',
+  tema:['rede','movimentacao','footwork'], camada:6, bloco:'jogo',
   niveis:['construcao','ascensao','topo'], min:18, int:'media',
   objetivo:`Instalar a rotina entre pontos, com marcação física dos passos — não só observação verbal.`,
   montagem:`3 marcas pequenas no chão atrás da linha de fundo (1ª = respiração e costas para a rede, 2ª = decisão da jogada, 3ª = posição de saque/devolução); cronômetro visível.`,
@@ -2764,7 +2764,7 @@ const EX = [
   dificultar:[`Três passos com cronômetro`, `Rotina completa mais rotina de saque`, `Tempo reduzido`] },
 
 { id:'D22', nome:'Placar de pressão', fonte:'apostila', transv:true,
-  tema:['saque','forehand','backhand','rede'], camada:6, bloco:'jogo',
+  tema:['rede'], camada:6, bloco:'jogo',
   niveis:['ascensao','topo'], min:15, int:'alta',
   objetivo:`Treinar decisões sob placares específicos — porque a escolha certa muda com o placar.`,
   montagem:`Games começando em placares dados: 30-40, 40-0, tiebreak 5-5.`,
@@ -2787,7 +2787,7 @@ const EX = [
   dificultar:[`Placares com história`, `Tiebreak 5-5`, `Sequência sem pausa`] },
 
 { id:'D23', nome:'Cartão de identidade em quadra', fonte:'apostila', transv:true,
-  tema:['forehand','backhand','rede','saque','movimentacao'], camada:6, bloco:'jogo',
+  tema:['rede','movimentacao'], camada:6, bloco:'jogo',
   niveis:['ascensao','topo'], min:20, int:'alta',
   objetivo:`Competir sendo quem se é, com comportamentos observáveis e contáveis — não só uma frase bonita escrita num papel.`,
   montagem:`Cartão com a identidade do aluno traduzida em 3 comportamentos observáveis (ex.: identidade "consistente e paciente" → joga 3+ bolas de segurança antes de arriscar; não acelera depois de erro; mantém troca cruzada em bola neutra).`,
@@ -2861,7 +2861,7 @@ const EX = [
   dificultar:[`Com cronômetro e recorde da semana`, `Estações mais complexas`, `Pontuação por equipe`] },
 
 { id:'T02', nome:'Aquecimento articular JV', fonte:'banco', transv:true,
-  tema:['footwork','movimentacao','forehand','backhand','rede','saque'], camada:1, bloco:'ativacao',
+  tema:['footwork','movimentacao','rede'], camada:1, bloco:'ativacao',
   niveis:['base','impulso','construcao','ascensao','topo'], min:6, int:'baixa',
   objetivo:`Preparar ombro, quadril e tornozelo antes de qualquer bola — prevenção é parte do método, não cortesia.`,
   montagem:`Nada, ou elástico leve.`,
@@ -2887,7 +2887,7 @@ const EX = [
   dificultar:[`Conduzida pelo aluno`, `Mais elástico no ombro`, `Ativação específica do tema do mês`] },
 
 { id:'T03', nome:'Pergunta do fechamento', fonte:'banco', transv:true,
-  tema:['footwork','movimentacao','forehand','backhand','rede','saque'], camada:6, bloco:'fechamento',
+  tema:['footwork','movimentacao','rede'], camada:6, bloco:'fechamento',
   niveis:['base','impulso','construcao','ascensao','topo'], min:4, int:'baixa',
   objetivo:`Garantir que o aluno saia sabendo O QUE treinou e POR QUÊ, no vocabulário da Pirâmide.`,
   montagem:`Nada.`,
@@ -2914,7 +2914,7 @@ const EX = [
   dificultar:[`Exigir o nome da camada`, `Tarefa concreta obrigatória`, `O aluno propõe a pauta seguinte`] },
 
 { id:'T04', nome:'Ficha de nível na quadra', fonte:'banco', transv:true,
-  tema:['footwork','movimentacao','forehand','backhand','rede','saque'], camada:3, bloco:'tema',
+  tema:['footwork','movimentacao','rede'], camada:3, bloco:'tema',
   niveis:['base','impulso','construcao','ascensao','topo'], min:20, int:'media',
   objetivo:`Medir o nível do aluno pela régua da troca de bola, para nivelar e promover com critério — não por tempo de casa.`,
   montagem:`Quadra inteira (reduzida no Base). Contador. Ficha de avaliação impressa ou no celular.`,
@@ -2941,7 +2941,7 @@ const EX = [
   dificultar:[`Medição em ritmo de jogo`, `Sob pressão`, `Com variação de ritmo e efeito`] },
 
 { id:'T05', nome:'Rei da quadra adaptado', fonte:'banco', transv:true,
-  tema:['footwork','movimentacao','forehand','backhand','rede','saque'], camada:5, bloco:'jogo',
+  tema:['footwork','movimentacao','rede'], camada:5, bloco:'jogo',
   niveis:['base','impulso','construcao'], min:15, int:'alta',
   objetivo:`Fazer o aluno JOGAR desde a primeira aula, num jogo do tamanho da base dele.`,
   montagem:`Mini-quadra (quadrados de saque) ou quadra reduzida; bola adaptada; fila de desafiantes.`,
@@ -2968,7 +2968,7 @@ const EX = [
   dificultar:[`Quadra inteira`, `Regra tática do mês`, `Rodízio mais rápido`] },
 
 { id:'T06', nome:'Observador com tarefa', fonte:'banco', transv:true,
-  tema:['footwork','movimentacao','forehand','backhand','rede','saque'], camada:3, bloco:'jogo',
+  tema:['footwork','movimentacao','rede'], camada:3, bloco:'jogo',
   niveis:['impulso','construcao','ascensao','topo'], min:10, int:'baixa',
   objetivo:`Transformar o tempo de espera de aula em dupla, trio ou quarteto em aprendizado — observar com tarefa também ensina.`,
   montagem:`Um cartão simples com UMA coisa para contar (split-steps, recuperações ao centro, bolas dentro do corredor, intenções cumpridas).`,
@@ -3126,8 +3126,8 @@ const EX = [
   erros:[`Split depois de a bola passar`, `Pegar com as duas mãos`, `Chegar em cima da bola`, `Ficar parado esperando o quique`],
   dificultar:[`Saque de verdade em ritmo leve`, `Os dois lados do quadrado`, `Saque mais forte`] },
 
-{ id:'FH14', nome:'Recorde da dupla', fonte:'banco',
-  tema:['forehand','backhand'], camada:5, bloco:'jogo',
+{ id:'FH14', nome:'Recorde da dupla', fonte:'banco', transv:true,
+  tema:['movimentacao'], camada:5, bloco:'jogo',
   niveis:['base','impulso','construcao'], min:14, int:'media',
   objetivo:`Transformar consistência em jogo: o placar é o número de bolas trocadas, não o ponto.`,
   montagem:`Quadra reduzida no Base, inteira do Impulso em diante; bola adaptada quando precisar.`,
@@ -3153,7 +3153,7 @@ const EX = [
   dificultar:[`Quadra inteira`, `Direção intencional cobrada`, `Meta maior que o recorde anterior`] },
 
 { id:'BH15', nome:'Dois toques e devolve', fonte:'banco',
-  tema:['backhand','forehand'], camada:4, bloco:'ativacao',
+  tema:['backhand'], camada:4, bloco:'ativacao',
   niveis:['base','impulso'], min:8, int:'baixa',
   objetivo:`Dar confiança de contato no lado do backhand, que é onde o iniciante desiste primeiro.`,
   montagem:`Bola adaptada. Aluno no quadrado de saque, professor a 4 metros.`,
@@ -3225,7 +3225,7 @@ const EX = [
   dificultar:[`Ritmo de jogo`, `Bola mais aberta`, `Trocar por “alto/baixo” — o aluno lê a altura do quique`] },
 
 { id:'M13', nome:'Mini-tênis de aquecimento', fonte:'banco',
-  tema:['movimentacao','forehand','backhand'], camada:2, bloco:'ativacao',
+  tema:['movimentacao'], camada:2, bloco:'ativacao',
   niveis:['base','impulso','construcao','ascensao','topo'], min:8, int:'baixa',
   objetivo:`Aquecer punho, ombro e leitura de bola trocando dentro dos quadrados de saque, antes de qualquer bola de fundo.`,
   montagem:`Os dois jogadores atrás da linha de saque, bola dentro dos quadrados. Bola adaptada nos níveis iniciais.`,
@@ -3253,8 +3253,8 @@ const EX = [
   erros:[`Armar golpe de fundo dentro do quadrado`, `Afastar-se para trás da linha de saque`, `Bater forte para "resolver" a troca`],
   dificultar:[`Só de backhand`, `Com topspin e com slice`, `Meia-quadra em vez de quadrado`] },
 
-{ id:'FH15', nome:'Frontão de trinta bolas', fonte:'banco',
-  tema:['forehand','backhand'], camada:4, bloco:'tema',
+{ id:'FH15', nome:'Frontão de trinta bolas', fonte:'banco', transv:true,
+  tema:['movimentacao'], camada:4, bloco:'tema',
   niveis:['base','impulso','construcao','ascensao'], min:15, int:'media',
   objetivo:`Dar ao aluno um treino que ele faz sozinho, sem professor e sem parceiro — o único jeito de multiplicar repetição entre as aulas.`,
   montagem:`Parede ou muro liso. Fita ou giz marcando a altura da rede na parede. Espaço de 5 a 8 metros.`,
@@ -3310,7 +3310,7 @@ const EX = [
   dificultar:[`Mirar em um só quadrado`, `Segundo saque de joelhos, com efeito`, `Dez de joelhos e um game em pé logo depois`] },
 
 { id:'T07', nome:'Roda-gigante', fonte:'banco', transv:true,
-  tema:['footwork','movimentacao','forehand','backhand'], camada:2, bloco:'jogo',
+  tema:['footwork','movimentacao'], camada:2, bloco:'jogo',
   niveis:['base','impulso','construcao'], min:12, int:'alta',
   objetivo:`Dar muitas bolas por minuto a uma turma inteira, com o corpo quente e o jogo rodando — ninguém parado na fila.`,
   montagem:`Turma dividida em duas filas, uma atrás de cada linha de base. Quadra reduzida ou inteira conforme o nível. Bola adaptada nos níveis iniciais.`,
@@ -3414,7 +3414,7 @@ const EX = [
   dificultar:[`Alternar as duas faces da raquete`, `Contra o cronômetro`, `Andar de costas na travessia`] },
 
 { id:'T11', nome:'Saca, troca e pontua', fonte:'banco', transv:true,
-  tema:['saque','forehand','backhand','movimentacao'], camada:5, bloco:'jogo',
+  tema:['movimentacao'], camada:5, bloco:'jogo',
   niveis:['base','impulso'], min:15, int:'media',
   objetivo:`Garantir que o aluno iniciante JOGUE partida de verdade — com saque dele, troca e placar — desde as primeiras aulas, no tamanho de quadra que ele aguenta.`,
   montagem:`Mini-quadra (quadrados de saque) ou quadra reduzida, bola adaptada. Duplas formadas, placar combinado: partidas de 7 pontos.`,
@@ -3469,7 +3469,7 @@ const EX = [
   dificultar:[`Oito bolas em vez de quatro`, `Alvo cruzado obrigatório nas bolas de fundo`, `Nona bola viva, com ponto valendo`] },
 
 { id:'FH16', nome:'Dois cruzados e um paralelo', fonte:'banco',
-  tema:['forehand','backhand','movimentacao'], camada:5, bloco:'tema',
+  tema:['forehand','movimentacao'], camada:5, bloco:'tema',
   niveis:['construcao','ascensao','topo'], min:14, int:'alta',
   objetivo:`Treinar a mudança de direção na hora combinada — e não na hora do impulso — com o resto da troca sob controle.`,
   montagem:`Troca viva de fundo, quadra inteira. Cones marcando o corredor paralelo. Contador.`,
@@ -3498,7 +3498,7 @@ const EX = [
   dificultar:[`Ritmo de jogo`, `Alvo no corredor paralelo`, `Ponto livre depois da paralela`] },
 
 { id:'D26', nome:'Oito deitado', fonte:'banco', transv:true,
-  tema:['forehand','backhand','movimentacao','footwork'], camada:5, bloco:'jogo',
+  tema:['movimentacao','footwork'], camada:5, bloco:'jogo',
   niveis:['ascensao','topo'], min:12, int:'alta',
   objetivo:`Pôr à prova, na mesma troca, as duas coisas que o jogo cobra junto: manter a direção combinada e recuperar a tempo.`,
   montagem:`Quadra inteira, dois jogadores. Contador. Cronômetro para os descansos.`,
@@ -3525,7 +3525,7 @@ const EX = [
   dificultar:[`Séries de 10 bolas`, `Só conta se cair depois da linha de saque`, `Emendar um ponto valendo no fim da série`] },
 
 { id:'D27', nome:'Dois contra um', fonte:'banco', transv:true,
-  tema:['movimentacao','forehand','backhand','footwork'], camada:5, bloco:'jogo',
+  tema:['movimentacao','footwork'], camada:5, bloco:'jogo',
   niveis:['construcao','ascensao','topo'], min:15, int:'alta',
   objetivo:`Colocar um jogador sob volume de bola maior do que o de um jogo normal — e obrigá-lo a decidir com pressa, cansado, sem perder a base.`,
   montagem:`Dois jogadores de um lado (cada um responsável por metade da quadra), um do outro lado cobrindo tudo. Cesta ao lado, para repor rápido.`,
@@ -3579,7 +3579,7 @@ const EX = [
   dificultar:[`Um metro mais perto da rede`, `Um toque só, sem ajeitar`, `Set de 11 pontos`] },
 
 { id:'BH16', nome:'Deixada e lob', fonte:'banco',
-  tema:['backhand','forehand','rede'], camada:5, bloco:'jogo',
+  tema:['rede'], camada:5, bloco:'jogo',
   niveis:['ascensao','topo'], min:12, int:'alta',
   objetivo:`Treinar as duas respostas do jogo de toque — a deixada e o lob que vem logo depois dela — que quase nunca aparecem no treino e decidem pontos no saibro.`,
   montagem:`Meia-quadra em diagonal. Ponto começa com deixada, obrigatoriamente. Contador.`,
@@ -3604,7 +3604,7 @@ const EX = [
   dificultar:[`Deixada saindo da troca viva`, `Lob obrigatoriamente com efeito`, `Set de 11 pontos`] },
 
 { id:'T12', nome:'Volta à calma com mini-troca', fonte:'banco', transv:true,
-  tema:['footwork','movimentacao','forehand','backhand','rede','saque'], camada:1, bloco:'fechamento',
+  tema:['footwork','movimentacao','rede'], camada:1, bloco:'fechamento',
   niveis:['base','impulso','construcao','ascensao','topo'], min:5, int:'baixa',
   objetivo:`Baixar a frequência cardíaca e fechar a aula com a última bola sendo boa — a memória que o aluno leva embora é a das últimas repetições.`,
   montagem:`Mini-quadra, bola adaptada ou normal. Sem placar, sem cobrança.`,
@@ -3661,7 +3661,7 @@ const EX = [
   dificultar:[`Comando só no quique`, `Alvo menor no corredor paralelo`, `Ponto livre depois do contorno`] },
 
 { id:'FH18', nome:'Na subida, em cima da linha', fonte:'banco',
-  tema:['forehand','backhand'], camada:4, bloco:'tema',
+  tema:['forehand'], camada:4, bloco:'tema',
   niveis:['ascensao','topo'], min:12, int:'alta',
   objetivo:`Tirar tempo do adversário batendo a bola na subida, logo depois do quique, sem recuar da linha de base.`,
   montagem:`Faixa de fita ou giz um metro atrás da linha de base: a "faixa proibida". Professor do outro lado, com bolas profundas de ritmo médio.`,
@@ -3769,7 +3769,7 @@ const EX = [
   dificultar:[`Bolas mais rápidas`, `Alvos menores`, `Ponto jogado a partir do voleio`] },
 
 { id:'R20', nome:'Voleio de backhand: bloco firme', fonte:'banco',
-  tema:['rede','backhand'], camada:4, bloco:'tema',
+  tema:['rede'], camada:4, bloco:'tema',
   niveis:['impulso','construcao','ascensao'], min:10, int:'media',
   objetivo:`Dar ao voleio de backhand — o lado que mais falha na rede — um movimento curto e firme: ombro virado, passo com o pé da frente, bloco sem balanço.`,
   montagem:`Aluno na rede. Professor do outro lado, perto da rede, lançando ou batendo de leve só no lado do backhand.`,
@@ -3824,7 +3824,7 @@ const EX = [
   dificultar:[`Parceiro começa mais perto da linha de saque`, `Dois quiques antes da metade da área de saque`, `Ponto livre depois da deixada`] },
 
 { id:'R22', nome:'Lob e smash', fonte:'banco',
-  tema:['rede','forehand','backhand'], camada:5, bloco:'jogo',
+  tema:['rede'], camada:5, bloco:'jogo',
   niveis:['construcao','ascensao','topo'], min:12, int:'alta',
   objetivo:`Treinar a dupla que decide pontos na rede em situação real: o lob de quem está no fundo e o smash de quem está na rede.`,
   montagem:`Um aluno na rede, outro no fundo do outro lado. Quadra inteira.`,
@@ -3936,7 +3936,7 @@ const EX = [
   dificultar:[`Devolvedor liberado para jogar paralelo`, `Poach só vale se o voleio for vencedor`, `Formação australiana`] },
 
 { id:'R24', nome:'Duplas: um em cima, um embaixo', fonte:'banco',
-  tema:['rede','forehand','backhand'], camada:5, bloco:'jogo',
+  tema:['rede'], camada:5, bloco:'jogo',
   niveis:['construcao','ascensao','topo'], min:15, int:'alta',
   objetivo:`Ensinar o jogo de base das duplas: troca cruzada entre os jogadores do fundo, com os da rede prontos para interceptar a bola que flutuar.`,
   montagem:`Quatro jogadores (o professor completa, se faltar um), um no fundo e um na rede de cada lado.`,
@@ -3965,7 +3965,7 @@ const EX = [
   dificultar:[`Interceptação liberada desde a primeira bola`, `As duas duplas na rede depois da quinta bola`, `Pontos até 11`] },
 
 { id:'M14', nome:'Defesa que vira ataque', fonte:'banco',
-  tema:['movimentacao','forehand','backhand'], camada:5, bloco:'tema',
+  tema:['movimentacao'], camada:5, bloco:'tema',
   niveis:['ascensao','topo'], min:14, int:'alta',
   objetivo:`Treinar a transição: duas bolas de defesa nos cantos e, na terceira, curta, entrar e atacar.`,
   montagem:`Professor perto da rede, com cesta. Aluno no centro da linha de base.`,
@@ -3989,7 +3989,114 @@ const EX = [
   dica:`A transição é uma troca de marcha. Quem defende bem mas não percebe a bola curta passa o jogo inteiro defendendo.` ,
   foco:[`Defesa alta nas bolas 1 e 2`, `Ler a curta cedo e sair na hora`, `Ataque para um canto, não para o meio`, `Seguir para a rede depois do ataque`],
   erros:[`Defender baixo e forte`, `Esperar a curta quicar duas vezes`, `Atacar e voltar para o fundo`],
-  dificultar:[`Ordem das bolas aleatória`, `Curta mais baixa`, `Ponto livre depois do ataque`] }
+  dificultar:[`Ordem das bolas aleatória`, `Curta mais baixa`, `Ponto livre depois do ataque`] },
+
+/* ---------- BASE E IMPULSO DOS GOLPES DE FUNDO (dez/2026) ------------------
+   O forehand não tinha exercício de miolo para o nível Base e o backhand só
+   tinha um: a aula de Base desses meses saía sem o tema. Estes quatro cobrem
+   o começo da espiral — bola com tempo de sobra, alvo grande, quadra reduzida. */
+
+{ id:'FH20', nome:'Lança, quica e bate de forehand', fonte:'banco',
+  tema:['forehand'], camada:4, bloco:'tema',
+  niveis:['base','impulso'], min:12, int:'baixa',
+  objetivo:`Construir o forehand do iniciante com tempo de sobra: bola lançada com a mão, quique alto e alvo grande do outro lado.`,
+  montagem:`Quadra reduzida até a linha de saque, bola adaptada. O professor fica do mesmo lado do aluno, a 2 ou 3 metros, do lado do forehand, com a cesta. Um alvo grande (bambolê ou cones) no quadrado de saque cruzado.`,
+  execucao:`O professor lança a bola com a mão, de baixo para cima, para quicar à frente do aluno no lado do forehand. O aluno vira o ombro assim que a bola sai da mão, espera o quique, bate à frente do corpo e termina com a raquete por cima do ombro oposto. Séries de 10, contando em voz alta as bolas que passam a rede e caem no quadrado.`,
+  prog:{ base:`Bola adaptada lançada com a mão, quique alto, quadra reduzida e alvo grande.`,
+         impulso:`Professor do outro lado da rede, alimentando com a raquete; o aluno bate da linha de base para o quadrado cruzado.` },
+  erro:`Esperar a bola de frente, sem virar o ombro: o braço bate sozinho e a bola sai sem direção.`,
+  sucesso:`7 de 10 bolas passando a rede e caindo no quadrado de saque cruzado.`,
+  mat:['adaptada','cesta','alvos'], form:['particular','dupla','trio','kids'],
+  nec:['consistencia','coordenacao'],
+  kids:`A bola é um "ovo": quica uma vez no chão e depois tem que entrar na "cesta" do outro lado (o bambolê).`,
+  fig:{base:'meia', el:[
+    ['prof',2.2,8.4,'lança com a mão'],
+    ['aluno',0.4,9.8,'','forehand'],
+    ['bola',1.4,8.6, -2.4,-4.0, .2, ''],
+    ['zona',-2.4,-4.2,2.6,2.6,'alvo grande']
+  ], nota:`Bola lançada com a mão no lado do forehand; o aluno vira o ombro, espera o quique e bate cruzado no alvo grande.`},
+  passos:[`Quadra reduzida e bola adaptada; alvo grande no quadrado de saque cruzado.`, `O professor lança com a mão, de baixo para cima, no lado do forehand.`, `O aluno vira o ombro assim que a bola sai da mão do professor.`, `Espera o quique, bate à frente do corpo e termina com a raquete por cima do ombro oposto.`, `Séries de 10, contando em voz alta as bolas que caem no alvo.`],
+  dica:`No começo, o resultado que importa é passar a rede. O alvo só fica menor quando 7 de 10 entram no grande.`,
+  foco:[`Ombro virado antes do quique`, `Contato à frente do corpo`, `Terminação por cima do ombro oposto`, `Bola passando a rede com folga`],
+  erros:[`Esperar a bola de frente`, `Bater com a bola já ao lado do corpo`, `Parar a raquete no contato`],
+  dificultar:[`Alvo menor`, `Bola lançada um pouco mais longe`, `Professor alimentando com a raquete do outro lado`] },
+
+{ id:'FH21', nome:'Chega, para e bate de forehand', fonte:'banco',
+  tema:['forehand'], camada:4, bloco:'tema',
+  niveis:['base','impulso'], min:10, int:'media',
+  objetivo:`Juntar os pés ao forehand: chegar na bola com passos curtos, parar equilibrado e só então bater.`,
+  montagem:`Aluno no centro da linha de base (ou da linha de saque, na quadra reduzida). Um cone a dois ou três passos para o lado do forehand marca onde ele para. Professor com a cesta.`,
+  execucao:`O professor manda a bola para perto do cone. O aluno sai do centro com passos curtos e laterais, para com os dois pés no chão perto do cone, bate o forehand cruzado e volta ao centro antes da próxima bola. Séries de 8.`,
+  prog:{ base:`Bola lançada com a mão, quique alto; o cone fica a dois passos.`,
+         impulso:`Bola de cesta em ritmo; o cone fica a três passos e o aluno tem que voltar ao centro antes da bola seguinte.` },
+  erro:`Bater andando: o aluno chega ainda em movimento, a base não firma e a bola sai sem controle.`,
+  sucesso:`6 de 8 bolas batidas com os dois pés parados e passando a rede, voltando ao centro a cada bola.`,
+  mat:['cones','cesta','adaptada'], form:['particular','dupla','trio','kids'],
+  nec:['footwork','equilibrio','consistencia'],
+  kids:`"Estátua no cone": a criança corre até o cone, vira estátua, bate e volta para "casa" no centro.`,
+  fig:{base:'meia', el:[
+    ['aluno',0,11.0,'parte do centro','espera'],
+    ['mov',0.2,10.8, 2.4,10.0, .1, 'passos curtos'],
+    ['cone',2.9,9.6,'para aqui'],
+    ['prof',2.4,4.6,'cesta'],
+    ['bola',2.4,4.8, 2.8,9.4, .08, ''],
+    ['texto',0,12.8,'volta ao centro a cada bola']
+  ], nota:`O aluno sai do centro com passos curtos, para perto do cone, bate o forehand e volta ao centro.`},
+  passos:[`Aluno no centro; um cone a dois ou três passos para o lado do forehand.`, `O professor manda a bola perto do cone.`, `O aluno chega com passos curtos e laterais e para com os dois pés no chão.`, `Bate o forehand cruzado com o corpo já parado.`, `Volta ao centro antes da próxima bola. Séries de 8.`],
+  dica:`Se a bola sai sem controle, olhe os pés antes do braço: quase sempre o aluno bateu ainda andando.`,
+  foco:[`Passos curtos na chegada`, `Dois pés parados no contato`, `Ombro virado durante o deslocamento`, `Volta ao centro depois de bater`],
+  erros:[`Bater andando`, `Passos longos que passam do ponto`, `Ficar parado olhando a bola depois de bater`],
+  dificultar:[`Cone mais longe`, `Bola em ritmo de troca`, `Alternar cone curto e cone longo sem aviso`] },
+
+{ id:'BH18', nome:'Lança, quica e bate de backhand', fonte:'banco',
+  tema:['backhand'], camada:4, bloco:'tema',
+  niveis:['base','impulso'], min:12, int:'baixa',
+  objetivo:`Dar ao iniciante o backhand de duas mãos com tempo de sobra: bola lançada com a mão, ombros virados juntos e alvo grande.`,
+  montagem:`Quadra reduzida até a linha de saque, bola adaptada. O professor fica do mesmo lado do aluno, a 2 ou 3 metros, do lado do backhand, com a cesta. Um alvo grande no quadrado de saque cruzado.`,
+  execucao:`O professor lança a bola com a mão no lado do backhand. O aluno vira os dois ombros juntos, com as duas mãos na raquete, assim que a bola sai da mão do professor. Espera o quique, bate à frente do corpo girando o tronco e termina com a raquete por cima do ombro do forehand. Séries de 10, contando as bolas que caem no quadrado.`,
+  prog:{ base:`Bola adaptada lançada com a mão, quique alto, quadra reduzida e alvo grande.`,
+         impulso:`Professor do outro lado da rede, alimentando com a raquete; o aluno bate da linha de base para o quadrado cruzado.` },
+  erro:`Soltar a mão de cima ou bater só com os braços: o golpe abre e a bola sai para o lado.`,
+  sucesso:`7 de 10 bolas passando a rede e caindo no quadrado de saque cruzado.`,
+  mat:['adaptada','cesta','alvos'], form:['particular','dupla','trio','kids'],
+  nec:['consistencia','coordenacao'],
+  kids:`"Abraço na raquete": as duas mãos não se soltam do começo ao fim — quem soltar, refaz a bola.`,
+  fig:{base:'meia', el:[
+    ['prof',-2.2,8.4,'lança com a mão'],
+    ['aluno',-0.4,9.8,'','backhand'],
+    ['bola',-1.4,8.6, 2.4,-4.0, -.2, ''],
+    ['zona',2.4,-4.2,2.6,2.6,'alvo grande']
+  ], nota:`Bola lançada com a mão no lado do backhand; ombros virados juntos, duas mãos na raquete e bola cruzada no alvo grande.`},
+  passos:[`Quadra reduzida e bola adaptada; alvo grande no quadrado de saque cruzado.`, `O professor lança com a mão, de baixo para cima, no lado do backhand.`, `O aluno vira os dois ombros juntos, com as duas mãos na raquete.`, `Espera o quique, gira o tronco e bate à frente do corpo, terminando por cima do ombro do forehand.`, `Séries de 10, contando as bolas que caem no alvo.`],
+  dica:`As duas mãos ficam na raquete do começo ao fim. Se a de cima solta, o aluno está batendo só com o braço de baixo.`,
+  foco:[`Ombros virados juntos`, `Duas mãos na raquete do começo ao fim`, `Contato à frente do corpo`, `Giro do tronco levando os braços`],
+  erros:[`Soltar a mão de cima`, `Virar só os braços, sem o tronco`, `Contato ao lado do quadril`],
+  dificultar:[`Alvo menor`, `Bola lançada um pouco mais longe`, `Professor alimentando com a raquete do outro lado`] },
+
+{ id:'BH19', nome:'Arremesso de backhand', fonte:'banco',
+  tema:['backhand'], camada:4, bloco:'tema',
+  niveis:['base','impulso'], min:8, int:'baixa',
+  objetivo:`Ensinar o giro do backhand de duas mãos sem a raquete: o tronco gira e leva os braços, como num arremesso.`,
+  montagem:`Aluno de lado para a rede, na linha de saque, com uma bola (ou bola de borracha leve) nas duas mãos, do lado do backhand. Alvo grande do outro lado da rede.`,
+  execucao:`Segurando a bola com as duas mãos ao lado do quadril do backhand, o aluno gira o tronco e arremessa a bola por cima da rede, terminando com os braços por cima do ombro do forehand. Séries de 10. Em seguida, pega a raquete com as duas mãos e repete o mesmo giro batendo uma bola lançada.`,
+  prog:{ base:`Só o arremesso com as duas mãos, mirando o alvo grande.`,
+         impulso:`Três arremessos e logo em seguida três backhands com a raquete, buscando a mesma sensação de giro.` },
+  erro:`Arremessar só com os braços, com o tronco parado: a bola sai fraca e para o lado.`,
+  sucesso:`7 de 10 arremessos passando a rede com o tronco girando e os braços terminando por cima do ombro.`,
+  mat:['adaptada','alvos'], form:['particular','dupla','trio','kids'],
+  nec:['coordenacao','potencia'],
+  kids:`"Lança a pizza": a criança tira a pizza do forno do lado do backhand e joga por cima da rede.`,
+  fig:{base:'meia', el:[
+    ['aluno',-0.6,6.8,'arremessa com as duas mãos','esperaLivre'],
+    ['bola',-1.0,6.6, 2.2,-4.6, -.3, 'por cima da rede'],
+    ['zona',2.2,-4.8,3.0,3.0,'alvo grande']
+  ], nota:`Sem raquete: a bola nas duas mãos, do lado do backhand, sai por cima da rede com o giro do tronco.`},
+  passos:[`Aluno de lado para a rede, na linha de saque, com a bola nas duas mãos do lado do backhand.`, `Gira o tronco e arremessa a bola por cima da rede.`, `Termina com os braços por cima do ombro do forehand.`, `Séries de 10, mirando o alvo grande.`, `Depois, com a raquete nas duas mãos, repete o mesmo giro batendo uma bola lançada.`],
+  dica:`É o mesmo movimento do backhand, sem a raquete para atrapalhar. Quando o aluno sente o tronco levando os braços, a raquete só copia.`,
+  foco:[`O tronco gira primeiro`, `Os braços vão juntos`, `Terminação por cima do ombro do forehand`, `Peso passando para a perna da frente`],
+  erros:[`Arremessar só com os braços`, `Ficar de frente para a rede`, `Soltar a bola cedo, para o chão`],
+  dificultar:[`Alvo mais longe`, `Bola um pouco mais pesada (medicine ball leve)`, `Alternar arremesso e backhand com raquete`] }
+
 
 ];
 
