@@ -194,4 +194,15 @@ const REVISAO145 = [];
  /* A referência adicional conserva o texto aprovado; a tomada de decisão
     permite backhand no outro lado, sem impor forehand numa bola apertada. */
  corrigir('D2-FH-03','Esclarecer forehand no lado dominante e a variação de backhand no lado oposto.',e=>{e.execucao+=' Priorize o lado dominante. No lado oposto, use a variação de backhand ou contorne apenas quando houver tempo e espaço para o forehand.';e.sucesso='Em 8 de 10 bolas, manter equilíbrio, acertar além da linha de saque e recuperar a posição de espera.';e.fig.nota+=' A seta do lado oposto é a variação de backhand ou um forehand com contorno e tempo suficiente.';});
+ /* Dez/2026: a bola sai de alguém. Onde a seta da bola começava no meio do
+    nada, entra quem lança; o sacador da devolução começa atrás da linha
+    (passo 1) e dá o passo para dentro (passo 2); os cones da aranha viram
+    letras para não confundir com os números dos passos. */
+ corrigir('D13','A bola lançada tem quem lança.',e=>e.fig.el.push(['prof',-3.6,5.4,'lança','espera']));
+ corrigir('FH2','A bola no meio vem da cesta do professor.',e=>e.fig.el.push(['prof',-2.2,-2.6,'cesta','espera']));
+ corrigir('FH11','A bola facilitada vem da cesta.',e=>e.fig.el.push(['prof',-3.8,5.0,'cesta','espera']));
+ corrigir('BH7','A bola cruzada vem do parceiro.',e=>e.fig.el.push(['colega',2.8,-11.0,'parceiro','prepara']));
+ corrigir('BH9','A bola facilitada vem da cesta.',e=>e.fig.el.push(['prof',3.4,5.2,'cesta','espera']));
+ corrigir('S19','O recebedor começa atrás e dá o passo para dentro.',e=>{const a=pecas(e,'aluno')[0];a[1]=3.0;a[2]=12.0;});
+ corrigir('F15','Cones com letras: os números ficam para a ordem das posições.',e=>pecas(e,'cone').forEach((c,i)=>c[3]='ABCDE'[i]));
 })();
