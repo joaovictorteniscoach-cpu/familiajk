@@ -120,3 +120,32 @@
 .jv-pose-nota svg{width:100%;height:auto}
 .jv-pose-nota p{font-size:.86rem;margin:.25rem 0}
 @media(max-width:700px){.jv-pose-grid{grid-template-columns:1fr}}
+
+/* Legibilidade (dez/2026): nada na ficha abaixo de 11-13 px no celular.
+   A legenda chegou a 8 px, a nota da quadra a 10 px e "JOGADORES" quebrava
+   no meio da palavra. Só tela: a folha A4 tem as medidas dela. */
+@media screen{
+#folhaFicha .qd-leg,.jv-editorial .qd-leg,.jv-diagrama-passos .qd-leg{font-size:13px!important;line-height:1.35;padding:11px 12px!important;gap:8px 16px!important}
+.qd-leg i{width:13px;height:13px}.qd-leg i.tr{width:22px;height:4px}.qd-leg i.zn{width:16px;height:11px}
+.qd-leg .qd-leg-tit{flex-basis:100%;white-space:normal;font-weight:700}
+.jv-diagrama-passos .qd-desc,.jv-diagrama-passos .qd-nota,.jv-editorial .qd-desc,.jv-editorial .qd-nota{font-size:13px!important;line-height:1.5}
+#folhaFicha .jv-editorial .ficha-dados,.jv-editorial .ficha-dados{grid-template-columns:1fr 1fr 1.25fr}
+.jv-editorial .ficha-dado small{font-size:11px;overflow-wrap:normal;word-break:keep-all;white-space:nowrap;letter-spacing:.02em}
+.jv-editorial .ficha-dado span{font-size:13px}
+.jv-painel p,.jv-painel li,.jv-passos span{font-size:13px}
+.jv-adaptacoes p,.jv-adaptacoes li{font-size:13px}
+.jv-tags span{font-size:12px}
+.trajetorias button{font-size:13px}
+.jv-codigo{font-size:11px}
+.jv-classificacao .jv-painel small{font-size:12px}
+.card-objective{font-size:13px}
+}
+@media screen and (max-width:660px){
+.jv-codigo{font-size:11px}
+.jv-editorial .ficha-dado svg.ic{width:22px;height:22px;flex-basis:22px}
+.jv-editorial .ficha-dado{gap:7px;padding:0 8px}
+}
+@media screen{
+.qd-leg .qd-leg-n{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;background:#D8B45C;color:#10140F;font-size:11px;font-weight:900;margin-right:2px}
+.qd-leg i.tr.tracejado{height:4px}
+}
