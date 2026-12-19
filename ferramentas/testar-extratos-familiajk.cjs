@@ -538,6 +538,13 @@ Compra no débito R$ 60,50`,
       arq.glob.some(g=>g[0]==='AAA'&&g[1]===2.5&&g[2]===20&&g[3]===40)&&arq.glob.some(g=>g[0]==='BBB'&&g[1]===1.25)&&arq.caixa===12.34,arq);
     ok('arquivo da carteira: cripto com quantidade e símbolo (a cotação segue sozinha) e o total informado à mão sai',
       arq.bin.some(b=>b[2]===0.001&&b[3]==='BTC'&&b[1]===400)&&arq.bin.some(b=>b[3]==='XYZ'&&Math.abs(b[2]-12345.6789)<1e-9)&&arq.inf===null,arq.bin);
+    const col=await p.evaluate(()=>{
+      const conf=window.confirm;window.confirm=()=>true;
+      abrirCarteiraColada();const aberto=document.getElementById('cartColarModal').classList.contains('on');
+      document.getElementById('cartColarTexto').value='[ Carteira nacional ]\nReserva Exemplo Colada = 3.210,00 | Renda Fixa / Caixa';
+      aplicarCarteiraColada();window.confirm=conf;
+      return {aberto,fechou:!document.getElementById('cartColarModal').classList.contains('on'),ok:D.invest.nacional.some(a=>a.nome==='Reserva Exemplo Colada'&&a.valor===3210)};});
+    ok('carteira: colar o texto (sem arquivo) também atualiza',col.aberto&&col.fechou&&col.ok,col);
     ok('sem erros de JavaScript',!errors.length,errors);
   }finally{await browser.close();server.close();}
   console.log('\n'+pass+' verificações de extratos e categorias · '+fail+' falha(s)');

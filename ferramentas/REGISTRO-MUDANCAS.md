@@ -32,7 +32,10 @@ Sem nomes reais de alunos ou de familiares aqui (o repositório é público).
   nome de verdade.
 - Comentários antigos do código tinham quantidades que batiam com a carteira real (exemplos
   da leitura de foto): trocados por números inventados. Continuam no histórico do Git.
-- Teste `testar-extratos-familiajk.cjs`: 75 verificações (dados fictícios).
+- **Colar em vez de arquivo** (o João não conseguiu escolher o .txt no iPhone): botão "📋 colar a
+  atualização da carteira" abre `#cartColarModal` (`abrirCarteiraColada`/`aplicarCarteiraColada`,
+  mesmo `aplicaBlocoRegras`); o seletor de arquivo perdeu o filtro de tipo.
+- Teste `testar-extratos-familiajk.cjs`: 76 verificações (dados fictícios).
 
 ---
 

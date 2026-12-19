@@ -691,7 +691,8 @@ table.tbl.livre td:last-child{width:42%}
       <button class="iconbtn primary" onclick="importXP()">📥 Importar planilha da XP</button>
       <button class="iconbtn" onclick="pickFotoInvest()">📷 atualizar por foto</button>
       <button class="iconbtn primary" onclick="pickB3()">🏦 Posição da B3 (todas as corretoras)</button>
-      <button class="iconbtn" onclick="pickBlocoRegras()">📄 atualizar a carteira por arquivo</button>
+      <button class="iconbtn primary" onclick="abrirCarteiraColada()">📋 colar a atualização da carteira</button>
+      <button class="iconbtn" onclick="pickBlocoRegras()">📄 ou por arquivo</button>
       <p class="note" style="margin-top:8px"><b>O jeito mais prático para os dois:</b> uma vez por mês, cada um baixa a <b>posição da Área do Investidor da B3</b> em Excel (investidor.b3.com.br → Extratos → Posição → baixar Excel) e traz aqui. Um arquivo só traz o que está em <b>todas</b> as corretoras daquela pessoa (XP, Nubank, Itaú…): ações, fundos imobiliários, ETFs, Tesouro, CDB, LCI e LCA. Cada ativo fica marcado como de quem é, e a nuvem junta os dois celulares. O que fica fora da B3 (ETFs nos EUA e Binance) continua pela planilha da XP, por foto ou à mão.</p>
       <p class="note" style="margin-top:8px">Baixe a posição da XP em <b>.xlsx</b> ou <b>.csv</b> e traga pra cá sem digitar — você confere as colunas antes de aplicar. Ou tire uma <b>foto</b> da tela da corretora: o app lê os valores e atualiza os ativos que já existem aqui. Tudo lido só neste aparelho.</p>
     </div>
@@ -951,6 +952,18 @@ table.tbl.livre td:last-child{width:42%}
     <div class="row">
       <button class="iconbtn primary" onclick="readPasteExtrato()">Ler transações</button>
       <button class="iconbtn" onclick="closePaste()">Cancelar</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="cartColarModal">
+  <div class="modal" style="max-width:520px">
+    <h3>Colar a atualização da carteira</h3>
+    <p>Cole aqui o texto que o Claude mandou (começa com “[ Carteira nacional ]”). Antes de mudar, o app mostra o que vai entrar e guarda uma versão para desfazer.</p>
+    <textarea id="cartColarTexto" style="height:180px" placeholder="Cole aqui o texto da carteira…"></textarea>
+    <div class="row">
+      <button class="iconbtn primary" onclick="aplicarCarteiraColada()">Atualizar a carteira</button>
+      <button class="iconbtn" onclick="fecharCarteiraColada()">Cancelar</button>
     </div>
   </div>
 </div>
@@ -4713,8 +4726,18 @@ function aplicaBlocoRegras(txt){
   if(carteira&&typeof atualizarCotacoes==='function')setTimeout(()=>atualizarCotacoes(false),500);
   return true;
 }
+/* Colar o texto: no iPhone, escolher um .txt no seletor de arquivos nem
+   sempre funciona (o arquivo aparece apagado). Copiar e colar sempre dá. */
+function abrirCarteiraColada(){const t=document.getElementById('cartColarTexto');if(t)t.value='';document.getElementById('cartColarModal').classList.add('on');setTimeout(()=>{try{t.focus();}catch(e){}},50);}
+function fecharCarteiraColada(){document.getElementById('cartColarModal').classList.remove('on');}
+function aplicarCarteiraColada(){
+  const t=(document.getElementById('cartColarTexto')||{}).value||'';
+  if(!t.trim()){alert('Cole o texto primeiro.');return;}
+  if(aplicaBlocoRegras(t))fecharCarteiraColada();
+}
 function pickBlocoRegras(){
-  pickFile('.txt,.json,text/plain,application/json',f=>{
+  /* sem filtro de tipo: no iPhone o filtro deixava o .txt apagado no seletor */
+  pickFile('',f=>{
     const r=new FileReader();
     r.onerror=()=>alert('Não consegui ler o arquivo.');
     r.onload=()=>aplicaBlocoRegras(String(r.result||''));
