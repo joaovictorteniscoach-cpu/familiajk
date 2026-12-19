@@ -209,3 +209,9 @@ select.nac-dono{display:block;margin-top:4px;font-size:11px;max-width:160px}
 .cot-qtd{display:flex;gap:6px;margin-top:4px}
 .cot-qtd input{flex:1 1 0;min-width:0;font-size:11px}
 .cot-tag{color:var(--up)}
+/* investimentos por pessoa (Painel dos investimentos) */
+.pes-inv{margin-bottom:12px}
+.pes-inv .pes-sub{display:block;font-size:11.5px;color:var(--muted);white-space:normal;text-align:right;margin-top:2px}
+.pes-inv .pes-acao .text-button{padding:0 2px;min-height:auto}
+.pes-inv .contributed-people dt{flex:0 0 auto;max-width:45%}
+.pes-inv .contributed-people dd{flex:1 1 auto;text-align:right;white-space:normal}

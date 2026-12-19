@@ -363,13 +363,13 @@ Compra no débito R$ 60,50`,
       const dela2=D.invest.nacional.filter(a=>a.dono==='preta').map(a=>[a.nome,a.valor]);
       const dele=D.invest.nacional.filter(a=>a.dono==='preto').map(a=>a.nome);
       refreshInv();
-      return {pos:pos.map(x=>[x.nome,x.valor,x.classe]),info,dela,exemplosIntactos,sairTxt,dela2,dele,donos:document.getElementById('h-donos').textContent};});
+      return {pos:pos.map(x=>[x.nome,x.valor,x.classe]),info,dela,exemplosIntactos,sairTxt,dela2,dele,donos:document.getElementById('h-pessoas').textContent};});
     ok('B3: lê as 4 abas, ignora o total, valor da curva no CDB e vencimento no nome',
       b3.pos.length===4&&b3.pos.some(x=>/PETR4/.test(x[0])&&x[1]===3850)&&b3.pos.some(x=>/CDB/.test(x[0])&&x[1]===10600&&/venc\. 02\/01\/2028/.test(x[0]))&&b3.pos.some(x=>/HGLG11/.test(x[0])&&x[2]==='Setoriais')&&b3.pos.some(x=>/Tesouro Selic 2029/.test(x[0])&&x[2]==='Renda Fixa / Caixa'),b3.pos);
     ok('B3: os 4 ativos ficam com a Kassiana, com a corretora, e os exemplos de antes não viram dela',b3.dela.length===4&&b3.dela.every(x=>x[3])&&b3.exemplosIntactos,b3);
     ok('B3: arquivo parcial mantém posições ausentes e atualiza apenas as presentes do titular',
       /serão mantidas/.test(b3.sairTxt)&&! /Tirar da carteira/.test(b3.sairTxt)&&b3.dela2.length===4&&b3.dela2.some(x=>/PETR4/.test(x[0])&&x[1]===3850)&&b3.dela2.some(x=>/CDB/.test(x[0])&&x[1]===10700)&&b3.dele.includes('ITSA4 - ITAUSA'),b3);
-    ok('painel dos investimentos mostra quanto é de cada um',/Nacional por pessoa: João.*R\$\s?500,00.*Kassiana/.test(b3.donos),b3.donos);
+    ok('painel dos investimentos mostra quanto é de cada um',/Por pessoa.*João.*R\$\s?500,00.*Kassiana/.test(b3.donos),b3.donos);
 
     const logo=await p.evaluate(()=>{
       const dono='preta',nome='XYZT11 - FUNDO FICTICIO';
@@ -554,6 +554,23 @@ Compra no débito R$ 60,50`,
       return {nac:D.invest.nacional.map(a=>a.nome),glob:D.invest.global.length,bin:D.invest.binance.length,pend:aportesPendentes(),total:invTotal(),perg:perg.join(' || ')};});
     ok('carteira completa: sai tudo que não está no texto (inclusive o da B3 e as outras contas) e o aporte fora dos saldos deixa de somar',
       comp.nac.join()==='Reserva Unica Colada'&&/Fundo Antigo Qualquer/.test(comp.perg)&&/parados na conta global/.test(comp.perg)&&comp.glob===0&&comp.bin===0&&comp.pend===0&&Math.round(comp.total)===1000&&/ABCD3/.test(comp.perg)&&/fora dos saldos/.test(comp.perg),comp);
+    /* 17. por pessoa: hoje, aplicado e o botão para os sem dono */
+    const pes=await p.evaluate(()=>{
+      D.invest.cambio=5;D.invest.caixaGlobalUSD=10;D.invest.binanceInformado=null;
+      D.invest.nacional=[{nome:'Fundo A Ficticio',classe:'Outros',valor:1000,apl:800,dono:'preto'},{nome:'Caixinha B Ficticia',classe:'Renda Fixa / Caixa',valor:500,dono:'preta'},{nome:'Reserva C Ficticia',classe:'Renda Fixa / Caixa',valor:300}];
+      D.invest.global=[{tk:'AAA',nome:'AAA',classe:'Setoriais',qtd:2,pm:0,pa:10,apl:30,dono:'preto'}];
+      D.invest.binance=[{nome:'BTC',classe:'Cripto',valor:50,qtd:0.001,sym:'BTC'}];
+      D.invest.aportes=[{id:'a1',data:'01/12/2026',mes:'dez/26',conta:'X',pessoa:'Conjunto',ativo:'',valor:100,naCarteira:false}];
+      setMode('invest');irPara('i-painel');refreshInv();
+      const r=invPorPessoa(),txt=document.getElementById('h-pessoas').textContent;
+      const conf=window.confirm;window.confirm=()=>true;marcarSemDono('preto');window.confirm=conf;
+      const depois=invPorPessoa();
+      return {r,txt,total:invTotal(),depois,donoBin:D.invest.binance[0].dono};});
+    ok('por pessoa: João = fundo + ETF + dólar parado + metade do aporte conjunto; aplicado pelo informado',
+      Math.round(pes.r.preto.hoje)===1000+100+50+50&&Math.round(pes.r.preto.apl)===800+150+50+50&&Math.round(pes.r.preta.hoje)===550,pes.r);
+    ok('por pessoa: a soma dos dois e dos sem dono é o total investido',Math.round(pes.r.preto.hoje+pes.r.preta.hoje+pes.r.sem.hoje)===Math.round(pes.total),[pes.r,pes.total]);
+    ok('por pessoa: o painel mostra os dois, o aplicado e os sem dono',/Por pessoa/.test(pes.txt)&&/João/.test(pes.txt)&&/Kassiana/.test(pes.txt)&&/aplicado/.test(pes.txt)&&/sem dono/.test(pes.txt),pes.txt);
+    ok('por pessoa: "são de João" marca os sem dono (Nacional e Binance) depois de perguntar',pes.depois.sem.n===0&&pes.donoBin==='preto'&&Math.round(pes.depois.preto.hoje)===1200+300+50,pes.depois);
     ok('sem erros de JavaScript',!errors.length,errors);
   }finally{await browser.close();server.close();}
   console.log('\n'+pass+' verificações de extratos e categorias · '+fail+' falha(s)');

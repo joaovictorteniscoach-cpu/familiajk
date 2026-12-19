@@ -655,7 +655,7 @@ table.tbl.livre td:last-child{width:42%}
 <section data-tab="i-painel">
   <div class="investment-layout">
     <div class="wealth-panel"><div class="eyebrow">Total investido</div><div class="bignum" id="h-total">—</div>
-    <div class="aporte-summary" id="h-aportes"></div><p class="note" id="h-donos"></p><p class="note" id="h-pendentes"></p>
+    <div class="aporte-summary pes-inv" id="h-pessoas"></div><div class="aporte-summary" id="h-aportes"></div><p class="note" id="h-pendentes"></p>
     <div class="card contribution-card"><div><div class="eyebrow">Plano de aportes</div><strong id="h-plano">—</strong><span class="mut"> / mês</span></div><button class="text-button" onclick="irPara('i-plano')">Ajustar ›</button></div>
 
 </div>
@@ -2666,7 +2666,7 @@ function renderNac(){
 function renderGlob(){
   let h='<tr><th>Ticker</th><th>Classe</th><th>Qtd</th><th>Preço atual (US$)</th><th>Aplicado (US$)</th><th>Posição (R$)</th><th>% cart.</th><th>Rentab.</th><th></th></tr>';
   D.invest.global.forEach((g,i)=>{h+=`<tr>
-    <td class="name"><input class="cell txt" style="min-width:70px" value="${esc(g.tk)}" oninput="D.invest.global[${i}].tk=this.value;save()"><div class="tag">${esc(g.nome)}</div></td>
+    <td class="name"><input class="cell txt" style="min-width:70px" value="${esc(g.tk)}" oninput="D.invest.global[${i}].tk=this.value;save()"><div class="tag">${esc(g.nome)}</div>${selDono('global',i,g.dono)}</td>
     <td><select class="cell txt" onchange="D.invest.global[${i}].classe=this.value;refreshInv()">${CLASSES.map(c=>`<option ${c===g.classe?'selected':''}>${c}</option>`).join('')}</select></td>
     <td><input class="cell" type="number" step="0.00001" value="${g.qtd}" oninput="D.invest.global[${i}].qtd=+this.value;refreshInv()"></td>
     <td><input class="cell" type="number" step="0.01" value="${g.pa}" oninput="D.invest.global[${i}].pa=+this.value;refreshInv()"></td>
@@ -2697,7 +2697,7 @@ function renderBin(){
   let h='<tr><th>Ativo</th><th>Classe</th><th>Valor (R$)</th><th>% cart.</th><th></th></tr>';
   (D.invest.binance||[]).forEach((a,i)=>{h+=`<tr>
     <td class="name"><input class="cell txt" value="${esc(a.nome)}" oninput="D.invest.binance[${i}].nome=this.value;save()">
-      <div class="cot-qtd"><input class="cell txt" aria-label="Símbolo" placeholder="símbolo${simboloCripto(a)?' ('+esc(simboloCripto(a))+')':''}" value="${esc(a.sym||'')}" oninput="setCotCampo('binance',${i},'sym',this.value)"><input class="cell" type="number" step="any" aria-label="Quantidade" placeholder="qtd" value="${a.qtd||''}" oninput="setCotCampo('binance',${i},'qtd',this.value)"></div>${tagCotacao(a)}</td>
+      ${selDono('binance',i,a.dono)}<div class="cot-qtd"><input class="cell txt" aria-label="Símbolo" placeholder="símbolo${simboloCripto(a)?' ('+esc(simboloCripto(a))+')':''}" value="${esc(a.sym||'')}" oninput="setCotCampo('binance',${i},'sym',this.value)"><input class="cell" type="number" step="any" aria-label="Quantidade" placeholder="qtd" value="${a.qtd||''}" oninput="setCotCampo('binance',${i},'qtd',this.value)"></div>${tagCotacao(a)}</td>
     <td><select class="cell txt" onchange="D.invest.binance[${i}].classe=this.value;refreshInv()">${CLASSES.map(c=>`<option ${c===a.classe?'selected':''}>${c}</option>`).join('')}</select></td>
     <td><input class="cell" type="number" step="0.01" value="${a.valor}" oninput="D.invest.binance[${i}].valor=+this.value;refreshInv()"></td>
     <td id="bin-p-${i}" class="mut"></td>
@@ -2709,7 +2709,12 @@ function renderBin(){
   document.getElementById('tbl-binance').innerHTML=h;tuneInputs();
 }
 function addBin(){D.invest.binance=D.invest.binance||[];D.invest.binance.push({nome:"Nova cripto",classe:"Cripto",valor:0,apl:null});renderBin();refreshInv()}
-function setDonoNac(i,v){const a=D.invest.nacional[i];if(!a)return;if(v==='preto'||v==='preta')a.dono=v;else delete a.dono;refreshInv();}
+function setDonoNac(i,v){setDonoInv('nacional',i,v);}
+function setDonoInv(lista,i,v){const a=(D.invest[lista]||[])[i];if(!a)return;if(v==='preto'||v==='preta')a.dono=v;else delete a.dono;refreshInv();}
+function selDono(lista,i,dono){
+  return '<select class="cell txt nac-dono" aria-label="De quem" onchange="setDonoInv(\''+lista+'\','+i+',this.value)"><option value="">de quem?</option>'
+    +['preto','preta'].map(p=>'<option value="'+p+'"'+(dono===p?' selected':'')+'>'+esc(pesNome(p))+'</option>').join('')+'</select>';
+}
 function addNac(){D.invest.nacional.push({nome:"Novo ativo",classe:"Renda Fixa / Caixa",valor:0,apl:null});renderNac();refreshInv()}
 function addGlob(){D.invest.global.push({tk:"NEW",nome:"Novo ETF",classe:"Setoriais",qtd:0,pm:0,pa:0,apl:0});renderGlob();refreshInv()}
 
@@ -2962,7 +2967,7 @@ const moneyAxis={ticks:{callback:v=>brlk(v)},grid:{color:'rgba(255,255,255,.06)'
 
 function drawInvPainel(){
   resumoAportes();set('h-aportes-pendentes',brl(aportesPendentes()));
-  {const pd=nacPorDono();set('h-donos',(pd.preto||pd.preta)?('Nacional por pessoa: '+pesNome('preto')+' '+brl(pd.preto)+' · '+pesNome('preta')+' '+brl(pd.preta)+(pd.sem?' · sem dono '+brl(pd.sem):'')):'');}
+  safeRun(renderPessoasInv);
   set('h-total',brl(invTotal()));set('h-nac',brl(totNac()));set('h-glob',brl(globBRL()));set('h-cambio',brl(D.invest.cambio));
   const total=invTotal();
   set('h-nacp',pct(total?totNac()/total:0));set('h-globp',pct(total?globBRL()/total:0));
@@ -4556,7 +4561,7 @@ function lerBlocoRegras(txt){
     if(onde==='regras'){if(l.indexOf('=')>0)r.regras.push(l);return;}
     if(onde==='nac'||onde==='glob'||onde==='bin'){
       const it=leAtivoDoBloco(l,onde);
-      if(it){if(r.dono&&!it.dono&&onde==='nac')it.dono=r.dono;r[onde].push(it);}
+      if(it){if(r.dono&&!it.dono)it.dono=r.dono;r[onde].push(it);}
       return;
     }
     r[onde].push(l);
@@ -4593,10 +4598,10 @@ function leAtivoDoBloco(linha,conta){
     const tk=tickerDe(nome);
     if(m.length>1){
       if(qtd==null||pre==null||!(qtd>0))return null;
-      return {tk,nome,classe:cls,qtd,pm:0,pa:pre,apl:extra.apl||0};
+      return {tk,nome,classe:cls,qtd,pm:0,pa:pre,apl:extra.apl||0,...(extra.dono?{dono:extra.dono}:{})};
     }
     if(qtd==null||!(qtd>0))return null;
-    return {tk,nome,classe:cls,posicao:qtd,pm:0,apl:extra.apl||0};   /* só a posição */
+    return {tk,nome,classe:cls,posicao:qtd,pm:0,apl:extra.apl||0,...(extra.dono?{dono:extra.dono}:{})};   /* só a posição */
   }
   const v=parseBRNum(resto);
   if(v==null||!(v>0))return null;
@@ -4636,7 +4641,7 @@ function fundeCarteira(arr,itens,conta){
         if(q>0)x.pa=it.posicao/q;else{x.qtd=1;x.pa=it.posicao;}
       }else{if(it.qtd)x.qtd=it.qtd;if(it.pa)x.pa=it.pa;}
       if(!x.tk&&it.tk)x.tk=it.tk;
-      if(it.apl)x.apl=it.apl;
+      if(it.apl)x.apl=it.apl;if(it.dono)x.dono=it.dono;
     }else{
       x.valor=it.valor;
       if(it.apl)x.apl=it.apl;if(it.qtd)x.qtd=it.qtd;if(it.sym)x.sym=it.sym;if(it.dono)x.dono=it.dono;
@@ -6959,10 +6964,57 @@ function aplicarB3(){
     +'\nTotal investido agora: '+brl(reg.total)+'\n\n'+textoRegistro(reg));
 }
 /* quanto da carteira Nacional é de cada um */
-function nacPorDono(){
-  const r={preto:0,preta:0,sem:0};
-  (D.invest.nacional||[]).forEach(a=>{const v=+a.valor||0;if(a.dono==='preto'||a.dono==='preta')r[a.dono]+=v;else r.sem+=v;});
+
+/* ---------- quanto é de cada um ----------
+   Hoje: o valor de cada investimento (Global em reais pelo dólar do app).
+   Aplicado: o que foi colocado nesses investimentos; sem o aplicado informado,
+   conta o próprio valor de hoje (dinheiro em casa, caixinha). O que não tem
+   dono aparece à parte, com um botão para dizer de quem é. */
+function invPorPessoa(){
+  const cam=+D.invest.cambio||0,r={preto:{hoje:0,apl:0,n:0},preta:{hoje:0,apl:0,n:0},sem:{hoje:0,apl:0,n:0}};
+  const add=(dono,hoje,apl,conta)=>{const k=(dono==='preto'||dono==='preta')?dono:'sem';r[k].hoje+=hoje;r[k].apl+=apl;if(conta)r[k].n++;};
+  (D.invest.nacional||[]).forEach(a=>{const v=+a.valor||0;add(a.dono,v,(+a.apl>0)?+a.apl:v,1);});
+  const glob=D.invest.global||[];
+  glob.forEach(g=>{const v=(+g.qtd||0)*(+g.pa||0)*cam;add(g.dono,v,(+g.apl>0)?(+g.apl)*cam:v,1);});
+  /* o dólar parado na conta global é de quem é dono dos ETFs (se for um só) */
+  const cx=(+D.invest.caixaGlobalUSD||0)*cam;
+  if(cx){const ds=[...new Set(glob.map(g=>g.dono||''))];add(ds.length===1?ds[0]:'',cx,cx,0);}
+  const inf=D.invest.binanceInformado;
+  if(inf!==null&&inf!==''&&isFinite(+inf)&&+inf>=0)add('',+inf,+inf,0);
+  else (D.invest.binance||[]).forEach(a=>{const v=+a.valor||0;add(a.dono,v,(+a.apl>0)?+a.apl:v,1);});
+  /* aporte ainda fora dos saldos: de quem aportou; "Conjunto" meio a meio */
+  (D.invest.aportes||[]).filter(a=>a.naCarteira===false).forEach(a=>{const v=+a.valor||0;
+    if(a.pessoa==='João')add('preto',v,v,0);else if(a.pessoa==='Esposa')add('preta',v,v,0);else{add('preto',v/2,v/2,0);add('preta',v/2,v/2,0);}});
   return r;
+}
+function renderPessoasInv(){
+  const el=document.getElementById('h-pessoas');if(!el)return;
+  const r=invPorPessoa(),tot={hoje:r.preto.hoje+r.preta.hoje+r.sem.hoje,apl:r.preto.apl+r.preta.apl+r.sem.apl};
+  const linha=(nome,x)=>{const g=x.hoje-x.apl,p=x.apl>0?g/x.apl:0;
+    return '<div><dt>'+esc(nome)+'</dt><dd>'+brl(x.hoje)+'<span class="pes-sub">aplicado '+brl(x.apl)
+      +(Math.abs(g)>=0.01?' · <b class="'+(g>0?'up':'down')+'">'+(g>0?'▲ ':'▼ ')+brl(Math.abs(g))+' ('+(g>0?'+':'−')+pct(Math.abs(p))+')</b>':'')+'</span></dd></div>';};
+  let h='<div class="contributed-total"><span>Por pessoa</span><strong>'+brl(tot.hoje)+'</strong></div><dl class="contributed-people">'
+    +linha(pesNome('preto'),r.preto)+linha(pesNome('preta'),r.preta);
+  if(r.sem.hoje>0.005)h+=linha('Sem dono marcado',r.sem);
+  h+='</dl>';
+  if(r.sem.n)h+='<p class="note pes-acao">'+r.sem.n+' investimento(s) sem dono. São de: '
+    +'<button type="button" class="text-button" onclick="marcarSemDono(\'preto\')">'+esc(pesNome('preto'))+'</button> · '
+    +'<button type="button" class="text-button" onclick="marcarSemDono(\'preta\')">'+esc(pesNome('preta'))+'</button>'
+    +' <span class="mut">(ou escolha um por um na Carteira)</span></p>';
+  h+='<p class="note">Aplicado = quanto foi colocado nos investimentos de hoje; onde ele não foi informado, conta o valor de hoje.</p>';
+  el.innerHTML=h;
+}
+function marcarSemDono(p){
+  if(p!=='preto'&&p!=='preta')return;
+  const itens=[];
+  ['nacional','global','binance'].forEach(l=>(D.invest[l]||[]).forEach(a=>{if(a.dono!=='preto'&&a.dono!=='preta')itens.push(a);}));
+  if(!itens.length)return;
+  if(!confirm('Marcar '+itens.length+' investimento(s) sem dono como de '+pesNome(p)+'?\n\n'
+    +itens.slice(0,12).map(a=>'• '+(a.tk&&a.tk!==a.nome?a.tk+' ':'')+(a.nome||'')).join('\n')+(itens.length>12?'\n…':'')
+    +'\n\nDá para trocar um por um depois na Carteira.'))return;
+  guardarVersao('antes de marcar de quem são os investimentos');
+  itens.forEach(a=>{a.dono=p;});
+  save();['renderNac','renderGlob','renderBin','refreshInv'].forEach(f=>{if(typeof window[f]==='function')safeRun(window[f]);});
 }
 /* ============ Importar planilha da XP (.xlsx / .csv) ============ */
 let impRows=[],impHeaderIdx=0,impMap={};

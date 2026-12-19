@@ -14,6 +14,23 @@ Sem nomes reais de alunos ou de familiares aqui (o repositório é público).
 
 ---
 
+## 2026-12-19 · Claude: Família JK — investimentos por pessoa no Painel (pedido do João)
+
+O João: "no total não mostrou o meu somado com o da Kassiana e quanto foi aportado por cada um".
+
+- Painel dos investimentos, quadro "Por pessoa" (`#h-pessoas`, `invPorPessoa`/`renderPessoasInv`):
+  hoje e aplicado de cada um, com ganho/perda; a soma dos dois (+ "sem dono marcado") é o Total
+  investido. Global em reais pelo dólar do app; dólar parado na global vai para o dono dos ETFs
+  (se for um só); aporte "fora dos saldos" vai para quem aportou ("Conjunto" meio a meio); sem
+  aplicado informado, conta o valor de hoje. Substitui a linha "Nacional por pessoa" (`nacPorDono`).
+- Dono ("de quem?") também na Global e na Binance (`selDono`/`setDonoInv`); `[ De quem ]` do texto
+  da carteira vale para as três contas. Botão "São de: João · Kassiana" para os sem dono
+  (`marcarSemDono`: pergunta com a lista e guarda versão antes).
+- O quadro "Total aportado" (histórico da aba Aportes) continua como estava.
+- Teste `testar-extratos-familiajk.cjs`: 81 verificações (dados fictícios).
+
+---
+
 ## 2026-12-19 · Claude: Família JK — "[ Carteira completa ]" no texto da carteira (pedido do João)
 
 O João: "só tenho esses ativos; o restante vendi". A importação só perguntava pelos ativos sem
