@@ -117,6 +117,18 @@ mini-tênis (**M13**) e frontão (**FH15**). Faltavam três, e o banco passou a 
 | jogo de trio clássico | **M16** canadense: um contra dois (corredor só para quem joga sozinho) |
 | progressão de bola por cor | **T15** Play and Stay: vermelha, laranja, verde, com passaporte de cor |
 
+### Equilíbrio dos fundamentos — 3 de backhand
+
+Contando cada exercício na seção principal dele (o primeiro tema), o backhand
+era o mais curto: 19, contra 21 do forehand e 23 do saque. Entraram as três
+variações que o forehand já tinha, todas de duas mãos, e o banco passou a ter **169**:
+
+| o forehand já tinha | o backhand ganhou |
+|---|---|
+| **FH7** passada cruzada e paralela | **BH21** passada de backhand |
+| **FH4** topspin de baixo pra cima | **BH22** topspin de backhand, de baixo pra cima |
+| **FH23** forehand em deslize, no saibro | **BH23** backhand em deslize, no saibro |
+
 ## Como a tela está organizada
 
 **O plano de aula também mostra o desenho.** Cada item do plano traz a

@@ -4529,7 +4529,91 @@ const EX = [
   dica:`Os números do passaporte são da academia, não uma regra oficial: ajuste à turma. O que não muda é o princípio do Play and Stay — a criança saca, troca e pontua desde a primeira aula.`,
   foco:[`Cada criança na cor certa`, `Saque da própria criança em todo ponto`, `Passaporte preenchido na hora`, `Rodízio de adversários`],
   erros:[`Professor alimentando a bola no lugar do saque da criança`, `Quadra grande demais para a bola`, `Promover sem os três itens cumpridos`],
-  dificultar:[`Partida de 10 pontos`, `Saque por cima obrigatório na laranja`, `Alvo no fundo da quadra na troca`] }
+  dificultar:[`Partida de 10 pontos`, `Saque por cima obrigatório na laranja`, `Alvo no fundo da quadra na troca`] },
+
+/* ---------- EQUILÍBRIO DOS FUNDAMENTOS (dez/2026) ----------------------
+   O backhand era o tema com menos exercícios (19, contra 22 do forehand e
+   23 do saque). Entram as três variações de backhand que o forehand já
+   tinha: a passada (FH7), o topspin de baixo para cima (FH4) e o deslize
+   no saibro (FH23). Backhand de duas mãos, como em toda a metodologia. */
+
+{ id:'BH21', nome:'Passada de backhand', fonte:'banco',
+  tema:['backhand'], camada:4, bloco:'tema',
+  niveis:['construcao','ascensao','topo'], min:14, int:'alta',
+  objetivo:`Passar quem está na rede com o backhand de duas mãos, escolhendo a saída pelo espaço livre: paralela, cruzada curta, bola baixa nos pés ou lob.`,
+  montagem:`Professor ou parceiro do outro lado, perto da rede, alimentando uma bola controlada no lado do backhand. Aluno no fundo. Cesta fora da área de deslocamento.`,
+  execucao:`O jogador da rede varia a posição a cada bola. O aluno observa o corredor livre e escolhe: paralela quando o corredor da linha está aberto, cruzada curta quando o voleador fecha a linha, bola baixa nos pés quando não há passagem limpa, e lob quando há espaço acima do alcance dele. Séries de 6; depois, pontos.`,
+  prog:{ construcao:`Voleador em posição fixa; o aluno treina uma saída por série.`,
+         ascensao:`Voleador muda de posição a cada bola; o aluno escolhe a saída.`,
+         topo:`Voleador muda no último instante; pontos valendo depois da passada.` },
+  erro:`Bater forte demais e alto: no backhand, a passada que vale é baixa e com direção, não a mais rápida.`,
+  sucesso:`4 de 6 passadas efetivas por série: a bola passa ou obriga um voleio difícil, abaixo da faixa.`,
+  mat:['cesta'], form:['particular','dupla'],
+  nec:['defesa','direcao','tatica'],
+  fig:{base:'inteira', el:[
+    ['prof',-0.4,-3.0,'na rede','voleio'],
+    ['aluno',-1.8,11.2,'','backhand'],
+    ['bola',-1.8,10.8, -3.9,-9.0, .05, 'paralela'],
+    ['bola',-1.8,10.8, 3.9,-4.4, -.12, 'cruzada curta']
+  ], nota:`Passada de backhand: o espaço livre decide entre a paralela e a cruzada curta; sem passagem limpa, bola baixa nos pés ou lob.`},
+  passos:[`Voleador do outro lado, perto da rede; bola controlada no backhand do aluno.`, `Observe qual corredor ficou livre: paralelo ou cruzado.`, `Corredor da linha aberto → passada PARALELA. Linha fechada → CRUZADA CURTA, caindo antes da linha de saque.`, `Sem passagem limpa, bola baixa nos pés; com espaço acima do voleador, lob.`, `Séries de 6; no Topo, o voleador muda de posição no último instante.`],
+  dica:`A cruzada curta de backhand é a passada que o voleador mais esquece: ela cai antes da linha de saque e sai pela lateral. Treine a altura antes da força.`,
+  foco:[`Escolha pelo espaço livre`, `Bola baixa ao passar a rede`, `Duas mãos firmes e tronco girando`, `Decisão tardia`],
+  erros:[`Escolher sempre a mesma passada`, `Cruzada longa, que volta para o voleador`, `Decidir antes de ver a posição dele`],
+  dificultar:[`Voleador muda de posição no último instante`, `Séries alternando as quatro saídas`, `Em ponto valendo`] },
+
+{ id:'BH22', nome:'Topspin de backhand, de baixo pra cima', fonte:'banco',
+  tema:['backhand'], camada:4, bloco:'tema',
+  niveis:['impulso','construcao','ascensao'], min:12, int:'media',
+  objetivo:`Sentir o topspin do backhand de duas mãos como escovada de baixo para cima, puxada pela mão de cima e pela perna — não como "virar o punho".`,
+  montagem:`Cesta. Corda alta sobre a rede. Um cone no canto profundo do lado cruzado como alvo.`,
+  execucao:`O aluno bate 10 backhands tentando fazer a bola SUBIR muito e CAIR dentro, no fundo. O professor observa só o caminho da raquete: cabeça da raquete abaixo da bola antes do contato, as duas mãos juntas, e terminação alta por cima do ombro do forehand. Depois pede que o aluno ouça o som da escovada.`,
+  prog:{ impulso:`Bola facilitada em quique alto, sem pressa.`,
+         construcao:`Bola de cesta em ritmo, com alvo profundo.`,
+         ascensao:`Em troca viva, com toda bola passando acima da corda.` },
+  erro:`Abrir as mãos e virar o punho no fim: a bola sai com efeito, mas curta e sem peso.`,
+  sucesso:`8 de 10 backhands acima da corda e dentro da quadra, quicando acima da cintura do outro lado.`,
+  mat:['corda','cesta','cones'], form:['particular','dupla','trio'],
+  nec:['efeito','profundidade','potencia'],
+  fig:{base:'inteira', el:[
+    ['prof',0,-1.8,'cesta'],
+    ['corda','corda alta'],
+    ['aluno',-2.4,11.2,'','backhand'],
+    ['bola',-2.4,10.8, 3.2,-9.4, -.3, 'sobe muito e cai no fundo'],
+    ['cone',3.6,-10.4,'']
+  ], nota:`Backhand com topspin: a raquete entra abaixo da bola e termina alta, com as duas mãos juntas.`},
+  passos:[`Cesta, corda alta sobre a rede, um cone no canto profundo cruzado.`, `O aluno bate 10 backhands tentando fazer a bola SUBIR muito e cair dentro.`, `Observe a cabeça da raquete abaixo da bola antes do contato, com as duas mãos juntas.`, `Terminação alta, por cima do ombro do forehand. Peça para ele OUVIR a escovada.`, `Do Ascensão em diante: em troca viva, toda bola acima da corda.`],
+  dica:`No backhand de duas mãos, quem puxa a escovada é a mão de cima (a esquerda, no destro). Se a bola sai sem efeito, peça para ele "empurrar com a mão de cima" de baixo para cima.`,
+  foco:[`Raquete abaixo da bola antes do contato`, `As duas mãos juntas até o fim`, `Terminação alta, por cima do ombro`, `Altura sobre a corda`],
+  erros:[`Levantar o corpo antes do contato`, `Bater de cima para baixo, sem escovar`, `Terminar o movimento cedo, na frente do corpo`],
+  dificultar:[`Alvo profundo obrigatório`, `Troca viva com toda bola acima da corda`, `Topspin com deslocamento lateral`] },
+
+{ id:'BH23', nome:'Backhand em deslize, no saibro', fonte:'banco',
+  tema:['backhand','movimentacao'], camada:4, bloco:'tema',
+  niveis:['construcao','ascensao','topo'], min:12, int:'alta',
+  objetivo:`Chegar na bola aberta do backhand deslizando no saibro, batendo de duas mãos no fim do deslize e voltando ao centro sem perder o equilíbrio.`,
+  montagem:`Cone no centro da linha de base. Professor com a cesta do outro lado. Rodo para alisar o saibro na zona do deslize, no lado do backhand.`,
+  execucao:`O professor manda bola aberta no backhand. O aluno corre, entra no deslize com o apoio externo, joelho flexionado e tronco baixo, bate cruzado alto e profundo e sai do deslize empurrando o chão para voltar ao cone. Séries de 6.`,
+  prog:{ construcao:`Primeiro o deslize sem bola; depois com bola lançada perto.`,
+         ascensao:`Bola mais aberta; o golpe sai no fim do deslize.`,
+         topo:`Bola bem aberta: slice defensivo de uma mão quando não der para chegar com as duas.` },
+  erro:`Deslizar com a perna esticada e o tronco alto: o aluno passa do ponto, solta a mão de cima e bate desequilibrado.`,
+  sucesso:`4 de 6 deslizes com o backhand cruzado e fundo e a volta ao centro antes da próxima bola.`,
+  mat:['cesta','cones','rodo'], form:['particular','dupla'],
+  nec:['defesa','equilibrio','recuperacao'],
+  fig:{base:'inteira', el:[
+    ['prof',0,-6.0,'cesta'],
+    ['aluno',0,11.4,'','espera'],
+    ['cone',0,12.0,'centro'],
+    ['bola',0,-5.8, -4.6,10.4, -.1, 'bola aberta'],
+    ['mov',-0.4,11.2, -4.4,10.6, -.05, 'corre e desliza'],
+    ['mov',-4.4,10.8, -0.6,11.6, .05, 'volta']
+  ], nota:`Bola aberta no backhand: o aluno desliza no saibro, bate de duas mãos cruzado e fundo e volta ao centro.`},
+  passos:[`Alise o saibro na zona do deslize, no lado do backhand.`, `O professor manda bola aberta no backhand.`, `O aluno entra no deslize com o apoio externo, joelho flexionado e tronco baixo.`, `Bate de duas mãos, cruzado alto e profundo, no fim do deslize.`, `Sai do deslize empurrando o chão e volta ao cone. Séries de 6.`],
+  dica:`Comece pelo deslize sem bola. No backhand, o deslize costuma sair com o pé de trás (o esquerdo, no destro) em base aberta: confira se o joelho fica alinhado ao pé.`,
+  foco:[`Joelho flexionado e alinhado ao pé`, `Tronco baixo durante o deslize`, `As duas mãos na raquete até o contato`, `Volta ao centro empurrando o chão`],
+  erros:[`Bater antes de controlar o deslize`, `Soltar a mão de cima para alcançar a bola`, `Ficar parado depois do golpe`],
+  dificultar:[`Bola mais aberta`, `Golpe durante o deslize`, `Contra-ataque paralelo quando a bola permitir`] }
 
 
 ];
