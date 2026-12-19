@@ -515,6 +515,29 @@ Compra no débito R$ 60,50`,
       ok('cotação sem erros de JavaScript',!errs.length,errs);
       await c2.close();
     }
+    /* 16. atualizar a carteira por arquivo: quantidade, aplicado, dono e o que é do outro */
+    const arq=await p.evaluate(()=>{
+      D.invest.nacional=[{nome:'Fundo de ouro (exemplo)',classe:'Ouro',valor:3000,apl:null},{nome:'Fundo Antigo Vendido',classe:'Outros',valor:100,apl:null},
+        {id:'b3:preta:x:y',nome:'ITSA4 - ITAUSA',classe:'Outros',valor:500,dono:'preta',fonte:'b3'}];
+      D.invest.global=[{tk:'AAA',nome:'AAA',classe:'Setoriais',qtd:1,pm:0,pa:10,apl:0}];
+      D.invest.binance=[{nome:'BTC',classe:'Cripto',valor:1,apl:null}];D.invest.binanceInformado=999;
+      const txt=['[ Carteira nacional ]','Trend Ouro Exemplo FIF = 1.234,56 | Ouro | aplicado 1.500,00','Dinheiro em casa (reserva) = 2.000,00 | Renda Fixa / Caixa','Banco Exemplo Caixinha Alfa = 10,00','Banco Exemplo Caixinha Beta = 20,00',
+        '[ Carteira global ]','AAA = 2,5 x 20,00 | Setoriais | aplicado 40,00','BBB = 1,25 x 8,00 | Ações (EUA)',
+        '[ Saldo da conta global ]','12,34',
+        '[ Carteira Binance ]','BTC (Bitcoin) = 400,00 | Cripto | qtd 0,001 | símbolo BTC','Moeda Exemplo XYZ = 5,00 | qtd 12.345,6789 | símbolo XYZ'].join('\n');
+      const perguntas=[];const conf=window.confirm;window.confirm=m=>{perguntas.push(m);return true;};
+      const ok1=aplicaBlocoRegras(txt);window.confirm=conf;
+      return {ok1,perguntas,nac:D.invest.nacional.map(a=>[a.nome,a.valor,a.apl||null,a.dono||'']),glob:D.invest.global.map(g=>[g.tk,g.qtd,g.pa,g.apl]),
+        bin:D.invest.binance.map(a=>[a.nome,a.valor,a.qtd||null,a.sym||'']),caixa:D.invest.caixaGlobalUSD,inf:D.invest.binanceInformado};});
+    ok('arquivo da carteira: o exemplo ganha o nome e o valor de verdade, com o aplicado; a reserva em dinheiro entra',
+      arq.ok1&&arq.nac.some(x=>x[0]==='Trend Ouro Exemplo FIF'&&x[1]===1234.56&&x[2]===1500)&&arq.nac.some(x=>/Dinheiro em casa/.test(x[0])&&x[1]===2000),arq.nac);
+    ok('arquivo da carteira: duas caixinhas com o começo do nome igual ficam cada uma com o seu valor',arq.nac.some(x=>/Alfa/.test(x[0])&&x[1]===10)&&arq.nac.some(x=>/Beta/.test(x[0])&&x[1]===20),arq.nac);
+    ok('arquivo da carteira: o que é dela (B3) fica e nem entra na pergunta; o vendido sem dono é perguntado',
+      arq.nac.some(x=>/ITSA4/.test(x[0])&&x[3]==='preta')&&/Fundo Antigo Vendido/.test(arq.perguntas[1]||'')&&!/ITSA4/.test(arq.perguntas[1]||'')&&!arq.nac.some(x=>/Antigo/.test(x[0])),arq);
+    ok('arquivo da carteira: Global com quantidade × preço e aplicado; saldo da conta global',
+      arq.glob.some(g=>g[0]==='AAA'&&g[1]===2.5&&g[2]===20&&g[3]===40)&&arq.glob.some(g=>g[0]==='BBB'&&g[1]===1.25)&&arq.caixa===12.34,arq);
+    ok('arquivo da carteira: cripto com quantidade e símbolo (a cotação segue sozinha) e o total informado à mão sai',
+      arq.bin.some(b=>b[2]===0.001&&b[3]==='BTC'&&b[1]===400)&&arq.bin.some(b=>b[3]==='XYZ'&&Math.abs(b[2]-12345.6789)<1e-9)&&arq.inf===null,arq.bin);
     ok('sem erros de JavaScript',!errors.length,errors);
   }finally{await browser.close();server.close();}
   console.log('\n'+pass+' verificações de extratos e categorias · '+fail+' falha(s)');

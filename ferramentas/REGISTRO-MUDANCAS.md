@@ -14,6 +14,28 @@ Sem nomes reais de alunos ou de familiares aqui (o repositório é público).
 
 ---
 
+## 2026-12-19 · Claude: Família JK — atualizar a carteira por arquivo (pedido do João)
+
+**Pedido explícito do João para o `app-familia/`:** atualizar o app com os prints da carteira
+(XP Brasil e Global, caixinhas, Binance) e a reserva em dinheiro em casa.
+
+- Os dados reais **não** entram no código (é público): o Claude montou um arquivo de
+  atualização entregue só ao João, fora do repositório, que ele abre no app.
+- `leAtivoDoBloco` aceita, depois do valor, partes opcionais `| Classe | aplicado N | qtd N |
+  símbolo X | de Nome`, e a seção `[ De quem ]`; quantidade e símbolo deixam a cotação
+  automática seguir. Botão "📄 atualizar a carteira por arquivo" na Carteira (o mesmo
+  `pickBlocoRegras` de antes). Depois de aplicar, chama `atualizarCotacoes(false)`.
+- `casarCarteira`: cada ativo do app casa com uma linha só do arquivo (antes "Nubank Caixinha
+  investimentos fixos" casava com a "Caixinha Turbo" recém-entrada e apagava o valor dela;
+  a pergunta "estes não aparecem no arquivo" usa o mesmo casamento). O que tem dono diferente
+  (ex.: posição da B3 da outra pessoa) não entra nessa pergunta. Item de exemplo casado ganha o
+  nome de verdade.
+- Comentários antigos do código tinham quantidades que batiam com a carteira real (exemplos
+  da leitura de foto): trocados por números inventados. Continuam no histórico do Git.
+- Teste `testar-extratos-familiajk.cjs`: 75 verificações (dados fictícios).
+
+---
+
 ## 2026-12-17 · Claude: voz do João no app do aluno (preparada, desligada) e cópia legada só com quem espera aprovação
 
 Pedido: "Sim falando com minha voz . Sim quero a comparação . As mais criticas".
