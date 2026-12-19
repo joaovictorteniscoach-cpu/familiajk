@@ -691,6 +691,8 @@ table.tbl.livre td:last-child{width:42%}
       <button class="iconbtn primary" onclick="importXP()">📥 Importar planilha da XP</button>
       <button class="iconbtn" onclick="pickFotoInvest()">📷 atualizar por foto</button>
       <button class="iconbtn primary" onclick="pickB3()">🏦 Posição da B3 (todas as corretoras)</button>
+      <button class="iconbtn primary" onclick="abrirCarteiraColada()">📋 colar a atualização da carteira</button>
+      <button class="iconbtn" onclick="pickBlocoRegras()">📄 ou por arquivo</button>
       <p class="note" style="margin-top:8px"><b>O jeito mais prático para os dois:</b> uma vez por mês, cada um baixa a <b>posição da Área do Investidor da B3</b> em Excel (investidor.b3.com.br → Extratos → Posição → baixar Excel) e traz aqui. Um arquivo só traz o que está em <b>todas</b> as corretoras daquela pessoa (XP, Nubank, Itaú…): ações, fundos imobiliários, ETFs, Tesouro, CDB, LCI e LCA. Cada ativo fica marcado como de quem é, e a nuvem junta os dois celulares. O que fica fora da B3 (ETFs nos EUA e Binance) continua pela planilha da XP, por foto ou à mão.</p>
       <p class="note" style="margin-top:8px">Baixe a posição da XP em <b>.xlsx</b> ou <b>.csv</b> e traga pra cá sem digitar — você confere as colunas antes de aplicar. Ou tire uma <b>foto</b> da tela da corretora: o app lê os valores e atualiza os ativos que já existem aqui. Tudo lido só neste aparelho.</p>
     </div>
@@ -950,6 +952,18 @@ table.tbl.livre td:last-child{width:42%}
     <div class="row">
       <button class="iconbtn primary" onclick="readPasteExtrato()">Ler transações</button>
       <button class="iconbtn" onclick="closePaste()">Cancelar</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="cartColarModal">
+  <div class="modal" style="max-width:520px">
+    <h3>Colar a atualização da carteira</h3>
+    <p>Cole aqui o texto que o Claude mandou (começa com “[ Carteira nacional ]”). Antes de mudar, o app mostra o que vai entrar e guarda uma versão para desfazer.</p>
+    <textarea id="cartColarTexto" style="height:180px" placeholder="Cole aqui o texto da carteira…"></textarea>
+    <div class="row">
+      <button class="iconbtn primary" onclick="aplicarCarteiraColada()">Atualizar a carteira</button>
+      <button class="iconbtn" onclick="fecharCarteiraColada()">Cancelar</button>
     </div>
   </div>
 </div>
@@ -4503,7 +4517,7 @@ function ehAporteDesc(desc){
    antes quantas linhas de cada tipo entraram. */
 function lerBlocoRegras(txt){
   const r={familia:[],invest:[],limite:null,regras:[],
-           nac:[],glob:[],bin:[],cambio:null,caixa:null,binTotal:null};
+           nac:[],glob:[],bin:[],cambio:null,caixa:null,binTotal:null,dono:''};
   let onde='';
   String(txt||'').split(/\r?\n/).forEach(linha=>{
     const l=linha.trim();
@@ -4513,7 +4527,8 @@ function lerBlocoRegras(txt){
     const cab=l.match(/^\[([^\]]+)\]/);
     if(cab){
       const n=norm(cab[1]);
-      onde=/carteira.*(nacional|brasil)/.test(n)?'nac'
+      onde=/^de quem/.test(n)?'dono'
+         :/carteira.*(nacional|brasil)/.test(n)?'nac'
          :/carteira.*(global|etf|exterior)/.test(n)?'glob'
          :/total.*binance|binance.*total/.test(n)?'binTotal'
          :/carteira.*(binance|cripto)/.test(n)?'bin'
@@ -4532,12 +4547,15 @@ function lerBlocoRegras(txt){
     if(!onde)return;
     if(/^[(#]/.test(l))return;                      /* comentário entre parênteses */
     if(onde==='limite'){const v=parseBRNum(l);if(v!=null&&v>0)r.limite=v;return;}
+    if(onde==='dono'){const q=pesDoNome(l);if(q)r.dono=q;return;}
     if(onde==='cambio'){const v=parseBRNum(l);if(v!=null&&v>0)r.cambio=v;return;}
     if(onde==='caixa'){const v=parseBRNum(l);if(v!=null&&v>=0)r.caixa=v;return;}
     if(onde==='binTotal'){const v=parseBRNum(l);if(v!=null&&v>=0)r.binTotal=v;return;}
     if(onde==='regras'){if(l.indexOf('=')>0)r.regras.push(l);return;}
     if(onde==='nac'||onde==='glob'||onde==='bin'){
-      const it=leAtivoDoBloco(l,onde);if(it)r[onde].push(it);return;
+      const it=leAtivoDoBloco(l,onde);
+      if(it){if(r.dono&&!it.dono&&onde==='nac')it.dono=r.dono;r[onde].push(it);}
+      return;
     }
     r[onde].push(l);
   });
@@ -4545,13 +4563,24 @@ function lerBlocoRegras(txt){
 }
 /* Uma linha de ativo no arquivo:
      Nacional e Binance:  Nome do ativo = 25.081,93        [| Classe]
-     Global:              QQQ = 0,85814 x 739,93           [| Classe]
+     Global:              QQQ = 1,25 x 500,00              [| Classe]
                           QQQ = 634,96        (só a posição, sem a quantidade)
    O "| Classe" no fim é opcional — sem ele o app adivinha pelo nome. */
+/* Depois do valor, partes separadas por "|" (todas opcionais):
+     | Classe | aplicado 1.500,00 | qtd 0,005 | símbolo BTC | de João
+   "aplicado" na Global é em US$. Com a quantidade, a cotação automática
+   segue sozinha. */
 function leAtivoDoBloco(linha,conta){
-  let l=String(linha||''),classe='';
-  const bar=l.lastIndexOf('|');
-  if(bar>0){classe=l.slice(bar+1).trim();l=l.slice(0,bar);}
+  const partes=String(linha||'').split('|');
+  let l=partes.shift(),classe='';const extra={};
+  partes.map(x=>x.trim()).filter(Boolean).forEach(x=>{
+    const n=norm(x);let m;
+    if((m=n.match(/^aplicado\s+(.+)$/))){const v=parseBRNum(m[1]);if(v>0)extra.apl=v;}
+    else if((m=n.match(/^(qtd|quantidade)\s+(.+)$/))){const v=parseBRNum(m[2]);if(v>0)extra.qtd=v;}
+    else if((m=x.match(/^s[ií]mbolo\s+([A-Za-z0-9]{2,10})$/i)))extra.sym=m[1].toUpperCase();
+    else if((m=n.match(/^(de|dono)\s+(.+)$/))){const q=pesDoNome(m[2]);if(q)extra.dono=q;}
+    else if(!classe)classe=x;
+  });
   const i=l.indexOf('=');if(i<0)return null;
   const nome=l.slice(0,i).trim();if(nome.length<2)return null;
   const resto=l.slice(i+1).trim();
@@ -4562,21 +4591,36 @@ function leAtivoDoBloco(linha,conta){
     const tk=tickerDe(nome);
     if(m.length>1){
       if(qtd==null||pre==null||!(qtd>0))return null;
-      return {tk,nome,classe:cls,qtd,pm:0,pa:pre,apl:0};
+      return {tk,nome,classe:cls,qtd,pm:0,pa:pre,apl:extra.apl||0};
     }
     if(qtd==null||!(qtd>0))return null;
-    return {tk,nome,classe:cls,posicao:qtd,pm:0,apl:0};   /* só a posição */
+    return {tk,nome,classe:cls,posicao:qtd,pm:0,apl:extra.apl||0};   /* só a posição */
   }
   const v=parseBRNum(resto);
   if(v==null||!(v>0))return null;
-  return {nome,classe:cls,valor:v,apl:null};
+  return {nome,classe:cls,valor:v,apl:extra.apl||null,...(extra.qtd?{qtd:extra.qtd}:{}),...(extra.sym?{sym:extra.sym}:{}),...(extra.dono?{dono:extra.dono}:{})};
 }
 /* coloca a lista do arquivo na carteira: casa os nomes iguais, acrescenta os
    novos — o mesmo critério da planilha e da foto */
+/* Cada ativo do app casa com UMA linha do arquivo só. Antes, "Nubank Caixinha
+   investimentos fixos" casava com a "Nubank Caixinha Turbo" que tinha
+   acabado de entrar (as duas têm "Nubank Caixinha") e apagava o valor dela.
+   Quem casa melhor fica com o ativo; o que entrou agora não casa com nada. */
+function casarCarteira(arr,itens){
+  const usados=new Set(),fim=(arr||[]).length;
+  return (itens||[]).map(it=>{
+    const livres=(arr||[]).map((x,k)=>({x,k})).filter(o=>o.k<fim&&!usados.has(o.k));
+    const j=acharNaConta(livres.map(o=>o.x),it.nome,it.tk||'');
+    const i=j<0?-1:livres[j].k;
+    if(i>=0)usados.add(i);
+    return i;
+  });
+}
 function fundeCarteira(arr,itens,conta){
   let mexeu=0,novos=0;
-  (itens||[]).forEach(it=>{
-    const i=acharNaConta(arr,it.nome,it.tk||'');
+  const casou=casarCarteira(arr,itens);
+  (itens||[]).forEach((it,n)=>{
+    const i=casou[n];
     if(i<0){
       if(conta==='glob'&&it.posicao!=null){
         const novo={...it,qtd:1,pa:it.posicao};delete novo.posicao;arr.push(novo);
@@ -4590,7 +4634,13 @@ function fundeCarteira(arr,itens,conta){
         if(q>0)x.pa=it.posicao/q;else{x.qtd=1;x.pa=it.posicao;}
       }else{if(it.qtd)x.qtd=it.qtd;if(it.pa)x.pa=it.pa;}
       if(!x.tk&&it.tk)x.tk=it.tk;
-    }else x.valor=it.valor;
+      if(it.apl)x.apl=it.apl;
+    }else{
+      x.valor=it.valor;
+      if(it.apl)x.apl=it.apl;if(it.qtd)x.qtd=it.qtd;if(it.sym)x.sym=it.sym;if(it.dono)x.dono=it.dono;
+    }
+    /* o exemplo que vinha no app ganha o nome de verdade */
+    if(/exemplo/.test(norm(x.nome||''))&&it.nome)x.nome=it.nome;
     mexeu++;
   });
   return {mexeu,novos};
@@ -4599,6 +4649,7 @@ function aplicaBlocoRegras(txt){
   const r=lerBlocoRegras(txt);
   const nada=!r.familia.length&&!r.invest.length&&r.limite==null&&!r.regras.length
     &&!r.nac.length&&!r.glob.length&&!r.bin.length&&r.cambio==null&&r.caixa==null&&r.binTotal==null;
+  /* depois da carteira, a cotação automática recalcula pela quantidade */
   if(nada){
     alert('Não achei nenhuma das quatro listas nesse arquivo.\n\n'
       +'Ele precisa ter as seções entre colchetes, assim:\n'
@@ -4617,6 +4668,7 @@ function aplicaBlocoRegras(txt){
   if(r.binTotal!=null)linhas.push('total informado da Binance: '+brl(r.binTotal));
   if(r.cambio!=null)linhas.push('câmbio: '+r.cambio);
   if(r.caixa!=null)linhas.push('saldo da conta global: US$ '+r.caixa);
+  if(r.dono)linhas.push('de '+pesNome(r.dono));
   if(!confirm('Vou atualizar:\n\n'+linhas.join('\n')
     +'\n\nO que já existe recebe o valor novo; o que é novo entra. Continuar?'))return false;
   guardarVersao('antes de trazer nomes e regras do arquivo');
@@ -4633,9 +4685,11 @@ function aplicaBlocoRegras(txt){
      não aparece mais nele foi vendido (ou era o exemplo do app): continuar
      somando isso deixava o total R$ 7 mil acima do real. Pergunta antes. */
   const sobras=[];
+  /* o que é do outro (dono marcado, como a posição da B3 dela) não entra
+     nessa pergunta: este arquivo não fala dele */
   const quemSobra=(arr,itens,conta)=>{
-    const usados=new Set(itens.map(it=>acharNaConta(arr,it.nome,it.tk||'')).filter(i=>i>=0));
-    arr.forEach((x,i)=>{if(!usados.has(i))sobras.push({arr,x,conta});});
+    const usados=new Set(casarCarteira(arr,itens).filter(i=>i>=0));
+    arr.forEach((x,i)=>{if(!usados.has(i)&&(!x.dono||x.dono===r.dono))sobras.push({arr,x,conta});});
   };
   if(r.nac.length){D.invest.nacional=D.invest.nacional||[];quemSobra(D.invest.nacional,r.nac,'Nacional');fundeCarteira(D.invest.nacional,r.nac,'nac');carteira++;}
   if(r.glob.length){D.invest.global=D.invest.global||[];quemSobra(D.invest.global,r.glob,'Global');fundeCarteira(D.invest.global,r.glob,'glob');carteira++;}
@@ -4668,10 +4722,22 @@ function aplicaBlocoRegras(txt){
     +(D.contas.nomesInvest||[]).length+' conta(s) de investimento, corte de '
     +brl(limiteAporte())+' e '+Object.keys(D.contas.catMemory||{}).length+' regra(s).'
     +extra+'\n\nDá para desfazer em Resumo → versões guardadas.');
+  /* com as quantidades, a cotação de agora assume (no máximo 1 vez por hora) */
+  if(carteira&&typeof atualizarCotacoes==='function')setTimeout(()=>atualizarCotacoes(false),500);
   return true;
 }
+/* Colar o texto: no iPhone, escolher um .txt no seletor de arquivos nem
+   sempre funciona (o arquivo aparece apagado). Copiar e colar sempre dá. */
+function abrirCarteiraColada(){const t=document.getElementById('cartColarTexto');if(t)t.value='';document.getElementById('cartColarModal').classList.add('on');setTimeout(()=>{try{t.focus();}catch(e){}},50);}
+function fecharCarteiraColada(){document.getElementById('cartColarModal').classList.remove('on');}
+function aplicarCarteiraColada(){
+  const t=(document.getElementById('cartColarTexto')||{}).value||'';
+  if(!t.trim()){alert('Cole o texto primeiro.');return;}
+  if(aplicaBlocoRegras(t))fecharCarteiraColada();
+}
 function pickBlocoRegras(){
-  pickFile('.txt,.json,text/plain,application/json',f=>{
+  /* sem filtro de tipo: no iPhone o filtro deixava o .txt apagado no seletor */
+  pickFile('',f=>{
     const r=new FileReader();
     r.onerror=()=>alert('Não consegui ler o arquivo.');
     r.onload=()=>aplicaBlocoRegras(String(r.result||''));
@@ -5554,15 +5620,15 @@ function ehLinhaResumoInvest(nome){
 /* ---------- a tela "Detalhe do Produto" da corretora ----------
    Ela nao e uma lista: cada ativo vem num bloco de rotulo e valor.
 
-     REMX
-     VanEck Rare Earth/Strategic Metals ETF
-     Posicao        US$ 461,35
-     Quantidade     6,72624 unid.
-     Preco Medio    US$ 91,63
-     Preco Atual    US$ 68,59
+     ETFX
+     Exemplo de ETF qualquer
+     Posicao        US$ 250,00
+     Quantidade     5,00 unid.
+     Preco Medio    US$ 40,00
+     Preco Atual    US$ 50,00
 
-   Lendo linha a linha, "Preco Atual 68,59" viraria um ativo chamado "Preco
-   Atual" valendo 68,59. Aqui o bloco inteiro vira UM ativo, ja com a
+   Lendo linha a linha, "Preco Atual 50,00" viraria um ativo chamado "Preco
+   Atual" valendo 50,00. Aqui o bloco inteiro vira UM ativo, ja com a
    quantidade e o preco — que e o que a carteira Global precisa e o que voce
    tinha de digitar a mao. */
 /* Linhas que aparecem dentro de um bloco e não são nem nome nem valor. */
@@ -5597,8 +5663,8 @@ function parseBlocosInvest(text){
     /* Formato da Binance: o código, o nome, a quantidade solta e o valor em R$.
          USDT
          TetherUS
-         233,97927404
-         R$ 1.212,01
+         100,12345678
+         R$ 550,00
        Sem isto, a quantidade da moeda virava o valor dela. */
     if(/^r\$/.test(n)){if(!b.valor){b.valor=numDe(l)||0;b.conta='bin';b.moeda='BRL';}return;}
     if(/^[\d.,]+$/.test(l)){if(!b.qtd)b.qtd=parseBRNum(l)||0;return;}
