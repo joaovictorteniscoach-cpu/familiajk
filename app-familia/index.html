@@ -4517,7 +4517,7 @@ function ehAporteDesc(desc){
    antes quantas linhas de cada tipo entraram. */
 function lerBlocoRegras(txt){
   const r={familia:[],invest:[],limite:null,regras:[],
-           nac:[],glob:[],bin:[],cambio:null,caixa:null,binTotal:null,dono:''};
+           nac:[],glob:[],bin:[],cambio:null,caixa:null,binTotal:null,dono:'',completa:false};
   let onde='';
   String(txt||'').split(/\r?\n/).forEach(linha=>{
     const l=linha.trim();
@@ -4527,6 +4527,8 @@ function lerBlocoRegras(txt){
     const cab=l.match(/^\[([^\]]+)\]/);
     if(cab){
       const n=norm(cab[1]);
+      /* "[ Carteira completa ]": o arquivo traz TUDO o que vocês têm; o resto foi vendido */
+      if(/carteira completa|^so (esses|estes)|^somente/.test(n)){r.completa=true;onde='';return;}
       onde=/^de quem/.test(n)?'dono'
          :/carteira.*(nacional|brasil)/.test(n)?'nac'
          :/carteira.*(global|etf|exterior)/.test(n)?'glob'
@@ -4669,6 +4671,7 @@ function aplicaBlocoRegras(txt){
   if(r.cambio!=null)linhas.push('câmbio: '+r.cambio);
   if(r.caixa!=null)linhas.push('saldo da conta global: US$ '+r.caixa);
   if(r.dono)linhas.push('de '+pesNome(r.dono));
+  if(r.completa)linhas.push('a carteira é SÓ esta: o que não estiver no texto será listado para sair');
   if(!confirm('Vou atualizar:\n\n'+linhas.join('\n')
     +'\n\nO que já existe recebe o valor novo; o que é novo entra. Continuar?'))return false;
   guardarVersao('antes de trazer nomes e regras do arquivo');
@@ -4689,11 +4692,17 @@ function aplicaBlocoRegras(txt){
      nessa pergunta: este arquivo não fala dele */
   const quemSobra=(arr,itens,conta)=>{
     const usados=new Set(casarCarteira(arr,itens).filter(i=>i>=0));
-    arr.forEach((x,i)=>{if(!usados.has(i)&&(!x.dono||x.dono===r.dono))sobras.push({arr,x,conta});});
+    arr.forEach((x,i)=>{if(!usados.has(i)&&(r.completa||!x.dono||x.dono===r.dono))sobras.push({arr,x,conta});});
   };
   if(r.nac.length){D.invest.nacional=D.invest.nacional||[];quemSobra(D.invest.nacional,r.nac,'Nacional');fundeCarteira(D.invest.nacional,r.nac,'nac');carteira++;}
   if(r.glob.length){D.invest.global=D.invest.global||[];quemSobra(D.invest.global,r.glob,'Global');fundeCarteira(D.invest.global,r.glob,'glob');carteira++;}
   if(r.bin.length){D.invest.binance=D.invest.binance||[];quemSobra(D.invest.binance,r.bin,'Binance');fundeCarteira(D.invest.binance,r.bin,'bin');D.invest.binanceInformado=null;carteira++;}
+  /* com a carteira completa, a conta que não veio no texto também não existe mais */
+  if(r.completa){
+    if(!r.nac.length&&(D.invest.nacional||[]).length)quemSobra(D.invest.nacional,[],'Nacional');
+    if(!r.glob.length&&(D.invest.global||[]).length)quemSobra(D.invest.global,[],'Global');
+    if(!r.bin.length&&(D.invest.binance||[]).length)quemSobra(D.invest.binance,[],'Binance');
+  }
   if(sobras.length){
     const valorDe1=s=>s.conta==='Global'?(+s.x.qtd||0)*(+s.x.pa||0)*(+D.invest.cambio||0):(+s.x.valor||0);
     const lista=sobras.map(s=>'• '+(s.x.tk?s.x.tk+' ':'')+(s.x.nome||'').slice(0,40)+' ('+s.conta+') — '+brl(valorDe1(s))).join('\n');
@@ -4701,6 +4710,19 @@ function aplicaBlocoRegras(txt){
       +'\n\nSe você vendeu (ou é exemplo do app), eles devem sair para o total bater. Tirar da carteira?')){
       sobras.forEach(s=>{const i=s.arr.indexOf(s.x);if(i>=0)s.arr.splice(i,1);});
     }
+  }
+  /* Aporte marcado "fora dos saldos" soma por cima da carteira. Se a carteira
+     do texto é a completa, esse dinheiro já está dentro dela — pergunta antes. */
+  if(r.completa){
+    const pend=(D.invest.aportes||[]).filter(a=>a.naCarteira===false&&(+a.valor||0)>0);
+    if(pend.length&&confirm(pend.length+' aporte(s) estão marcados como “fora dos saldos” e somam '+brl(pend.reduce((t,a)=>t+(+a.valor||0),0))
+      +' por cima da carteira.\n\nComo a carteira do texto é a completa, esse dinheiro já está dentro dela. Marcar como “já na carteira” (o histórico de aportes continua)?'))
+      pend.forEach(a=>{a.naCarteira=true;});
+    if(r.bin.length||r.nac.length||r.glob.length)D.invest.binanceInformado=null;
+    /* o dólar parado na conta global também é carteira: sem ele no texto, pergunta */
+    const cx=+D.invest.caixaGlobalUSD||0;
+    if(r.caixa==null&&cx>0&&confirm('O app ainda tem US$ '+cx.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})
+      +' parados na conta global, e o texto não fala desse saldo.\n\nZerar esse saldo?'))D.invest.caixaGlobalUSD=0;
   }
   save();
   /* recarrega os campos da tela com o que entrou */

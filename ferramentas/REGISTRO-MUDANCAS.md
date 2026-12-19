@@ -14,6 +14,21 @@ Sem nomes reais de alunos ou de familiares aqui (o repositório é público).
 
 ---
 
+## 2026-12-19 · Claude: Família JK — "[ Carteira completa ]" no texto da carteira (pedido do João)
+
+O João: "só tenho esses ativos; o restante vendi". A importação só perguntava pelos ativos sem
+dono; os marcados (B3), as outras contas, o saldo parado na global e os aportes "fora dos
+saldos" continuavam somando.
+
+- Linha `[ Carteira completa ]` no texto (`r.completa` em `lerBlocoRegras`): a pergunta "estes
+  não aparecem" lista **todos** os ativos que não vieram (qualquer dono e conta, inclusive conta
+  que nem veio no texto); pergunta zerar o saldo parado na global quando o texto não traz; e
+  pergunta marcar os aportes "fora dos saldos" como "já na carteira" (o histórico fica). Tudo só
+  depois de confirmar, com versão guardada antes (`guardarVersao`). Sem a linha, nada muda.
+- Teste `testar-extratos-familiajk.cjs`: 77 verificações (dados fictícios).
+
+---
+
 ## 2026-12-19 · Claude: Família JK — atualizar a carteira por arquivo (pedido do João)
 
 **Pedido explícito do João para o `app-familia/`:** atualizar o app com os prints da carteira

@@ -545,6 +545,15 @@ Compra no débito R$ 60,50`,
       aplicarCarteiraColada();window.confirm=conf;
       return {aberto,fechou:!document.getElementById('cartColarModal').classList.contains('on'),ok:D.invest.nacional.some(a=>a.nome==='Reserva Exemplo Colada'&&a.valor===3210)};});
     ok('carteira: colar o texto (sem arquivo) também atualiza',col.aberto&&col.fechou&&col.ok,col);
+    const comp=await p.evaluate(()=>{
+      D.invest.caixaGlobalUSD=10;D.invest.nacional=[{nome:'Fundo Antigo Qualquer',classe:'Outros',valor:100},{id:'b3:preta:x:z',nome:'ABCD3 - COMPANHIA FICTICIA',classe:'Outros',valor:300,dono:'preta',fonte:'b3'}];
+      D.invest.global=[{tk:'ZZZ',nome:'ZZZ',classe:'Setoriais',qtd:1,pm:0,pa:50,apl:0}];D.invest.binance=[{nome:'ETH',classe:'Cripto',valor:70}];
+      D.invest.aportes=[{id:'ap1',data:'01/11/2026',mes:'nov/26',conta:'X',pessoa:'João',ativo:'',valor:400,naCarteira:false}];
+      const perg=[];const conf=window.confirm;window.confirm=m=>{perg.push(m);return true;};
+      aplicaBlocoRegras('[ Carteira completa ]\n[ Carteira nacional ]\nReserva Unica Colada = 1.000,00 | Renda Fixa / Caixa');window.confirm=conf;
+      return {nac:D.invest.nacional.map(a=>a.nome),glob:D.invest.global.length,bin:D.invest.binance.length,pend:aportesPendentes(),total:invTotal(),perg:perg.join(' || ')};});
+    ok('carteira completa: sai tudo que não está no texto (inclusive o da B3 e as outras contas) e o aporte fora dos saldos deixa de somar',
+      comp.nac.join()==='Reserva Unica Colada'&&/Fundo Antigo Qualquer/.test(comp.perg)&&/parados na conta global/.test(comp.perg)&&comp.glob===0&&comp.bin===0&&comp.pend===0&&Math.round(comp.total)===1000&&/ABCD3/.test(comp.perg)&&/fora dos saldos/.test(comp.perg),comp);
     ok('sem erros de JavaScript',!errors.length,errors);
   }finally{await browser.close();server.close();}
   console.log('\n'+pass+' verificações de extratos e categorias · '+fail+' falha(s)');
