@@ -14,6 +14,28 @@ Sem nomes reais de alunos ou de familiares aqui (o repositório é público).
 
 ---
 
+## 2026-12-22 · Claude: aluno sem acesso ao app — cópia aberta volta a levar todos
+
+O João: um aluno "não está conseguindo mais acessar o aplicativo… fala que ele não tem acesso
+ainda, mas não aparece o pedido do celular dele". Versão **2026-12-22-1**.
+
+- Causa: a mudança de 17/12 (cópia legada só com quem espera aprovação, PR #318). O aluno
+  contava como "com aparelho aprovado" (algum vínculo ativo apontava para o cadastro dele) e
+  saiu da cópia aberta; o celular que ele usa não abria pelo caminho seguro e, sem a cópia,
+  ficou sem saída. Como o sistema já o via como aprovado, não havia pedido novo para o João.
+  Não foi possível ver os dados reais daqui (Firebase fora da rede da sessão): a causa exata
+  do caminho seguro falhar nesse celular não foi confirmada.
+- Correção: interruptor `LEGADO_SO_PENDENTES=false` no `doPublish`; a cópia `jvtenis-app-aluno`
+  volta a ser gravada com todos os alunos, sem valores, exatamente como até 17/12 (não depende
+  mais da lista de aparelhos). O modo reduzido continua no código e testado, para religar só
+  junto com a etapa 4 e com autorização do João. App do aluno sem mudança.
+- **Efeito colateral avisado ao João:** a cópia aberta volta a ter nome, código, saldo e
+  situação de todos os alunos (o risco de antes de 17/12), até a regra final.
+- Teste: `testar-legado-so-pendentes-browser.cjs` (desligado = todos na cópia, sem ler a lista;
+  ligado = comportamento de 17/12).
+
+---
+
 ## 2026-12-19 · Claude: Família JK — investimentos por pessoa no Painel (pedido do João)
 
 O João: "no total não mostrou o meu somado com o da Kassiana e quanto foi aportado por cada um".

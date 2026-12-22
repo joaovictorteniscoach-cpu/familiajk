@@ -22,7 +22,12 @@ A grade compartilhada contém apenas ocupado/bloqueio e, quando aplicável, o mo
 
 Na fase final, o blob legado fecha para alunos e as filas exigem UID vinculado + código correspondente.
 
-**Desde 17/12/2026 (item crítico da lista do João):** o blob legado só leva os alunos
+**Desligado em 22/12/2026** (`LEGADO_SO_PENDENTES=false` em `app-gestao.js`): um aluno
+que usava o app ficou sem acesso e sem pedido de aparelho para o João aprovar. A cópia
+legada voltou a levar todos os alunos (sem valores), como até 17/12. O texto abaixo
+descreve o modo ligado, que só deve voltar junto com a etapa 4.
+
+**De 17/12 a 22/12/2026 (item crítico da lista do João):** o blob legado só leva os alunos
 que ainda **não** têm aparelho aprovado (`publicacaoLegadaEnxuta(pub,aprovados)`,
 `codigosComAppAprovado`, `gradeLegadaSoPendentes`). Quem já tem aparelho aprovado sai
 dele (nome, código, saldo, situação) e as aulas dele vão como "ocupado", igual à
