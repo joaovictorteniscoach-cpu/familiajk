@@ -70,8 +70,32 @@ let count=0;async function check(n,fn){await fn();console.log('✅ '+n);count++;
    assert.ok(!JSON.stringify(trocou).includes('5501'));
    assert.equal(await g.evaluate(()=>codigosComAppAprovado(null)),null,'sem lista lida: null');
   });
-  await check('publicação: lista lida agora vai reduzida; falha ao ler a lista não grava a cópia aberta (fica a anterior) e avisa',async()=>{
+  await check('desligado (22/12): a publicação grava a cópia com todos os alunos, igual a antes de 17/12',async()=>{
    const r=await g.evaluate(async VINC=>{
+    const guarda={ehDono,hasCloud,cloudSet,publicarSeguro,fb:window.fbDB,CARREGADO,cloudPending};
+    const escritos=[];let leuVinculos=0;
+    ehDono=()=>true;hasCloud=()=>true;CARREGADO=true;cloudPending=false;
+    cloudSet=async(k,v)=>{escritos.push([k,v]);};publicarSeguro=async()=>{};
+    window.fbDB={ref:p=>({get:async()=>{if(/aluno_vinculos$/.test(p))leuVinculos++;return {exists:()=>true,val:()=>VINC};},set:async()=>{}})};
+    try{
+     await doPublish();
+     const w=escritos.find(x=>x[0]===PUBKEY);
+     return {flag:LEGADO_SO_PENDENTES,leg:w&&JSON.parse(w[1]),leuVinculos};
+    }finally{
+     ehDono=guarda.ehDono;hasCloud=guarda.hasCloud;cloudSet=guarda.cloudSet;publicarSeguro=guarda.publicarSeguro;
+     window.fbDB=guarda.fb;CARREGADO=guarda.CARREGADO;cloudPending=guarda.cloudPending;
+    }
+   },VINC);
+   assert.equal(r.flag,false,'interruptor desligado');
+   assert.ok(r.leg,'grava a cópia');
+   assert.deepEqual(r.leg.alunos.map(a=>a.codigo),['5501','5502'],'o aluno com aparelho aprovado continua na cópia: nenhum celular fica sem saída');
+   assert.equal(r.leg.soPendentes,undefined);
+   assert.equal(r.leg.alunos[0].mensalidade,null,'valores continuam fora, como antes');
+   assert.equal(r.leuVinculos,0,'nem depende da lista de aparelhos');
+  });
+  await check('ligado: lista lida agora vai reduzida; falha ao ler a lista não grava a cópia aberta (fica a anterior) e avisa',async()=>{
+   const r=await g.evaluate(async VINC=>{
+    LEGADO_SO_PENDENTES=true;
     const guarda={ehDono,hasCloud,cloudSet,publicarSeguro,toast,fb:window.fbDB,CARREGADO,cloudPending};
     const escritos=[],avisos=[];let falhar=false;
     ehDono=()=>true;hasCloud=()=>true;CARREGADO=true;cloudPending=false;
@@ -85,7 +109,7 @@ let count=0;async function check(n,fn){await fn();console.log('✅ '+n);count++;
      return {ok:ok&&JSON.parse(ok[1]),falhou:escritos.filter(x=>x[0]===PUBKEY).length,avisos};
     }finally{
      ehDono=guarda.ehDono;hasCloud=guarda.hasCloud;cloudSet=guarda.cloudSet;publicarSeguro=guarda.publicarSeguro;toast=guarda.toast;
-     window.fbDB=guarda.fb;CARREGADO=guarda.CARREGADO;cloudPending=guarda.cloudPending;
+     window.fbDB=guarda.fb;CARREGADO=guarda.CARREGADO;cloudPending=guarda.cloudPending;LEGADO_SO_PENDENTES=false;
     }
    },VINC);
    assert.ok(r.ok,'com a lista lida, grava a cópia');

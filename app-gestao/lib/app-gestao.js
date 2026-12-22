@@ -19,7 +19,7 @@ const BOOKKEY='jvtenis-agendamentos';
    É o carimbo da PUBLICAÇÃO, não deste arquivo: os dois apps comparam com o
    mesmo valor na nuvem, então têm de andar iguais mesmo que só um mude.
    Ao publicar, suba os dois — ferramentas/checar-versao.py exige. */
-const VERSAO='2026-12-17-1';
+const VERSAO='2026-12-22-1';
 
 const AVATAR_GESTAO_KEY='jvt-avatar-gestao-v1';
 function carregarAvatarGestao(){
@@ -3124,6 +3124,14 @@ function gradeLegadaSoPendentes(g,pend){
 /* Uma vez por abertura: a Gestão não leu a lista de aparelhos aprovados e
    não atualizou a cópia de quem espera aprovação. */
 let _legadoAdiadoAvisado=false;
+/* Cópia aberta só com quem espera aprovação: DESLIGADA em 22/12. Ligada em 17/12,
+   um aluno que usava o app ficou sem acesso e sem pedido de aparelho para o João
+   aprovar: o sistema via um aparelho aprovado no nome dele, mas o celular que ele
+   usa não abria pelo caminho seguro, e antes ainda abria pela cópia aberta.
+   Com false, a cópia volta a levar todos (sem valores, como até 17/12). Só religar
+   junto com a regra final (etapa 4), quando todo aluno ativo tiver aparelho
+   aprovado e funcionando (caixa "Pronto para a regra final?"). */
+let LEGADO_SO_PENDENTES=false;
 function avisarLegadoAdiado(){
   console.warn('Cópia de quem espera aprovação não atualizada: lista de aparelhos não lida');
   if(_legadoAdiadoAvisado)return;_legadoAdiadoAvisado=true;
@@ -3275,13 +3283,15 @@ async function doPublish(){
       if(!c||!c.data||!c.hora||c.data<dKey(hoje)||c.data>dKey(lim))return;
       pub.grade.eventos.push({id:'k'+c.data+c.hora,data:c.data,hora:c.hora,tipo:'bloqueio'});
     });
-    /* Lista de aparelhos lida agora, direto da nuvem (não a guardada): se a
-       leitura falhar, a cópia aberta fica como estava, em vez de voltar a
-       levar todos os alunos (revisão do PR #318). */
-    let aprovados=null;
-    try{const vs=await window.fbDB.ref('jvtenis/'+VINC_KEY).get();aprovados=codigosComAppAprovado(vs.exists()?(vs.val()||{}):{});}catch(e){}
-    if(aprovados)await cloudSet(PUBKEY,JSON.stringify(publicacaoLegadaEnxuta(pub,aprovados)));   // legado: só quem espera aprovação; sai com a regra final
-    else avisarLegadoAdiado();
+    if(LEGADO_SO_PENDENTES){
+      /* Lista de aparelhos lida agora, direto da nuvem (não a guardada): se a
+         leitura falhar, a cópia aberta fica como estava, em vez de voltar a
+         levar todos os alunos (revisão do PR #318). */
+      let aprovados=null;
+      try{const vs=await window.fbDB.ref('jvtenis/'+VINC_KEY).get();aprovados=codigosComAppAprovado(vs.exists()?(vs.val()||{}):{});}catch(e){}
+      if(aprovados)await cloudSet(PUBKEY,JSON.stringify(publicacaoLegadaEnxuta(pub,aprovados)));   // só quem espera aprovação
+      else avisarLegadoAdiado();
+    }else await cloudSet(PUBKEY,JSON.stringify(publicacaoLegadaEnxuta(pub)));   // cópia com todos, como até 17/12 (LEGADO_SO_PENDENTES desligado)
     try{await publicarSeguro(pub);}catch(e){console.warn('Publicação segura pendente:',e);}
     // Nó público mínimo: só os três preços de grupo, que é tudo o que o site
     // do jvtenis.com.br precisa. Sem ele, o site teria que ler a publicação
