@@ -265,15 +265,15 @@ function funcionamentoResposta(r){
 }
 function torneioResposta(r){
  const T=pub()&&pub().torneio,E=eu();
- if(/\b(pontuacao|quantos pontos|como funciona|regra)\b/.test(r.t)){responder('No torneio, vitória vale 3 pontos, derrota vale 1 e W.O. vale 3 para quem compareceu (0 para quem faltou).');return;}
+ if(/\b(pontuacao|quantos pontos|como funciona|regra)\b/.test(r.t)){responder('No torneio, vitória vale 3 pontos, derrota vale 1 e W.O. vale 3 para quem compareceu (0 para quem faltou). A posição é por vitórias em quadra, menos derrotas e depois pelos games ganhos.');return;}
  if(!T||!Array.isArray(T.jogadores)||!T.jogadores.length){responder('Não há torneio em andamento no app.');return;}
  const nome=(T.nome||'Torneio')+(T.etapa?' · etapa '+T.etapa:'');
  const eu_=T.jogadores.find(p=>p.cod&&p.cod===E.codigo)||T.jogadores.find(p=>String(p.name||'').toLowerCase()===String(E.nome||'').toLowerCase());
  const ver=[['Ver torneio',abrirTela(()=>w.goAluno('torneio',null))]];
  if(!eu_){responder(nome+': você não está na tabela. Para participar, fale com o João.',ver.concat([whatsJoao('Quero participar do torneio.')]));return;}
- const gr=T.jogadores.filter(p=>p.group===eu_.group),rk=(fn('rankTorAl',gr)||gr),pos=rk.indexOf(eu_)+1,pts=fn('calcPtsTorAl',eu_);
+ const gr=T.jogadores.filter(p=>p.group===eu_.group),rk=(fn('rankingDetalhesTorAl',gr)||[]).find(x=>x.p===eu_),pos=rk?rk.pos:0,pts=fn('calcPtsTorAl',eu_);
  const gNome=(T.nomesGrupos&&T.nomesGrupos[eu_.group])||('grupo '+eu_.group);
- responder(nome+': você está em '+pos+'º lugar no '+gNome+', com '+pts+' pontos ('+(eu_.v||0)+' vitória'+((eu_.v||0)===1?'':'s')+', '+(eu_.d||0)+' derrota'+((eu_.d||0)===1?'':'s')+').',ver);
+ responder(nome+': você está em '+(rk&&rk.empatado?pos+'º lugar (desempate pendente)':pos+'º lugar')+' no '+gNome+', com '+pts+' pontos ('+(eu_.v||0)+' vitória'+((eu_.v||0)===1?'':'s')+', '+(eu_.d||0)+' derrota'+((eu_.d||0)===1?'':'s')+').',ver);
 }
 function nivelResposta(){
  const E=eu(),av=Array.isArray(E.avaliacoes)?E.avaliacoes:[];

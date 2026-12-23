@@ -19,7 +19,7 @@ const BOOKKEY='jvtenis-agendamentos';
    É o carimbo da PUBLICAÇÃO, não deste arquivo: os dois apps comparam com o
    mesmo valor na nuvem, então têm de andar iguais mesmo que só um mude.
    Ao publicar, suba os dois — ferramentas/checar-versao.py exige. */
-const VERSAO='2026-12-22-1';
+const VERSAO='2026-12-23-1';
 
 const AVATAR_GESTAO_KEY='jvt-avatar-gestao-v1';
 function carregarAvatarGestao(){
@@ -3205,7 +3205,7 @@ async function doPublish(){
       precos:DB.precos||{avulsaPart:170,avulsaGrupo:95,locacao:70,personal:130},
       planos:PRECOS,
       grupoPreco:DB.grupoPreco||{dupla:90,trio:85,quarteto:80},
-      torneio:(function(){ensureTorneios();const t=DB.torneios.lista[DB.torneios.atual];return t?{id:t.id,nome:t.nome,tipo:t.tipo,jogadores:t.jogadores,etapa:t.etapa||1,encerrada:!!t.encerrada,nomesGrupos:t.nomesGrupos||{}}:null;})(),
+      torneio:(function(){ensureTorneios();const t=DB.torneios.lista[DB.torneios.atual];return t?{id:t.id,nome:t.nome,tipo:t.tipo,jogadores:t.jogadores.map(p=>{const i=gamesInfoTor(t,p);const {gamesManualEtapa,...pub}=p;return {...pub,gamesEtapa:i.total,gamesCompletos:i.completo};}),etapa:t.etapa||1,encerrada:!!t.encerrada,nomesGrupos:t.nomesGrupos||{}}:null;})(),
       horas:horasPublicadas(),
       chuvas:(DB.chuvas||[]).slice(-60),
       locacaoOnly:DB.locacaoOnly||[],
@@ -13866,14 +13866,15 @@ function campeoesDe(t){
   // vencedores por grupo (1º e 2º) segundo a classificação atual
   const grupos=gruposDe(t).filter(g=>t.jogadores.some(p=>p.group===g));
   return grupos.map(g=>{
-    const ps=rankPlayersTor(t.jogadores.filter(p=>p.group===g));
-    return {grupo:g,campeao:ps[0]?ps[0].name:'—',vice:ps[1]?ps[1].name:'—'};
+    const ps=rankingDetalhesTor(t,t.jogadores.filter(p=>p.group===g));
+    return {grupo:g,campeao:ps[0]&&!ps[0].empatado?ps[0].p.name:'—',vice:ps[1]&&!ps[1].empatado?ps[1].p.name:'—'};
   });
 }
 function encerrarEtapa(){
   const t=torAtual();
   if(!t.jogadores||!t.jogadores.length){toast('Adicione jogadores antes de encerrar');return;}
   if(t.encerrada){toast('Esta etapa já está encerrada');return;}
+  const pend=pendenciaPremioTor(t);if(pend.length){toast('Desempate pendente em '+pend.map(g=>nomeGrupo(t,g)).join(', ')+'. Confira os games antes de encerrar.');return;}
   if(!confirm('Encerrar a '+etapaLabel(t)+' de "'+t.nome+'"?\nOs campeões e vices serão definidos pela classificação atual e a premiação aparecerá para os alunos.'))return;
   const campeoes=campeoesDe(t);
   t.etapasFin=t.etapasFin||[];
@@ -13886,6 +13887,8 @@ function encerrarEtapa(){
 }
 function novaEtapa(){
   const t=torAtual();
+  const pend=gruposDe(t).filter(g=>{const r=rankingDetalhesTor(t,t.jogadores.filter(p=>p.group===g));return r.length>1&&((grupoAcima(t,g)&&r[0].empatado)||(grupoAbaixo(t,g)&&r[r.length-1].empatado));});
+  if(pend.length){toast('Desempate pendente para subir/descer em '+pend.map(g=>nomeGrupo(t,g)).join(', ')+'.');return;}
   const mov=movimentosEtapa(t);
   // ele confirma sabendo quem sobe e quem desce, em vez de descobrir depois
   let resumo='';
@@ -13903,7 +13906,7 @@ function novaEtapa(){
   // 2) ...e só então zera os placares da etapa
   t.etapa=(Number(t.etapa)||1)+1;
   t.encerrada=false;
-  (t.jogadores||[]).forEach(p=>{p.v=0;p.d=0;p.wo=0;});
+  (t.jogadores||[]).forEach(p=>{p.v=0;p.d=0;p.wo=0;delete p.gamesManualEtapa;});
   t.etapasFin=t.etapasFin||[];
   const reg=t.etapasFin.find(e=>e.etapa===(t.etapa-1));
   const movRec={sobem:mov.sobem.map(m=>({nome:m.p.name,de:m.de,para:m.para})),
@@ -13925,8 +13928,8 @@ function editarEtapaNum(){
 /* ===== Pontos acumulativos =====
    Antes os pontos zeravam para todo mundo a cada etapa e não existia pontuação
    de ano. Agora quem PERMANECE na categoria mantém o que somou; só quem sobe ou
-   desce começa do zero. No fim do ano a premiação sai do total de cada
-   categoria. Quem nunca teve etapa anterior tem ptsAcum=0 e se comporta
+   desce começa do zero. A pontuação anual continua informativa; a posição da etapa é por vitórias,
+   menos derrotas e games. Quem nunca teve etapa anterior tem ptsAcum=0 e se comporta
    exatamente como antes — nada a migrar. */
 /* Quanto vale cada resultado (decisão do João em 18/10, conferida com
    regulamentos de barragem de clubes): vitória em quadra 3, derrota em quadra 1
@@ -13936,7 +13939,75 @@ function editarEtapaNum(){
 const PTS_TOR={v:3,d:1,wo:3};
 function ptsEtapa(p){return (p.v||0)*PTS_TOR.v+(p.d||0)*PTS_TOR.d+(p.wo||0)*PTS_TOR.wo;}
 function calcPtsTor(p){return (Number(p.ptsAcum)||0)+ptsEtapa(p);}
-function rankPlayersTor(jogs){return jogs.slice().sort((a,b)=>calcPtsTor(b)-calcPtsTor(a)||(b.v||0)-(a.v||0)||(a.order??0)-(b.order??0));}
+/* A classificação é da etapa atual: V em quadra, menos derrotas, depois games ganhos
+   (inclusive em derrotas). Pontos acumulados e W.O. não desempatarão jogos.
+   Placar sem registro não vira zero; um super tie-break de 3º set são pontos. */
+function gamesJogoTor(j,p){
+  if(j.tipo==='wo'||(j.p1!==p.name&&j.p2!==p.name))return null;
+  let sets=j.sets;
+  if(!Array.isArray(sets)||!sets.length){
+    const txt=String(j.placar||'').trim();
+    if(!/^\d{1,2}\s*[\/-]\s*\d{1,2}(?:\s+\d{1,2}\s*[\/-]\s*\d{1,2}){0,2}$/.test(txt))return null;
+    const pares=Array.from(txt.matchAll(/(\d{1,2})\s*[\/-]\s*(\d{1,2})/g),m=>[Number(m[1]),Number(m[2])]);
+    if(j.venc!==j.p1&&j.venc!==j.p2)return null;
+    sets=j.venc===j.p1?pares:pares.map(([a,b])=>[b,a]); // texto legado é do vencedor
+  }
+  const r=avaliarSetsTor(sets);
+  if(r.erro||r.lado<0||(r.lado===0?j.p1:j.p2)!==j.venc)return null;
+  const lado=p.name===j.p1?0:1;
+  return r.sets.reduce((n,par,i)=>n+(i===2&&Math.max(...par)>=10?0:par[lado]),0);
+}
+function gamesInfoTor(t,p){
+  const jogos=jogosDaEtapaTor(t).filter(j=>j.grupo===p.group&&j.tipo!=='wo'&&(j.p1===p.name||j.p2===p.name));
+  const valores=jogos.map(j=>gamesJogoTor(j,p)).filter(x=>x!==null);
+  const total=valores.reduce((n,x)=>n+x,0);
+  const esperados=(Number(p.v)||0)+(Number(p.d)||0);
+  const faltam=Math.max(0,esperados-valores.length,jogos.length-valores.length);
+  const inconsistente=jogos.length>esperados||jogos.filter(j=>j.venc===p.name).length>(Number(p.v)||0)||jogos.filter(j=>j.venc!==p.name).length>(Number(p.d)||0);
+  const m=p.gamesManualEtapa;
+  const auto=total;
+  // Correção agregada dos jogos sem placar; fica restrita à etapa/categoria e
+  // é invalidada se os resultados ou a quantidade de jogos mudarem.
+  const assinatura=JSON.stringify([Number(p.v)||0,Number(p.d)||0,jogos.map(j=>[j.id,j.p1,j.p2,j.venc,j.sets||null,j.placar||''])]);
+  const valido=m&&m.etapa===(Number(t.etapa)||1)&&m.grupo===p.group&&m.assinatura===assinatura&&Number.isInteger(m.extra)&&m.extra>=0;
+  return {total:total+(valido?m.extra:0),auto,faltam,inconsistente,assinatura,manual:!!valido,completo:!inconsistente&&(faltam===0||!!valido)};
+}
+function gamesTextoTor(info){return info.completo?String(info.total):info.total?String(info.total)+'*':'—';}
+function rankingDetalhesTor(t,jogs){
+  const ordenados=jogs.map(p=>({p,info:gamesInfoTor(t,p),v:Number(p.v)||0,d:Number(p.d)||0})).sort((a,b)=>b.v-a.v||a.d-b.d||(Number(a.p.order)||0)-(Number(b.p.order)||0));
+  const out=[];
+  for(let i=0;i<ordenados.length;){
+    let fim=i+1;while(fim<ordenados.length&&ordenados[fim].v===ordenados[i].v&&ordenados[fim].d===ordenados[i].d)fim++;
+    const bloco=ordenados.slice(i,fim),completo=bloco.every(x=>x.info.completo);
+    if(completo)bloco.sort((a,b)=>b.info.total-a.info.total||(Number(a.p.order)||0)-(Number(b.p.order)||0));
+    for(let k=0;k<bloco.length;){
+      let f=k+1;while(f<bloco.length&&(!completo||bloco[f].info.total===bloco[k].info.total))f++;
+      for(let x=k;x<f;x++)out.push({...bloco[x],pos:i+k+1,empatado:f-k>1});
+      k=f;
+    }
+    i=fim;
+  }
+  return out;
+}
+function rankPlayersTor(jogs,t=torAtual()){return rankingDetalhesTor(t,jogs).map(x=>x.p);}
+function pendenciaPremioTor(t){
+  return gruposDe(t).filter(g=>rankingDetalhesTor(t,t.jogadores.filter(p=>p.group===g)).slice(0,2).some(x=>x.empatado));
+}
+function ajustarGamesTor(){
+  const t=torAtual(),p=jogTorAtual();if(!p)return;
+  const i=gamesInfoTor(t,p);
+  if(i.inconsistente){toast('Confira primeiro as vitórias, derrotas e jogos registrados.');return;}
+  if(!i.faltam){toast('Todos os games já estão calculados pelos placares.');return;}
+  const antes=i.manual?String(i.total-i.auto):'';
+  const raw=prompt('Games ganhos nos '+i.faltam+' jogo(s) sem placar — somente os games que faltam. Já existem '+i.auto+' games registrados. Deixe vazio para remover a correção.',antes);
+  if(raw===null)return;
+  if(raw.trim()===''){delete p.gamesManualEtapa;}
+  else{
+    if(!/^\d{1,4}$/.test(raw.trim())){toast('Informe um total inteiro de games.');return;}
+    p.gamesManualEtapa={etapa:Number(t.etapa)||1,grupo:p.group,assinatura:i.assinatura,extra:Number(raw)};
+  }
+  persist();renderTorneio();renderJogTor();
+}
 /* Sobe = letra anterior (B→A). Desce = letra seguinte (B→C). Nas pontas não há
    para onde ir: quem está lá permanece — e, por permanecer, mantém os pontos. */
 function grupoAcima(t,g){const L=gruposDe(t);const i=L.indexOf(g);return (i>0)?L[i-1]:null;}
@@ -13947,7 +14018,7 @@ function movimentosEtapa(t){
   (t.jogadores||[]).forEach(p=>{(porGrupo[p.group]=porGrupo[p.group]||[]).push(p);});
   const sobem=[],descem=[],ficam=[];
   Object.keys(porGrupo).forEach(g=>{
-    const ord=rankPlayersTor(porGrupo[g]);
+    const ord=rankPlayersTor(porGrupo[g],t);
     if(!ord.length)return;
     // categoria com um jogador só não tem barragem: sem ninguém para enfrentar,
     // ele permanece e segue acumulando, em vez de subir de graça toda etapa
@@ -14003,25 +14074,26 @@ function renderTorEtapa(t){
    João tinha de arrastar para o lado. Tocar na linha abre a ficha do jogador,
    onde ficam a correção dos números e as ações (renomear, pontos, mover, remover). */
 function renderGrupoTor(t,g){
-  const players=rankPlayersTor(t.jogadores.filter(p=>p.group===g));
+  const ranking=rankingDetalhesTor(t,t.jogadores.filter(p=>p.group===g));
+  const players=ranking.map(x=>x.p);
   const maxPts=players.length?calcPtsTor(players[0]):0;
   const ga=argJs(g);
-  const rows=players.map((p,i)=>{
-    const lead=i===0&&maxPts>0, rk=i===0?'r1':i===1?'r2':i===2?'r3':'';
+  const rows=ranking.map(({p,pos,info,empatado},i)=>{
+    const lead=pos===1&&!empatado&&maxPts>0, rk=empatado?'':pos===1?'r1':pos===2?'r2':pos===3?'r3':'';
     const acum=Number(p.ptsAcum)||0;
-    const fala=p.name+': '+calcPtsTor(p)+' pontos, '+(p.v||0)+' vitórias, '+(p.d||0)+' derrotas, '+(p.wo||0)+' W.O.';
+    const fala=p.name+': '+calcPtsTor(p)+' pontos, '+(p.v||0)+' vitórias, '+(p.d||0)+' derrotas, '+(p.wo||0)+' W.O., '+gamesTextoTor(info)+' games'+(empatado?', desempate pendente':'');
     return `<div class="tg-row trn-row" data-group="${torAttr(g)}" data-name="${torAttr(p.name)}" role="button" tabindex="0" aria-label="${torAttr(fala)}" onclick="abrirJogTor('${ga}','${argJs(p.name)}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}">
       <span class="tg-drag" title="Arraste para mover ou reordenar" onpointerdown="torDragDown(event)" onclick="event.stopPropagation()">⠿</span>
-      <span class="tg-rank ${rk}">${i+1}</span>
+      <span class="tg-rank ${rk}">${pos}${empatado?"=":""}</span>
       <span class="tg-name">${esc(p.name)}${p.cod?'<i class="trn-link" title="Vinculado ao app do aluno"> 🔗</i>':''}</span>
-      <span class="trn-n">${p.v||0}</span><span class="trn-n">${p.d||0}</span><span class="trn-n">${p.wo||0}</span>
+      <span class="trn-n">${p.v||0}</span><span class="trn-n">${p.d||0}</span><span class="trn-n" title="Games ganhos">${gamesTextoTor(info)}</span><span class="trn-n">${p.wo||0}</span>
       <span class="trn-pts"><b class="tg-pts${lead?' lead':''}">${calcPtsTor(p)}</b>${acum>0?`<small class="tg-acum">${ptsEtapa(p)}+${acum}</small>`:''}</span>
     </div>`;
   }).join('');
   const head=`<div class="tg-head trn-head"><div class="tg-badge">${esc(g)}</div><div class="trn-head-txt"><div class="tg-title" title="Tocar para dar um nome à categoria" role="button" tabindex="0" onclick="renomearGrupoTor('${ga}')">${esc(nomeGrupo(t,g))} ✎</div><div class="tg-count">${players.length} jogador${players.length!==1?'es':''}</div></div>${players.length===0?`<button class="trn-hbtn" title="Remover categoria vazia" aria-label="Remover categoria vazia" onclick="removerCategoria('${ga}')">🗑️</button>`:''}<button class="trn-hbtn" onclick="abrirAddJogador('${ga}')">＋ Jogador</button></div>`;
   if(players.length===0)
     return `<div class="tg-card">${head}<div class="tg-count trn-vazia">Categoria vazia: toque em <b>＋ Jogador</b> para adicionar aqui.</div></div>`;
-  return `<div class="tg-card">${head}<div class="trn-cab" aria-hidden="true"><span></span><span>#</span><span>Jogador</span><span title="Vitórias">V</span><span title="Derrotas">D</span><span title="W.O.">WO</span><span>Pts</span></div><div class="trn-lista" data-group="${torAttr(g)}">${rows}</div></div>`;
+  return `<div class="tg-card">${head}<div class="trn-cab" aria-hidden="true"><span></span><span>#</span><span>Jogador</span><span title="Vitórias">V</span><span title="Derrotas">D</span><span title="Games ganhos">G</span><span title="W.O.">WO</span><span>Pts</span></div><div class="trn-lista" data-group="${torAttr(g)}">${rows}</div>${ranking.some(x=>x.empatado)?'<p class="trj-dica">= Desempate pendente: confira os games ou os placares.</p>':''}</div>`;
 }
 /* ===== Ficha do jogador no torneio =====
    Os campos de V/D/WO e os botões ↔ ✕ que ocupavam a linha moram aqui. Os
@@ -14037,7 +14109,7 @@ function jogTorAtual(){const t=torAtual();return jogTorCtx?t.jogadores.find(x=>x
 function renderJogTor(){
   const t=torAtual(),p=jogTorAtual(),el=document.getElementById('trj-corpo');
   if(!p||!el){closeModal('ov-tor-jog');return false;}
-  const pos=rankPlayersTor(t.jogadores.filter(x=>x.group===p.group)).indexOf(p)+1;
+  const r=rankingDetalhesTor(t,t.jogadores.filter(x=>x.group===p.group)).find(x=>x.p===p), pos=r.pos, info=r.info;
   const acum=Number(p.ptsAcum)||0;
   const al=p.alunoId?DB.alunos.find(a=>a.id===p.alunoId):null;
   const passo=(f,rot)=>`<div class="trj-st"><span>${rot}</span><div><button aria-label="Tirar 1 de ${rot}" onclick="passoStatTor('${f}',-1)">−</button><b>${Number(p[f])||0}</b><button aria-label="Somar 1 em ${rot}" onclick="passoStatTor('${f}',1)">＋</button></div></div>`;
@@ -14047,8 +14119,10 @@ function renderJogTor(){
     return '<div class="'+(ganhou?'trj-v':'trj-d')+'">'+(ganhou?'✓ Venceu ':'✗ Perdeu para ')+esc(adv)+(pl?' · '+esc(pl):'')+'</div>';
   }).join('')+'</div>':'';
   el.innerHTML=`<h3>${esc(p.name)}</h3>
-    <p class="trj-sub">${esc(nomeGrupo(t,p.group))} · ${pos}º lugar · <b>${calcPtsTor(p)} pts</b>${acum>0?` (${ptsEtapa(p)} desta etapa + ${acum} de fora)`:''}${p.cod?`<br>🔗 Vinculado ao app${al?' de '+esc(al.nome):''}`:''}</p>
+    <p class="trj-sub">${esc(nomeGrupo(t,p.group))} · ${pos}º lugar${r.empatado?" (desempate pendente)":""} · <b>${calcPtsTor(p)} pts</b>${acum>0?` (${ptsEtapa(p)} desta etapa + ${acum} de fora)`:''}${p.cod?`<br>🔗 Vinculado ao app${al?' de '+esc(al.nome):''}`:''}</p>
     <div class="trj-stats">${passo('v','Vitórias')}${passo('d','Derrotas')}${passo('wo','W.O.')}</div>
+    <p class="trj-dica"><b>Games ganhos: ${gamesTextoTor(info)}</b>${info.faltam&&!info.manual?' · '+info.faltam+' jogo(s) sem placar':''}${info.inconsistente?' · Confira os resultados registrados':''}</p>
+    ${info.faltam&&!info.inconsistente?'<button class="btn btn-ghost" onclick="ajustarGamesTor()">Conferir games sem placar</button>':''}
     <p class="trj-dica">＋ e − só corrigem os números. Jogo novo: <b>🎾 Lançar resultado</b>, que guarda o placar.</p>
     ${jogos}
     <div class="trj-acts">
@@ -14373,13 +14447,13 @@ function compartilharTorneio(){
   if(!grupos.length){toast('Sem jogadores para compartilhar');return;}
   grupos.forEach(g=>{
     txt+='*── GRUPO '+g+' ──*\n';
-    rankPlayersTor(t.jogadores.filter(p=>p.group===g)).forEach((p,i)=>{
-      const m=i===0?'🥇':i===1?'🥈':i===2?'🥉':'▫️';
-      txt+=m+' '+p.name+' — '+calcPtsTor(p)+' pts ('+(p.v||0)+'V/'+(p.d||0)+'D'+((p.wo||0)?('/'+p.wo+'WO'):'')+')\n';
+    rankingDetalhesTor(t,t.jogadores.filter(p=>p.group===g)).forEach(({p,pos,info,empatado})=>{
+      const m=empatado?pos+'º=':pos===1?'🥇':pos===2?'🥈':pos===3?'🥉':'▫️';
+      txt+=m+' '+p.name+' — '+(p.v||0)+'V · '+(p.d||0)+'D · '+gamesTextoTor(info)+'G · '+calcPtsTor(p)+' pts'+((p.wo||0)?(' · '+p.wo+'WO'):'')+'\n';
     });
     txt+='\n';
   });
-  txt+='_Acompanhe sua evolução em quadra!_ 🎾';
+  txt+='_Vitórias, menos derrotas, depois games. * Parcial · — sem placar · = desempate pendente._ 🎾';
   window.open('https://api.whatsapp.com/send?text='+encodeURIComponent(txt),'_blank');
 }
 /* Local primeiro: resolve o CDN sair do ar e faz funcionar offline.
@@ -14467,11 +14541,11 @@ function montarTorExport(t){
   const grupos=gruposDe(t).filter(g=>t.jogadores.some(p=>p.group===g));
   let html='<div class="tex-head"><div><b>Academia João Victor Tênis</b><span>'+esc(t.nome)+' · '+new Date().toLocaleDateString('pt-BR')+'</span></div><div class="tex-emb">JV</div></div>';
   grupos.forEach(g=>{
-    const players=rankPlayersTor(t.jogadores.filter(p=>p.group===g));
-    const rows=players.map((p,i)=>'<tr class="'+(i===0?'r1':'')+'"><td>'+(i+1)+'. '+esc(p.name)+'</td><td>'+(p.v||0)+'</td><td>'+(p.d||0)+'</td><td>'+(p.wo||0)+'</td><td class="tex-pts">'+calcPtsTor(p)+'</td></tr>').join('');
-    html+='<div class="tex-grp"><h4>Grupo '+g+'</h4><table class="tex-tbl"><thead><tr><th>Jogador</th><th>V</th><th>D</th><th>WO</th><th>Pts</th></tr></thead><tbody>'+rows+'</tbody></table></div>';
+    const ranking=rankingDetalhesTor(t,t.jogadores.filter(p=>p.group===g));
+    const rows=ranking.map(({p,pos,info,empatado})=>'<tr class="'+(pos===1&&!empatado?'r1':'')+'"><td>'+pos+(empatado?'=':'.')+' '+esc(p.name)+'</td><td>'+(p.v||0)+'</td><td>'+(p.d||0)+'</td><td>'+gamesTextoTor(info)+'</td><td>'+(p.wo||0)+'</td><td class="tex-pts">'+calcPtsTor(p)+'</td></tr>').join('');
+    html+='<div class="tex-grp"><h4>Grupo '+g+'</h4><table class="tex-tbl"><thead><tr><th>Jogador</th><th>V</th><th>D</th><th>G</th><th>WO</th><th>Pts</th></tr></thead><tbody>'+rows+'</tbody></table></div>';
   });
-  html+='<div class="tex-foot">Disciplina no treino. Evolução no jogo. 🎾</div>';
+  html+='<div class="tex-foot">Vitórias, menos derrotas, depois games. * Games parciais · — sem placar · = desempate pendente.</div>';
   document.getElementById('tor-export').innerHTML=html;
 }
 function barragemCanvas(){
