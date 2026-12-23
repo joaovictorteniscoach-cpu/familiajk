@@ -413,6 +413,7 @@ body[data-aba="torneio"] #lembrete-box,body[data-aba="torneio"] #renova-box,body
 .atg-badge{width:30px;height:30px;border-radius:9px;background:var(--gold);color:var(--green);display:flex;align-items:center;justify-content:center;font-weight:800;font-family:'Cormorant Garamond',serif;font-size:16px}
 .atg-title{font-weight:700;font-size:14px}
 .atg-tbl{width:100%;border-collapse:collapse;font-size:13px}
+.tor-regra{font-size:12px;line-height:1.4;margin:8px 5px;color:inherit}.atg-tbl td.l{overflow-wrap:anywhere;}
 .atg-tbl th{font-size:10px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);font-weight:700;padding:8px 4px;border-bottom:1px solid var(--border);text-align:center}
 .atg-tbl th.l,.atg-tbl td.l{text-align:left;padding-left:13px}
 .atg-tbl td{padding:8px 4px;border-bottom:1px solid #F1EADD;text-align:center;color:var(--text)}
@@ -1700,15 +1701,15 @@ html body:not(#jv) #pedir-box .btn-ghost{background:#F3EDE2!important;border:1px
 .login .login-sub{opacity:1}
 .login-priv{color:rgba(250,247,242,.8)}
 </style>
-<link rel="stylesheet" href="lib/visual-premium.css?v=2026-12-22-1">
+<link rel="stylesheet" href="lib/visual-premium.css?v=2026-12-23-1">
 <!-- Tema Saibro (igual ao da Gestão): só as cores, por cima das duas folhas
      acima. Gerado por ferramentas/tema-saibro.py. Quem escolheu "Verde
      clássico" na Gestão deste aparelho (mesma origem) fica sem ele. -->
-<link rel="stylesheet" id="css-tema" href="lib/tema-saibro.css?v=2026-12-22-1">
-<link rel="stylesheet" href="lib/aulas-aluno.css?v=2026-12-22-1">
-<link rel="stylesheet" href="lib/voz-aluno.css?v=2026-12-22-1">
-<link rel="stylesheet" href="lib/visual-sobrio.css?v=2026-12-22-1">
-<link rel="stylesheet" href="lib/letras-maiores.css?v=2026-12-22-1">
+<link rel="stylesheet" id="css-tema" href="lib/tema-saibro.css?v=2026-12-23-1">
+<link rel="stylesheet" href="lib/aulas-aluno.css?v=2026-12-23-1">
+<link rel="stylesheet" href="lib/voz-aluno.css?v=2026-12-23-1">
+<link rel="stylesheet" href="lib/visual-sobrio.css?v=2026-12-23-1">
+<link rel="stylesheet" href="lib/letras-maiores.css?v=2026-12-23-1">
 <script>try{if(localStorage.getItem('jv-tema')==='classico')document.getElementById('css-tema').disabled=true;else document.documentElement.classList.add('tema-saibro');}catch(e){}</script>
 <!-- ================= FIREBASE ================= -->
 <script src="lib/firebase-app-compat.js" onerror="this.onerror=null;document.write('<script src=\'https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js\'><\/script>')"></script>
@@ -2114,7 +2115,7 @@ function esperarAuth(){
       <h2 class="sec-title" id="tor-nome">Torneio</h2>
       <div id="tor-capture">
         <div class="tor-cap-head"><div><b>Academia João Victor Tênis</b><span id="tor-cap-sub">Barragem</span></div><div class="tor-cap-emb">JV</div></div>
-        <div id="tor-stand"></div>
+        <div id="tor-stand"></div><p class="tor-regra">Vitórias primeiro, depois games ganhos. Pts acumulados · * parciais · — sem placar · = empate pendente.</p>
       </div>
       <div class="tor-share">
         <button onclick="salvarTorneioImg()">📸 Imagem</button>
@@ -2232,7 +2233,7 @@ function esperarAuth(){
     <button id="nav-al-torneio" onclick="goAluno('torneio',this)"><span class="ico" aria-hidden="true" data-ic="navtrophy"></span><span class="nav-badge" id="nb-al-torneio"></span>Torneio</button>
     <button id="nav-al-perfil" onclick="goAluno('perfil',this)"><span class="ico" aria-hidden="true" data-ic="navuser"></span>Perfil</button>
   </nav>
-<script src="lib/icones.js?v=2026-12-22-1"></script>
+<script src="lib/icones.js?v=2026-12-23-1"></script>
 </div>
 
 <!-- ASSISTENTE POR VOZ: consultar horário livre, agendar, cancelar, ver aulas (lib/voz-aluno.js) -->
@@ -2475,7 +2476,7 @@ const MYKEY='jvt-aluno-meu';           // código + pedidos pendentes (pessoal, 
    andar iguais: se este ficasse atrás da Gestão, o aluno veria "desatualizado"
    sem estar. Ao publicar, suba os dois (checar-versao.py exige que sejam
    iguais). Aqui o aluno só LÊ: quem grava é a Gestão. */
-const VERSAO='2026-12-22-1';
+const VERSAO='2026-12-23-1';
 const ENDERECO_ATUAL='https://joaovictorteniscoach-cpu.github.io/familiajk/app-aluno/';
 const MESES=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
 const DIAS=['dom','seg','ter','qua','qui','sex','sáb'];
@@ -4396,8 +4397,29 @@ function torEscAl(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;')
    Mesma conta da Gestão (PTS_TOR): vitória 3, derrota 1, W.O. 3 para quem
    venceu (quem faltou fica com 0). */
 function calcPtsTorAl(p){return (Number(p.ptsAcum)||0)+((p.v||0)*3+(p.d||0)*1+(p.wo||0)*3);}
-// mesma ordem da Gestão (rankPlayersTor): pontos, vitórias e, no empate, a ordem do grupo
-function rankTorAl(j){return j.slice().sort((a,b)=>calcPtsTorAl(b)-calcPtsTorAl(a)||(b.v||0)-(a.v||0)||(Number(a.order)||0)-(Number(b.order)||0));}
+// Mesma ordem da Gestão via dados calculados na publicação confirmada.
+function gamesInfoTorAl(p){
+  const n=Number(p.gamesEtapa),enviou=p.gamesEtapa!=null&&Number.isFinite(n)&&n>=0;
+  return {total:enviou?n:0,completo:enviou?p.gamesCompletos===true:!(Number(p.v)||Number(p.d))};
+}
+function gamesTextoTorAl(i){return i.completo?String(i.total):i.total?String(i.total)+'*':'—';}
+function rankingDetalhesTorAl(jogs){
+  const ordenados=jogs.map(p=>({p,info:gamesInfoTorAl(p),v:Number(p.v)||0})).sort((a,b)=>b.v-a.v||(Number(a.p.order)||0)-(Number(b.p.order)||0));
+  const out=[];
+  for(let i=0;i<ordenados.length;){
+    let fim=i+1;while(fim<ordenados.length&&ordenados[fim].v===ordenados[i].v)fim++;
+    const bloco=ordenados.slice(i,fim),completo=bloco.every(x=>x.info.completo);
+    if(completo)bloco.sort((a,b)=>b.info.total-a.info.total||(Number(a.p.order)||0)-(Number(b.p.order)||0));
+    for(let k=0;k<bloco.length;){
+      let f=k+1;while(f<bloco.length&&(!completo||bloco[f].info.total===bloco[k].info.total))f++;
+      for(let x=k;x<f;x++)out.push({...bloco[x],pos:i+k+1,empatado:f-k>1});
+      k=f;
+    }
+    i=fim;
+  }
+  return out;
+}
+function rankTorAl(j){return rankingDetalhesTorAl(j).map(x=>x.p);}
 function fmtDataAl(s){
   if(!s)return '—';const pr=String(s).split('-').map(Number);const dt=new Date(pr[0],(pr[1]||1)-1,pr[2]||1);
   const dows=['dom','seg','ter','qua','qui','sex','sáb'];
@@ -4425,13 +4447,13 @@ function renderTorneioAluno(){
   const meu=EU?(EU.nome||'').toLowerCase():'';
   const grupos=Array.from(new Set(t.jogadores.map(p=>p.group))).filter(Boolean).sort();
   document.getElementById('tor-stand').innerHTML=grupos.map(g=>{
-    const players=rankTorAl(t.jogadores.filter(p=>p.group===g));
-    const rows=players.map((p,i)=>{
-      const rk=i===0?'r1':i===1?'r2':i===2?'r3':'';
+    const ranking=rankingDetalhesTorAl(t.jogadores.filter(p=>p.group===g));
+    const rows=ranking.map(({p,pos,info,empatado})=>{
+      const rk=empatado?'':pos===1?'r1':pos===2?'r2':pos===3?'r3':'';
       const me=(EU&&EU.codigo&&p.cod&&p.cod===EU.codigo)||(meu&&(p.name||'').toLowerCase()===meu);
-      return '<tr class="'+(me?'me':'')+'"><td class="l"><span class="atg-rank '+rk+'">'+(i+1)+'</span>'+torEscAl(p.name)+(me?' 👈':'')+'</td><td>'+(p.v||0)+'</td><td>'+(p.d||0)+'</td><td>'+(p.wo||0)+'</td><td class="atg-pts">'+calcPtsTorAl(p)+'</td></tr>';
+      return '<tr class="'+(me?'me':'')+'"><td class="l"><span class="atg-rank '+rk+'">'+(pos+(empatado?'=':''))+'</span>'+torEscAl(p.name)+(me?' 👈':'')+'</td><td>'+(p.v||0)+'</td><td>'+gamesTextoTorAl(info)+'</td><td>'+(p.d||0)+'</td><td>'+(p.wo||0)+'</td><td class="atg-pts">'+calcPtsTorAl(p)+'</td></tr>';
     }).join('');
-    return '<div class="atg-card"><div class="atg-head"><div class="atg-badge">'+g+'</div><div class="atg-title">'+torEscAl((t.nomesGrupos&&t.nomesGrupos[g]&&(''+t.nomesGrupos[g]).trim())||('Grupo '+g))+'</div></div><table class="atg-tbl"><thead><tr><th class="l">Jogador</th><th>V</th><th>D</th><th>WO</th><th>Pts</th></tr></thead><tbody>'+rows+'</tbody></table></div>';
+    return '<div class="atg-card"><div class="atg-head"><div class="atg-badge">'+g+'</div><div class="atg-title">'+torEscAl((t.nomesGrupos&&t.nomesGrupos[g]&&(''+t.nomesGrupos[g]).trim())||('Grupo '+g))+'</div></div><table class="atg-tbl"><thead><tr><th class="l">Jogador</th><th>V</th><th title="Games ganhos">G</th><th>D</th><th>WO</th><th>Pts</th></tr></thead><tbody>'+rows+'</tbody></table></div>';
   }).join('');
   checarPremiacaoTor(t,grupos,meu);
 }
@@ -4446,10 +4468,10 @@ function checarPremiacaoTor(t,grupos,meu){
   if(!cod&&!meu)return;
   const etapa=t.etapa||1;
   for(const g of grupos){
-    const players=rankTorAl(t.jogadores.filter(p=>p.group===g));
-    const idx=players.findIndex(p=>ehMesmoJogador(p,meu));
-    if(idx<0)continue;                          // não está neste grupo
-    const p=players[idx];
+    const r=rankingDetalhesTorAl(t.jogadores.filter(p=>p.group===g)).find(x=>ehMesmoJogador(x.p,meu));
+    if(!r)continue;
+    if(r.empatado)return; // não premiar empate antes de resolver os placares
+    const idx=r.pos-1,p=r.p;
     const jogos=(Number(p.v)||0)+(Number(p.d)||0)+(Number(p.wo)||0);
     if(jogos<1)return;                          // ainda não jogou — não mostra encerramento
     const tipo=idx===0?'campeao':(idx===1?'vice':'fim');
@@ -6152,7 +6174,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)carregarSt
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)checarLiberacao();});
 
 // PWA: registra o service worker (permite instalar e abrir offline)
-if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw-aluno.js?v=2026-12-22-1').catch(function(){});});}
+if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw-aluno.js?v=2026-12-23-1').catch(function(){});});}
 window.addEventListener('load',function(){setTimeout(iniciarCadastroNovo,650);});
 
 // espera o Firebase ficar pronto (até ~6s) antes de iniciar; nunca trava
@@ -6161,6 +6183,6 @@ window.addEventListener('load',function(){setTimeout(iniciarCadastroNovo,650);})
   setTimeout(()=>esperarEIniciar(t+1),150);
 })(0);
 </script>
-<script src="lib/voz-aluno.js?v=2026-12-22-1"></script>
+<script src="lib/voz-aluno.js?v=2026-12-23-1"></script>
 </body>
 </html>
