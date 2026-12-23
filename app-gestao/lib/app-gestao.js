@@ -19,7 +19,7 @@ const BOOKKEY='jvtenis-agendamentos';
    É o carimbo da PUBLICAÇÃO, não deste arquivo: os dois apps comparam com o
    mesmo valor na nuvem, então têm de andar iguais mesmo que só um mude.
    Ao publicar, suba os dois — ferramentas/checar-versao.py exige. */
-const VERSAO='2026-12-22-1';
+const VERSAO='2026-12-23-2';
 
 const AVATAR_GESTAO_KEY='jvt-avatar-gestao-v1';
 function carregarAvatarGestao(){
@@ -2950,8 +2950,8 @@ function prontidaoRegraFinal(ativos){
   if(!VINC_LIDO)return '<p class="hint" style="margin-top:10px">Carregando a lista de aparelhos para conferir a regra final…</p>';
   const comAparelho=new Set();
   (ativos||[]).forEach(x=>{
-    const al=DB.alunos.find(a=>a.id===x.v.alunoId)||DB.alunos.find(a=>String(a.codigo||'')===String(x.v.codigo||''));
-    if(al)comAparelho.add(al.id);
+    const matches=DB.alunos.filter(a=>String(a.codigo||'')===String(x.v.codigo||''));
+    if(matches.length===1&&matches[0].id===x.v.alunoId)comAparelho.add(matches[0].id);
   });
   /* Fora da conta: quem não usa o app. Personal, planilha e locação saem
      sozinhos (o João não usa o app com eles); os demais (ex.: ausentes) ele
@@ -2974,8 +2974,9 @@ function prontidaoRegraFinal(ativos){
   }).join('');
   let h='<div style="border:1px solid var(--border);border-radius:12px;padding:10px 11px;margin-top:12px">'
     +'<div style="font-size:12px;font-weight:800;letter-spacing:.4px">🔒 Pronto para a regra final?</div>';
-  if(!sem.length&&!codRuim.length){
-    h+='<p class="hint" style="color:var(--ok);font-weight:700;margin-top:6px">✓ Os '+alunos.length+' alunos ativos têm aparelho aprovado. Pelo lado do app, a regra final (etapa 4) pode ser publicada.</p>';
+  h+='<p class="hint">'+alunos.length+' ativos previstos · '+(alunos.length-sem.length)+' com vínculo · '+sem.length+' sem vínculo · '+VINC_REQ_LIST.length+' pedidos. Confirme o acesso no celular em uso antes de fechar a regra.</p>';
+  if(alunos.length&&!sem.length&&!codRuim.length&&!VINC_REQ_LIST.length){
+    h+='<p class="hint" style="color:var(--ok);font-weight:700;margin-top:6px">✓ Os '+alunos.length+' alunos ativos têm aparelho aprovado. A aprovação por si só não confirma o acesso atual.</p>';
   }else{
     if(sem.length)h+='<p class="hint" style="margin-top:6px"><b>⏳ Faltam '+sem.length+' de '+alunos.length+' alunos ativos</b> com aparelho aprovado. Com a regra final, eles ficariam sem ver horários e sem conseguir agendar. Peça para abrirem o app: o pedido de acesso aparece aqui em cima.</p>'
       +'<details style="margin-top:4px"'+(PR_ABERTO.falta?' open':'')+' ontoggle="PR_ABERTO.falta=this.open"><summary style="cursor:pointer;font-size:12px;font-weight:800;color:var(--muted)">Ver quem falta e convidar ('+sem.filter(a=>a.convidadoEm).length+' já convidado'+(sem.filter(a=>a.convidadoEm).length===1?'':'s')+')</summary><div style="margin-top:6px">'+listaConvite(sem)+'</div></details>';
@@ -3060,100 +3061,29 @@ async function publicarSeguro(pub){
     locacaoOnly:pub.locacaoOnly||[],horarioCfg:pub.horarioCfg||{},horarioData:pub.horarioData||{},
     profs:pub.profs||[],grade:gradePublicaSegura(pub.grade)
   };
-  await window.fbDB.ref('jvtenis/'+SECUREPUBKEY).set(JSON.stringify(shared));
-  const tarefas=[];
+  const updates={[SECUREPUBKEY]:JSON.stringify(shared),[PUBKEY]:JSON.stringify(publicacaoLegadaEnxuta(pub))};
   Object.keys(links||{}).forEach(uid=>{
     const lk=links[uid];if(!lk||lk.ativo!==true)return;
     const base=DB.alunos.find(x=>x.id===lk.alunoId&&String(x.codigo||'')===String(lk.codigo||''));
-    if(!base)return;
-    const code=String(base.codigo||'');
-    const al=(pub.alunos||[]).find(x=>String(x.codigo||'')===code);if(!al)return;
+    const code=String(lk.codigo||'');
+    const matches=(pub.alunos||[]).filter(x=>String(x.codigo||'')===code);
+    if(!base||!/^\d{4}$/.test(code)||matches.length!==1){updates[PRIV_KEY+'/'+uid]=null;return;}
+    const al=matches[0];
     const fix=(pub.grade&&pub.grade.fixos||[]).filter(f=>String(f.cod||'')===code);
     const ids=new Set(fix.map(f=>f.id));
     const priv={
       updatedAt:pub.updatedAt,aluno:al,reservasRespostas:(DB.respostasReservas||[]).filter(r=>r.codigo===code).slice(-20),historico:(pub.historico&&pub.historico[code])||[],
       gradeMeu:{fixos:fix,eventos:(pub.grade&&pub.grade.eventos||[]).filter(e=>String(e.cod||'')===code),excecoes:(pub.grade&&pub.grade.excecoes||[]).filter(x=>ids.has(x.fixoId))},
       chuvas:(pub.chuvas||[]).filter(c=>Array.isArray(c.cods)&&c.cods.some(x=>String(x||'')===code)).map(c=>({data:c.data,hora:c.hora,ts:c.ts||0,cods:[code]})),
-      pix:pub.pix||'',pixNome:pub.pixNome||'',pixCidade:pub.pixCidade||'',pixTipo:pub.pixTipo||'celular',cardLink:pub.cardLink||'',torneio:pub.torneio||null
+      pix:pub.pix||'',pixNome:pub.pixNome||'',pixCidade:pub.pixCidade||'',pixTipo:pub.pixTipo||'celular',cardLink:pub.cardLink||'',torneio:pub.torneio?{...pub.torneio,jogadores:pub.torneio.jogadores.map(({name,group,v,d,wo,ptsAcum,order,gamesEtapa,gamesCompletos,cod})=>({name,group,v,d,wo,ptsAcum,order,gamesEtapa,gamesCompletos,...(String(cod||'')===code?{cod:code}:{})}))}:null
     };
-    tarefas.push(window.fbDB.ref('jvtenis/'+PRIV_KEY+'/'+uid).set(JSON.stringify(priv)));
+    updates[PRIV_KEY+'/'+uid]=JSON.stringify(priv);
   });
-  if(tarefas.length)await Promise.all(tarefas);
+  await window.fbDB.ref('jvtenis').update(updates);
 }
-/* Bloco legado (jvtenis-app-aluno): qualquer aparelho que abre o App do Aluno
-   consegue ler, mesmo sem aprovação — a regra de transição só exige login
-   anônimo. Enquanto houver aluno sem aparelho aprovado ele continua existindo,
-   mas só com o necessário para o app funcionar (horários, créditos, plano,
-   situação e valor da mensalidade para pagar). Avaliações, presenças, datas de
-   pagamento e links pessoais saem daqui e seguem só pelo bloco privado de cada
-   aparelho aprovado (alunos_privados/<uid>). Os campos continuam existindo,
-   vazios, para o app antigo não quebrar.
-   Valores também saem: quanto cada aluno paga (mensalidade e valor da aula) só
-   vai no bloco privado. O dia de vencimento fica: sem ele o app travaria o
-   agendamento no dia 10 para quem vence depois. O aparelho ainda não aprovado vê
-   "após aprovação" no lugar do valor (valoresOcultos). A situação (pago ou
-   pendente) fica, porque é ela que libera ou trava o agendamento. */
-function publicacaoLegadaEnxuta(pub,aprovados){
-  const out=Object.assign({},pub);
-  out.alunos=(pub.alunos||[]).map(a=>Object.assign({},a,{
-    ultimoPago:'',cardLink:'',mfitLink:'',avaliacoes:[],evoMes:[],registros:[],
-    mensalidade:null,valorAula:null,pagamentoMensal:null,valoresOcultos:true,
-    familia:a.familia?{papel:a.familia.papel}:null
-  }));
-  out.historico={};
-  /* Só quem ainda espera aprovação (17/12, item crítico da lista do João): o
-     aluno com aparelho aprovado lê tudo pelo bloco privado e sai daqui, com
-     nome, código, saldo e situação. Na grade, as aulas dele viram "ocupado",
-     como na publicação segura. Nenhuma lista de códigos dos aprovados vai junto
-     (revisão do PR #318). Sem a lista de vínculos (aprovados=null) a função
-     monta a cópia inteira, mas o doPublish nem grava nesse caso. */
-  if(aprovados instanceof Set){
-    out.alunos=out.alunos.filter(a=>!aprovados.has(String(a.codigo||'')));
-    const pend=new Set(out.alunos.map(a=>String(a.codigo||'')).filter(Boolean));
-    out.grade=gradeLegadaSoPendentes(pub.grade,pend);
-    out.chuvas=(pub.chuvas||[]).map(c=>Object.assign({},c,{cods:(Array.isArray(c.cods)?c.cods:[]).filter(x=>pend.has(String(x||'')))})).filter(c=>c.cods.length);
-    out.soPendentes=1;
-  }
-  return out;
-}
-/* A grade da publicação segura (sem nome nem código) mais as aulas de quem
-   ainda espera aprovação, do jeito que o app do aluno junta no aparelho
-   aprovado (juntarGradeSegura). */
-function gradeLegadaSoPendentes(g,pend){
-  g=g||{fixos:[],eventos:[],excecoes:[]};
-  const pub=gradePublicaSegura(g);
-  const mf=(g.fixos||[]).filter(f=>pend.has(String(f.cod||''))),me=(g.eventos||[]).filter(e=>pend.has(String(e.cod||'')));
-  const idsF=new Set(mf.map(x=>x.id)),idsE=new Set(me.map(x=>x.id));
-  return {fixos:pub.fixos.filter(x=>!idsF.has(x.id)).concat(mf),eventos:pub.eventos.filter(x=>!idsE.has(x.id)).concat(me),excecoes:pub.excecoes,duracoes:pub.duracoes};
-}
-/* Uma vez por abertura: a Gestão não leu a lista de aparelhos aprovados e
-   não atualizou a cópia de quem espera aprovação. */
-let _legadoAdiadoAvisado=false;
-/* Cópia aberta só com quem espera aprovação: DESLIGADA em 22/12. Ligada em 17/12,
-   um aluno que usava o app ficou sem acesso e sem pedido de aparelho para o João
-   aprovar: o sistema via um aparelho aprovado no nome dele, mas o celular que ele
-   usa não abria pelo caminho seguro, e antes ainda abria pela cópia aberta.
-   Com false, a cópia volta a levar todos (sem valores, como até 17/12). Só religar
-   junto com a regra final (etapa 4), quando todo aluno ativo tiver aparelho
-   aprovado e funcionando (caixa "Pronto para a regra final?"). */
-let LEGADO_SO_PENDENTES=false;
-function avisarLegadoAdiado(){
-  console.warn('Cópia de quem espera aprovação não atualizada: lista de aparelhos não lida');
-  if(_legadoAdiadoAvisado)return;_legadoAdiadoAvisado=true;
-  try{toast('Não consegui ler os aparelhos aprovados: quem espera aprovação vê os dados de antes até a próxima publicação.');}catch(e){}
-}
-/* Códigos dos alunos com aparelho aprovado; null se os vínculos não foram lidos.
-   Vínculo revogado (ativo:false) não conta: sem outro aparelho aprovado, o aluno
-   volta a ser "espera aprovação", como antes desta mudança. */
-function codigosComAppAprovado(links){
-  if(!links||typeof links!=='object')return null;
-  const s=new Set();
-  Object.keys(links||{}).forEach(uid=>{
-    const lk=links[uid];if(!lk||lk.ativo!==true)return;
-    const base=DB.alunos.find(x=>x.id===lk.alunoId)||DB.alunos.find(x=>String(x.codigo||'')===String(lk.codigo||''));
-    if(base&&base.codigo)s.add(String(base.codigo));
-  });
-  return s;
+// Compatibilidade com instalações antigas. Nenhum cadastro, código ou saldo.
+function publicacaoLegadaEnxuta(pub){
+  return {updatedAt:pub.updatedAt,soPendentes:1,alunos:[],historico:{},chuvas:[],grade:gradePublicaSegura(pub.grade)};
 }
 /* inativo: só quem o João marcou como inativo (arquivado===true). Quem só
    joga torneio ou só aluga a quadra fica sem plano e sem mensalidade, e
@@ -3210,7 +3140,7 @@ async function doPublish(){
       precos:DB.precos||{avulsaPart:170,avulsaGrupo:95,locacao:70,personal:130},
       planos:PRECOS,
       grupoPreco:DB.grupoPreco||{dupla:90,trio:85,quarteto:80},
-      torneio:(function(){ensureTorneios();const t=DB.torneios.lista[DB.torneios.atual];return t?{id:t.id,nome:t.nome,tipo:t.tipo,jogadores:t.jogadores,etapa:t.etapa||1,encerrada:!!t.encerrada,nomesGrupos:t.nomesGrupos||{}}:null;})(),
+      torneio:(function(){ensureTorneios();const t=DB.torneios.lista[DB.torneios.atual];return t?{id:t.id,nome:t.nome,tipo:t.tipo,jogadores:t.jogadores.map(p=>{const i=gamesInfoTor(t,p);const {gamesManualEtapa,...pub}=p;return {...pub,gamesEtapa:i.total,gamesCompletos:i.completo};}),etapa:t.etapa||1,encerrada:!!t.encerrada,nomesGrupos:t.nomesGrupos||{}}:null;})(),
       horas:horasPublicadas(),
       chuvas:(DB.chuvas||[]).slice(-60),
       locacaoOnly:DB.locacaoOnly||[],
@@ -3288,16 +3218,7 @@ async function doPublish(){
       if(!c||!c.data||!c.hora||c.data<dKey(hoje)||c.data>dKey(lim))return;
       pub.grade.eventos.push({id:'k'+c.data+c.hora,data:c.data,hora:c.hora,tipo:'bloqueio'});
     });
-    if(LEGADO_SO_PENDENTES){
-      /* Lista de aparelhos lida agora, direto da nuvem (não a guardada): se a
-         leitura falhar, a cópia aberta fica como estava, em vez de voltar a
-         levar todos os alunos (revisão do PR #318). */
-      let aprovados=null;
-      try{const vs=await window.fbDB.ref('jvtenis/'+VINC_KEY).get();aprovados=codigosComAppAprovado(vs.exists()?(vs.val()||{}):{});}catch(e){}
-      if(aprovados)await cloudSet(PUBKEY,JSON.stringify(publicacaoLegadaEnxuta(pub,aprovados)));   // só quem espera aprovação
-      else avisarLegadoAdiado();
-    }else await cloudSet(PUBKEY,JSON.stringify(publicacaoLegadaEnxuta(pub)));   // cópia com todos, como até 17/12 (LEGADO_SO_PENDENTES desligado)
-    try{await publicarSeguro(pub);}catch(e){console.warn('Publicação segura pendente:',e);}
+    try{await publicarSeguro(pub);}catch(e){toast('Publicação dos alunos pendente. Confira a conexão e os aparelhos antes de tentar novamente.');return;}
     // Nó público mínimo: só os três preços de grupo, que é tudo o que o site
     // do jvtenis.com.br precisa. Sem ele, o site teria que ler a publicação
     // inteira — e aí os dados dos alunos precisariam ficar abertos a todos.
@@ -13871,14 +13792,15 @@ function campeoesDe(t){
   // vencedores por grupo (1º e 2º) segundo a classificação atual
   const grupos=gruposDe(t).filter(g=>t.jogadores.some(p=>p.group===g));
   return grupos.map(g=>{
-    const ps=rankPlayersTor(t.jogadores.filter(p=>p.group===g));
-    return {grupo:g,campeao:ps[0]?ps[0].name:'—',vice:ps[1]?ps[1].name:'—'};
+    const ps=rankingDetalhesTor(t,t.jogadores.filter(p=>p.group===g));
+    return {grupo:g,campeao:ps[0]&&!ps[0].empatado?ps[0].p.name:'—',vice:ps[1]&&!ps[1].empatado?ps[1].p.name:'—'};
   });
 }
 function encerrarEtapa(){
   const t=torAtual();
   if(!t.jogadores||!t.jogadores.length){toast('Adicione jogadores antes de encerrar');return;}
   if(t.encerrada){toast('Esta etapa já está encerrada');return;}
+  const pend=pendenciaPremioTor(t);if(pend.length){toast('Desempate pendente em '+pend.map(g=>nomeGrupo(t,g)).join(', ')+'. Confira os games antes de encerrar.');return;}
   if(!confirm('Encerrar a '+etapaLabel(t)+' de "'+t.nome+'"?\nOs campeões e vices serão definidos pela classificação atual e a premiação aparecerá para os alunos.'))return;
   const campeoes=campeoesDe(t);
   t.etapasFin=t.etapasFin||[];
@@ -13891,6 +13813,8 @@ function encerrarEtapa(){
 }
 function novaEtapa(){
   const t=torAtual();
+  const pend=gruposDe(t).filter(g=>{const r=rankingDetalhesTor(t,t.jogadores.filter(p=>p.group===g));return r.length>1&&((grupoAcima(t,g)&&r[0].empatado)||(grupoAbaixo(t,g)&&r[r.length-1].empatado));});
+  if(pend.length){toast('Desempate pendente para subir/descer em '+pend.map(g=>nomeGrupo(t,g)).join(', ')+'.');return;}
   const mov=movimentosEtapa(t);
   // ele confirma sabendo quem sobe e quem desce, em vez de descobrir depois
   let resumo='';
@@ -13908,7 +13832,7 @@ function novaEtapa(){
   // 2) ...e só então zera os placares da etapa
   t.etapa=(Number(t.etapa)||1)+1;
   t.encerrada=false;
-  (t.jogadores||[]).forEach(p=>{p.v=0;p.d=0;p.wo=0;});
+  (t.jogadores||[]).forEach(p=>{p.v=0;p.d=0;p.wo=0;delete p.gamesManualEtapa;});
   t.etapasFin=t.etapasFin||[];
   const reg=t.etapasFin.find(e=>e.etapa===(t.etapa-1));
   const movRec={sobem:mov.sobem.map(m=>({nome:m.p.name,de:m.de,para:m.para})),
@@ -13930,8 +13854,8 @@ function editarEtapaNum(){
 /* ===== Pontos acumulativos =====
    Antes os pontos zeravam para todo mundo a cada etapa e não existia pontuação
    de ano. Agora quem PERMANECE na categoria mantém o que somou; só quem sobe ou
-   desce começa do zero. No fim do ano a premiação sai do total de cada
-   categoria. Quem nunca teve etapa anterior tem ptsAcum=0 e se comporta
+   desce começa do zero. A pontuação anual continua informativa; a posição da etapa é por vitórias,
+   menos derrotas e games. Quem nunca teve etapa anterior tem ptsAcum=0 e se comporta
    exatamente como antes — nada a migrar. */
 /* Quanto vale cada resultado (decisão do João em 18/10, conferida com
    regulamentos de barragem de clubes): vitória em quadra 3, derrota em quadra 1
@@ -13941,7 +13865,75 @@ function editarEtapaNum(){
 const PTS_TOR={v:3,d:1,wo:3};
 function ptsEtapa(p){return (p.v||0)*PTS_TOR.v+(p.d||0)*PTS_TOR.d+(p.wo||0)*PTS_TOR.wo;}
 function calcPtsTor(p){return (Number(p.ptsAcum)||0)+ptsEtapa(p);}
-function rankPlayersTor(jogs){return jogs.slice().sort((a,b)=>calcPtsTor(b)-calcPtsTor(a)||(b.v||0)-(a.v||0)||(a.order??0)-(b.order??0));}
+/* A classificação é da etapa atual: V em quadra, menos derrotas, depois games ganhos
+   (inclusive em derrotas). Pontos acumulados e W.O. não desempatarão jogos.
+   Placar sem registro não vira zero; um super tie-break de 3º set são pontos. */
+function gamesJogoTor(j,p){
+  if(j.tipo==='wo'||(j.p1!==p.name&&j.p2!==p.name))return null;
+  let sets=j.sets;
+  if(!Array.isArray(sets)||!sets.length){
+    const txt=String(j.placar||'').trim();
+    if(!/^\d{1,2}\s*[\/-]\s*\d{1,2}(?:\s+\d{1,2}\s*[\/-]\s*\d{1,2}){0,2}$/.test(txt))return null;
+    const pares=Array.from(txt.matchAll(/(\d{1,2})\s*[\/-]\s*(\d{1,2})/g),m=>[Number(m[1]),Number(m[2])]);
+    if(j.venc!==j.p1&&j.venc!==j.p2)return null;
+    sets=j.venc===j.p1?pares:pares.map(([a,b])=>[b,a]); // texto legado é do vencedor
+  }
+  const r=avaliarSetsTor(sets);
+  if(r.erro||r.lado<0||(r.lado===0?j.p1:j.p2)!==j.venc)return null;
+  const lado=p.name===j.p1?0:1;
+  return r.sets.reduce((n,par,i)=>n+(i===2&&Math.max(...par)>=10?0:par[lado]),0);
+}
+function gamesInfoTor(t,p){
+  const jogos=jogosDaEtapaTor(t).filter(j=>j.grupo===p.group&&j.tipo!=='wo'&&(j.p1===p.name||j.p2===p.name));
+  const valores=jogos.map(j=>gamesJogoTor(j,p)).filter(x=>x!==null);
+  const total=valores.reduce((n,x)=>n+x,0);
+  const esperados=(Number(p.v)||0)+(Number(p.d)||0);
+  const faltam=Math.max(0,esperados-valores.length,jogos.length-valores.length);
+  const inconsistente=jogos.length>esperados||jogos.filter(j=>j.venc===p.name).length>(Number(p.v)||0)||jogos.filter(j=>j.venc!==p.name).length>(Number(p.d)||0);
+  const m=p.gamesManualEtapa;
+  const auto=total;
+  // Correção agregada dos jogos sem placar; fica restrita à etapa/categoria e
+  // é invalidada se os resultados ou a quantidade de jogos mudarem.
+  const assinatura=JSON.stringify([Number(p.v)||0,Number(p.d)||0,jogos.map(j=>[j.id,j.p1,j.p2,j.venc,j.sets||null,j.placar||''])]);
+  const valido=m&&m.etapa===(Number(t.etapa)||1)&&m.grupo===p.group&&m.assinatura===assinatura&&Number.isInteger(m.extra)&&m.extra>=0;
+  return {total:total+(valido?m.extra:0),auto,faltam,inconsistente,assinatura,manual:!!valido,completo:!inconsistente&&(faltam===0||!!valido)};
+}
+function gamesTextoTor(info){return info.completo?String(info.total):info.total?String(info.total)+'*':'—';}
+function rankingDetalhesTor(t,jogs){
+  const ordenados=jogs.map(p=>({p,info:gamesInfoTor(t,p),v:Number(p.v)||0,d:Number(p.d)||0})).sort((a,b)=>b.v-a.v||a.d-b.d||(Number(a.p.order)||0)-(Number(b.p.order)||0));
+  const out=[];
+  for(let i=0;i<ordenados.length;){
+    let fim=i+1;while(fim<ordenados.length&&ordenados[fim].v===ordenados[i].v&&ordenados[fim].d===ordenados[i].d)fim++;
+    const bloco=ordenados.slice(i,fim),completo=bloco.every(x=>x.info.completo);
+    if(completo)bloco.sort((a,b)=>b.info.total-a.info.total||(Number(a.p.order)||0)-(Number(b.p.order)||0));
+    for(let k=0;k<bloco.length;){
+      let f=k+1;while(f<bloco.length&&(!completo||bloco[f].info.total===bloco[k].info.total))f++;
+      for(let x=k;x<f;x++)out.push({...bloco[x],pos:i+k+1,empatado:f-k>1});
+      k=f;
+    }
+    i=fim;
+  }
+  return out;
+}
+function rankPlayersTor(jogs,t=torAtual()){return rankingDetalhesTor(t,jogs).map(x=>x.p);}
+function pendenciaPremioTor(t){
+  return gruposDe(t).filter(g=>rankingDetalhesTor(t,t.jogadores.filter(p=>p.group===g)).slice(0,2).some(x=>x.empatado));
+}
+function ajustarGamesTor(){
+  const t=torAtual(),p=jogTorAtual();if(!p)return;
+  const i=gamesInfoTor(t,p);
+  if(i.inconsistente){toast('Confira primeiro as vitórias, derrotas e jogos registrados.');return;}
+  if(!i.faltam){toast('Todos os games já estão calculados pelos placares.');return;}
+  const antes=i.manual?String(i.total-i.auto):'';
+  const raw=prompt('Games ganhos nos '+i.faltam+' jogo(s) sem placar — somente os games que faltam. Já existem '+i.auto+' games registrados. Deixe vazio para remover a correção.',antes);
+  if(raw===null)return;
+  if(raw.trim()===''){delete p.gamesManualEtapa;}
+  else{
+    if(!/^\d{1,4}$/.test(raw.trim())){toast('Informe um total inteiro de games.');return;}
+    p.gamesManualEtapa={etapa:Number(t.etapa)||1,grupo:p.group,assinatura:i.assinatura,extra:Number(raw)};
+  }
+  persist();renderTorneio();renderJogTor();
+}
 /* Sobe = letra anterior (B→A). Desce = letra seguinte (B→C). Nas pontas não há
    para onde ir: quem está lá permanece — e, por permanecer, mantém os pontos. */
 function grupoAcima(t,g){const L=gruposDe(t);const i=L.indexOf(g);return (i>0)?L[i-1]:null;}
@@ -13952,7 +13944,7 @@ function movimentosEtapa(t){
   (t.jogadores||[]).forEach(p=>{(porGrupo[p.group]=porGrupo[p.group]||[]).push(p);});
   const sobem=[],descem=[],ficam=[];
   Object.keys(porGrupo).forEach(g=>{
-    const ord=rankPlayersTor(porGrupo[g]);
+    const ord=rankPlayersTor(porGrupo[g],t);
     if(!ord.length)return;
     // categoria com um jogador só não tem barragem: sem ninguém para enfrentar,
     // ele permanece e segue acumulando, em vez de subir de graça toda etapa
@@ -14008,25 +14000,26 @@ function renderTorEtapa(t){
    João tinha de arrastar para o lado. Tocar na linha abre a ficha do jogador,
    onde ficam a correção dos números e as ações (renomear, pontos, mover, remover). */
 function renderGrupoTor(t,g){
-  const players=rankPlayersTor(t.jogadores.filter(p=>p.group===g));
+  const ranking=rankingDetalhesTor(t,t.jogadores.filter(p=>p.group===g));
+  const players=ranking.map(x=>x.p);
   const maxPts=players.length?calcPtsTor(players[0]):0;
   const ga=argJs(g);
-  const rows=players.map((p,i)=>{
-    const lead=i===0&&maxPts>0, rk=i===0?'r1':i===1?'r2':i===2?'r3':'';
+  const rows=ranking.map(({p,pos,info,empatado},i)=>{
+    const lead=pos===1&&!empatado&&maxPts>0, rk=empatado?'':pos===1?'r1':pos===2?'r2':pos===3?'r3':'';
     const acum=Number(p.ptsAcum)||0;
-    const fala=p.name+': '+calcPtsTor(p)+' pontos, '+(p.v||0)+' vitórias, '+(p.d||0)+' derrotas, '+(p.wo||0)+' W.O.';
+    const fala=p.name+': '+calcPtsTor(p)+' pontos, '+(p.v||0)+' vitórias, '+(p.d||0)+' derrotas, '+(p.wo||0)+' W.O., '+gamesTextoTor(info)+' games'+(empatado?', desempate pendente':'');
     return `<div class="tg-row trn-row" data-group="${torAttr(g)}" data-name="${torAttr(p.name)}" role="button" tabindex="0" aria-label="${torAttr(fala)}" onclick="abrirJogTor('${ga}','${argJs(p.name)}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}">
       <span class="tg-drag" title="Arraste para mover ou reordenar" onpointerdown="torDragDown(event)" onclick="event.stopPropagation()">⠿</span>
-      <span class="tg-rank ${rk}">${i+1}</span>
+      <span class="tg-rank ${rk}">${pos}${empatado?"=":""}</span>
       <span class="tg-name">${esc(p.name)}${p.cod?'<i class="trn-link" title="Vinculado ao app do aluno"> 🔗</i>':''}</span>
-      <span class="trn-n">${p.v||0}</span><span class="trn-n">${p.d||0}</span><span class="trn-n">${p.wo||0}</span>
+      <span class="trn-n">${p.v||0}</span><span class="trn-n">${p.d||0}</span><span class="trn-n" title="Games ganhos">${gamesTextoTor(info)}</span><span class="trn-n">${p.wo||0}</span>
       <span class="trn-pts"><b class="tg-pts${lead?' lead':''}">${calcPtsTor(p)}</b>${acum>0?`<small class="tg-acum">${ptsEtapa(p)}+${acum}</small>`:''}</span>
     </div>`;
   }).join('');
   const head=`<div class="tg-head trn-head"><div class="tg-badge">${esc(g)}</div><div class="trn-head-txt"><div class="tg-title" title="Tocar para dar um nome à categoria" role="button" tabindex="0" onclick="renomearGrupoTor('${ga}')">${esc(nomeGrupo(t,g))} ✎</div><div class="tg-count">${players.length} jogador${players.length!==1?'es':''}</div></div>${players.length===0?`<button class="trn-hbtn" title="Remover categoria vazia" aria-label="Remover categoria vazia" onclick="removerCategoria('${ga}')">🗑️</button>`:''}<button class="trn-hbtn" onclick="abrirAddJogador('${ga}')">＋ Jogador</button></div>`;
   if(players.length===0)
     return `<div class="tg-card">${head}<div class="tg-count trn-vazia">Categoria vazia: toque em <b>＋ Jogador</b> para adicionar aqui.</div></div>`;
-  return `<div class="tg-card">${head}<div class="trn-cab" aria-hidden="true"><span></span><span>#</span><span>Jogador</span><span title="Vitórias">V</span><span title="Derrotas">D</span><span title="W.O.">WO</span><span>Pts</span></div><div class="trn-lista" data-group="${torAttr(g)}">${rows}</div></div>`;
+  return `<div class="tg-card">${head}<div class="trn-cab" aria-hidden="true"><span></span><span>#</span><span>Jogador</span><span title="Vitórias">V</span><span title="Derrotas">D</span><span title="Games ganhos">G</span><span title="W.O.">WO</span><span>Pts</span></div><div class="trn-lista" data-group="${torAttr(g)}">${rows}</div>${ranking.some(x=>x.empatado)?'<p class="trj-dica">= Desempate pendente: confira os games ou os placares.</p>':''}</div>`;
 }
 /* ===== Ficha do jogador no torneio =====
    Os campos de V/D/WO e os botões ↔ ✕ que ocupavam a linha moram aqui. Os
@@ -14042,7 +14035,7 @@ function jogTorAtual(){const t=torAtual();return jogTorCtx?t.jogadores.find(x=>x
 function renderJogTor(){
   const t=torAtual(),p=jogTorAtual(),el=document.getElementById('trj-corpo');
   if(!p||!el){closeModal('ov-tor-jog');return false;}
-  const pos=rankPlayersTor(t.jogadores.filter(x=>x.group===p.group)).indexOf(p)+1;
+  const r=rankingDetalhesTor(t,t.jogadores.filter(x=>x.group===p.group)).find(x=>x.p===p), pos=r.pos, info=r.info;
   const acum=Number(p.ptsAcum)||0;
   const al=p.alunoId?DB.alunos.find(a=>a.id===p.alunoId):null;
   const passo=(f,rot)=>`<div class="trj-st"><span>${rot}</span><div><button aria-label="Tirar 1 de ${rot}" onclick="passoStatTor('${f}',-1)">−</button><b>${Number(p[f])||0}</b><button aria-label="Somar 1 em ${rot}" onclick="passoStatTor('${f}',1)">＋</button></div></div>`;
@@ -14052,8 +14045,10 @@ function renderJogTor(){
     return '<div class="'+(ganhou?'trj-v':'trj-d')+'">'+(ganhou?'✓ Venceu ':'✗ Perdeu para ')+esc(adv)+(pl?' · '+esc(pl):'')+'</div>';
   }).join('')+'</div>':'';
   el.innerHTML=`<h3>${esc(p.name)}</h3>
-    <p class="trj-sub">${esc(nomeGrupo(t,p.group))} · ${pos}º lugar · <b>${calcPtsTor(p)} pts</b>${acum>0?` (${ptsEtapa(p)} desta etapa + ${acum} de fora)`:''}${p.cod?`<br>🔗 Vinculado ao app${al?' de '+esc(al.nome):''}`:''}</p>
+    <p class="trj-sub">${esc(nomeGrupo(t,p.group))} · ${pos}º lugar${r.empatado?" (desempate pendente)":""} · <b>${calcPtsTor(p)} pts</b>${acum>0?` (${ptsEtapa(p)} desta etapa + ${acum} de fora)`:''}${p.cod?`<br>🔗 Vinculado ao app${al?' de '+esc(al.nome):''}`:''}</p>
     <div class="trj-stats">${passo('v','Vitórias')}${passo('d','Derrotas')}${passo('wo','W.O.')}</div>
+    <p class="trj-dica"><b>Games ganhos: ${gamesTextoTor(info)}</b>${info.faltam&&!info.manual?' · '+info.faltam+' jogo(s) sem placar':''}${info.inconsistente?' · Confira os resultados registrados':''}</p>
+    ${info.faltam&&!info.inconsistente?'<button class="btn btn-ghost" onclick="ajustarGamesTor()">Conferir games sem placar</button>':''}
     <p class="trj-dica">＋ e − só corrigem os números. Jogo novo: <b>🎾 Lançar resultado</b>, que guarda o placar.</p>
     ${jogos}
     <div class="trj-acts">
@@ -14378,13 +14373,13 @@ function compartilharTorneio(){
   if(!grupos.length){toast('Sem jogadores para compartilhar');return;}
   grupos.forEach(g=>{
     txt+='*── GRUPO '+g+' ──*\n';
-    rankPlayersTor(t.jogadores.filter(p=>p.group===g)).forEach((p,i)=>{
-      const m=i===0?'🥇':i===1?'🥈':i===2?'🥉':'▫️';
-      txt+=m+' '+p.name+' — '+calcPtsTor(p)+' pts ('+(p.v||0)+'V/'+(p.d||0)+'D'+((p.wo||0)?('/'+p.wo+'WO'):'')+')\n';
+    rankingDetalhesTor(t,t.jogadores.filter(p=>p.group===g)).forEach(({p,pos,info,empatado})=>{
+      const m=empatado?pos+'º=':pos===1?'🥇':pos===2?'🥈':pos===3?'🥉':'▫️';
+      txt+=m+' '+p.name+' — '+(p.v||0)+'V · '+(p.d||0)+'D · '+gamesTextoTor(info)+'G · '+calcPtsTor(p)+' pts'+((p.wo||0)?(' · '+p.wo+'WO'):'')+'\n';
     });
     txt+='\n';
   });
-  txt+='_Acompanhe sua evolução em quadra!_ 🎾';
+  txt+='_Vitórias, menos derrotas, depois games. * Parcial · — sem placar · = desempate pendente._ 🎾';
   window.open('https://api.whatsapp.com/send?text='+encodeURIComponent(txt),'_blank');
 }
 /* Local primeiro: resolve o CDN sair do ar e faz funcionar offline.
@@ -14472,11 +14467,11 @@ function montarTorExport(t){
   const grupos=gruposDe(t).filter(g=>t.jogadores.some(p=>p.group===g));
   let html='<div class="tex-head"><div><b>Academia João Victor Tênis</b><span>'+esc(t.nome)+' · '+new Date().toLocaleDateString('pt-BR')+'</span></div><div class="tex-emb">JV</div></div>';
   grupos.forEach(g=>{
-    const players=rankPlayersTor(t.jogadores.filter(p=>p.group===g));
-    const rows=players.map((p,i)=>'<tr class="'+(i===0?'r1':'')+'"><td>'+(i+1)+'. '+esc(p.name)+'</td><td>'+(p.v||0)+'</td><td>'+(p.d||0)+'</td><td>'+(p.wo||0)+'</td><td class="tex-pts">'+calcPtsTor(p)+'</td></tr>').join('');
-    html+='<div class="tex-grp"><h4>Grupo '+g+'</h4><table class="tex-tbl"><thead><tr><th>Jogador</th><th>V</th><th>D</th><th>WO</th><th>Pts</th></tr></thead><tbody>'+rows+'</tbody></table></div>';
+    const ranking=rankingDetalhesTor(t,t.jogadores.filter(p=>p.group===g));
+    const rows=ranking.map(({p,pos,info,empatado})=>'<tr class="'+(pos===1&&!empatado?'r1':'')+'"><td>'+pos+(empatado?'=':'.')+' '+esc(p.name)+'</td><td>'+(p.v||0)+'</td><td>'+(p.d||0)+'</td><td>'+gamesTextoTor(info)+'</td><td>'+(p.wo||0)+'</td><td class="tex-pts">'+calcPtsTor(p)+'</td></tr>').join('');
+    html+='<div class="tex-grp"><h4>Grupo '+g+'</h4><table class="tex-tbl"><thead><tr><th>Jogador</th><th>V</th><th>D</th><th>G</th><th>WO</th><th>Pts</th></tr></thead><tbody>'+rows+'</tbody></table></div>';
   });
-  html+='<div class="tex-foot">Disciplina no treino. Evolução no jogo. 🎾</div>';
+  html+='<div class="tex-foot">Vitórias, menos derrotas, depois games. * Games parciais · — sem placar · = desempate pendente.</div>';
   document.getElementById('tor-export').innerHTML=html;
 }
 function barragemCanvas(){

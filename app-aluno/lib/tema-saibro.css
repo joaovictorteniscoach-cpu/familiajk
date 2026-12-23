@@ -222,6 +222,7 @@ body{background:var(--cream);color:var(--text)}
 .atg-card{background:#fff;border:1px solid var(--border);box-shadow:0 2px 10px rgba(0,0,0,.04)}
 .atg-head{background:var(--green);color:var(--cream)}
 .atg-badge{background:var(--gold);color:var(--green)}
+.tor-regra{color:inherit}
 .atg-tbl th{color:var(--muted);border-bottom:1px solid var(--border)}
 .atg-tbl td{border-bottom:1px solid #F1EADD;color:var(--text)}
 .atg-tbl tr:last-child td{border-bottom:none}

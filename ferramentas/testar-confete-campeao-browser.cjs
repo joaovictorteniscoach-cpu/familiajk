@@ -79,12 +79,14 @@ const CAMPEAO=[{name:'Aluno Fictício',cod:'6601',group:'A',v:4,d:0,wo:0,order:1
      await p.locator('.tp-close').click();
      await p.waitForFunction(()=>!document.querySelector('canvas.evo-confete'),null,{timeout:15000});
     });
-    await check('empate em pontos e vitórias: vale a ordem do grupo, igual à Gestão',async()=>{
-     const emp=[{name:'Aluno Fictício',cod:'6601',group:'A',v:3,d:1,wo:0,order:1},{name:'Jogador Dois',group:'A',v:3,d:1,wo:0,order:0}];
+    await check('empate em vitórias: games ganhos, nunca a ordem ou os pontos',async()=>{
+     const emp=[{name:'Aluno Fictício',cod:'6601',group:'A',v:3,d:1,wo:0,order:1,ptsAcum:0,gamesEtapa:40,gamesCompletos:true},{name:'Jogador Dois',group:'A',v:3,d:1,wo:0,order:0,ptsAcum:50,gamesEtapa:35,gamesCompletos:true}];
      await abrir(emp,true);await p.waitForTimeout(900);
-     assert.equal((await estado()).card,'vice','o outro está antes na ordem do grupo → eu sou vice');
-     await abrir(emp.map(j=>Object.assign({},j,{order:1-j.order})),true);await p.waitForTimeout(900);
-     assert.equal((await estado()).card,'champ');
+     assert.equal((await estado()).card,'champ','mais games vence mesmo sem pontos anteriores');
+     await abrir(emp.map(j=>Object.assign({},j,{gamesEtapa:30})),true);await p.waitForTimeout(900);
+     assert.equal((await estado()).card,'','empate real não gera troféu arbitrário');
+     await abrir(emp.map(j=>Object.assign({},j,{gamesCompletos:false})),true);await p.waitForTimeout(900);
+     assert.equal((await estado()).card,'','placares incompletos não geram troféu arbitrário');
     });
     await check('etapa ainda em andamento: nada de cartão nem confete',async()=>{
      await abrir(CAMPEAO,false);await p.waitForTimeout(900);

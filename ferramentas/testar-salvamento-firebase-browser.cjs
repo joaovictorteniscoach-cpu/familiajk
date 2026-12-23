@@ -379,6 +379,24 @@ let count=0;async function check(name,fn){await fn();count++;console.log('✅ SD
    },data);
    assert.equal(estado.st,'ocup');assert.equal(estado.label,'Reservado');
   });
+  await check('etapa 4: vínculo, isolamento e revogação',async()=>{
+   const strict=JSON.parse(fs.readFileSync(path.join(__dirname,'firebase-regras-etapa4-estrita.json'),'utf8'));
+   const uid='aluno-emulador-teste';
+   const link={ativo:true,codigo:'9901',alunoId:'teste',ts:1};
+   const read=key=>unauthorized.evaluate(async key=>{
+    try{await sdkDatabase.ref('jvtenis/'+key).once('value');return true;}
+    catch(e){if(!/permission.denied/i.test(String(e)))throw e;return false;}
+   },key);
+   try{
+    await admin('.settings/rules',strict);
+    await admin('jvtenis/aluno_vinculos/'+uid,link);
+    assert.equal(await read('alunos_privados/'+uid),true);
+    assert.equal(await read('alunos_privados/aluno-reserva-dois'),false);
+    assert.equal(await read('jvtenis-app-aluno'),false);
+    await admin('jvtenis/aluno_vinculos/'+uid,{...link,ativo:false});
+    assert.equal(await read('alunos_privados/'+uid),false);
+   }finally{await admin('.settings/rules',rules);}
+  });
   for(const p of [a,b,unauthorized,prof,rec,aluno2])assert.deepEqual(p.errors,[]);
   console.log('✅ '+count+' verificações com SDK Firebase real e emulador local');
  }finally{for(const c of contexts)await c.close();await browser.close();server.close();}
