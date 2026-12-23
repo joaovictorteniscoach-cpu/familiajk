@@ -2775,13 +2775,17 @@ async function carregarVinculos(silent){
       VINCULOS=vs.exists()?(vs.val()||{}):{};
       VINC_LIDO=true;
       const rv=rs.exists()?(rs.val()||{}):{};
-      VINC_REQ_LIST=Object.keys(rv).map(uid=>Object.assign({uid:uid},rv[uid]||{})).sort((x,y)=>(x.ts||0)-(y.ts||0));
+      VINC_REQ_LIST=Object.keys(rv).map(uid=>Object.assign({},rv[uid]||{},{uid:uid})).sort((x,y)=>(x.ts||0)-(y.ts||0));
       return VINCULOS;
-    }catch(e){if(!silent)toast('Não consegui carregar os acessos dos alunos');return VINCULOS;}
+    }catch(e){VINC_LIDO=false;if(!silent)toast('Não consegui carregar os acessos dos alunos');return VINCULOS;}
   })();
   try{return await _vincPromise;}finally{_vincPromise=null;renderVinculos();}
 }
-async function lerVinculosNuvem(){await carregarVinculos(true);return VINCULOS;}
+async function lerVinculosNuvem(){
+  if(!ehDono()||!hasCloud())throw new Error('Sem acesso aos vínculos');
+  const vs=await window.fbDB.ref('jvtenis/'+VINC_KEY).get();
+  return vs.exists()?(vs.val()||{}):{};
+}
 function pedidoConfiavel(p){
   if(!p||!p.uid||!p.codigo)return false;
   const v=VINCULOS[p.uid];
@@ -2996,8 +3000,9 @@ function marcarSemApp(id,sim){
 }
 async function aprovarVinculoReq(i){
   const r=VINC_REQ_LIST[i];if(!r)return;
-  const al=DB.alunos.find(x=>String(x.codigo||'')===String(r.codigo||''));
-  if(!al){toast('Código não corresponde a nenhum aluno cadastrado');return;}
+  const matches=DB.alunos.filter(x=>String(x.codigo||'')===String(r.codigo||''));
+  const al=matches.length===1?matches[0]:null;
+  if(!al||!/^\d{4}$/.test(String(r.codigo||''))){toast('Código inválido ou ambíguo; confira o cadastro');return;}
   const fim=String(r.uid||'').slice(-7);
   if(!confirm('Confirme primeiro por um canal externo (ex.: WhatsApp) que '+al.nome+' está solicitando acesso no aparelho …'+fim+'.\n\nJá confirmou a identidade e quer autorizar este aparelho?'))return;
   const val={codigo:String(al.codigo||''),alunoId:al.id,nome:al.nome,ativo:true,ts:Date.now()};
@@ -3059,7 +3064,7 @@ async function publicarSeguro(pub){
   const tarefas=[];
   Object.keys(links||{}).forEach(uid=>{
     const lk=links[uid];if(!lk||lk.ativo!==true)return;
-    const base=DB.alunos.find(x=>x.id===lk.alunoId)||DB.alunos.find(x=>String(x.codigo||'')===String(lk.codigo||''));
+    const base=DB.alunos.find(x=>x.id===lk.alunoId&&String(x.codigo||'')===String(lk.codigo||''));
     if(!base)return;
     const code=String(base.codigo||'');
     const al=(pub.alunos||[]).find(x=>String(x.codigo||'')===code);if(!al)return;
