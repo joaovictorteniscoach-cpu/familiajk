@@ -14,46 +14,15 @@ fila_vinculos/<uid>/       # solicitação de novo aparelho
 
 A grade compartilhada contém apenas ocupado/bloqueio e, quando aplicável, o motivo controlado `chuva`. Nome, código, categoria pessoal e motivo livre ficam fora.
 
-## Migração
-1. Publique os apps com o mesmo carimbo.
-2. Confira a regra vigente no console. A transição `firebase-regras-etapa3-transicao.json` foi informada pelo responsável; qualquer alteração exige revisão e autorização.
-3. Confirme externamente cada novo aparelho e aprove individualmente. Não existe aprovação em lote apenas pelo código.
-4. Depois de migrar os aparelhos ativos, a publicação de `firebase-regras-etapa4-estrita.json` exige revisão e autorização explícita. Não publicar nesta etapa.
+## Migração controlada do PR #332
 
-Na fase final, o blob legado fecha para alunos e as filas exigem UID vinculado + código correspondente.
+A versão 2026-12-23-2 elimina a leitura do legado no Aluno. Para abrir o painel privado é preciso confirmar o vínculo online. A Gestão publica em uma atualização atômica o resumo, os blocos por aparelho e uma cópia antiga sem cadastros. Se falhar a leitura dos vínculos, permanece a publicação anterior, que pode ainda ser a versão antiga com dados pessoais. Atualizar os arquivos do site sozinho não saneia o banco.
 
-**Desligado em 22/12/2026** (`LEGADO_SO_PENDENTES=false` em `app-gestao.js`): um aluno
-que usava o app ficou sem acesso e sem pedido de aparelho para o João aprovar. A cópia
-legada voltou a levar todos os alunos (sem valores), como até 17/12. O texto abaixo
-descreve o modo ligado, que só deve voltar junto com a etapa 4.
-
-**De 17/12 a 22/12/2026 (item crítico da lista do João):** o blob legado só leva os alunos
-que ainda **não** têm aparelho aprovado (`publicacaoLegadaEnxuta(pub,aprovados)`,
-`codigosComAppAprovado`, `gradeLegadaSoPendentes`). Quem já tem aparelho aprovado sai
-dele (nome, código, saldo, situação) e as aulas dele vão como "ocupado", igual à
-publicação segura, sem lista de códigos. Se a Gestão não conseguir ler os vínculos na
-hora, não grava o blob legado (fica o anterior) e avisa; nunca volta a abrir todos.
-Efeito: um aluno aprovado que abrir o app num aparelho novo, ainda não aprovado, só
-vê o aviso de aguardar o João (o mesmo que a etapa 4 fará). A regra continua a de
-transição: o que sobra aberto (os pendentes e as filas) só fecha com a etapa 4.
-Teste: `testar-legado-so-pendentes-browser.cjs`.
-
-## Publicar a etapa 4 (só com autorização do João)
-O código dos apps já está pronto para a regra estrita (conferido em 2026-10-02):
-toda fila do App do Aluno vai com `uid` e `codigo`, o aparelho não aprovado só
-vê o aviso "aguarde o João aprovar", e o teste de conexão continua válido. O que
-decide é a migração dos aparelhos.
-
-1. Gestão → Mais → **Segurança e dados** → caixa **"Pronto para a regra final?"**. Só siga com o ✓
-   ("Os N alunos ativos têm aparelho aprovado") e sem aviso de código fora do padrão.
-2. Console do Firebase → Realtime Database → **Regras**: copie a regra atual e
-   guarde (é o caminho de volta; deve ser igual a `firebase-regras-etapa3-transicao.json`).
-3. Cole o conteúdo de `firebase-regras-etapa4-estrita.json` e **Publique**.
-4. Gestão → Mais → Segurança e dados → **Testar conexão**, e peça a um aluno para abrir o app
-   e marcar um horário.
-5. Deu errado? Cole de volta a regra guardada no passo 2 e publique. Regra só
-   controla acesso: nenhum dado se perde ao ir ou voltar.
-6. Depois, atualizar o CLAUDE.md: a regra publicada passa a ser a etapa 4.
+1. Antes do lançamento, guardar em local privado uma exportação do Realtime Database e das regras em uso. Verificar a restauração em projeto de teste. Não versionar a exportação.
+2. Conferir em Segurança e dados o total de ativos, vínculos, ausentes e pedidos. Confirmar externamente cada aparelho atual. Não inferir uso recente por uma aprovação antiga. Conferir duplicatas, códigos inválidos e inativos. Testar primeiro uma conta de ensaio e uma troca de celular.
+3. Após validar o PR, atualizar todas as instalações da Gestão com permissão de publicar e fechar abas antigas. Confirmar a sincronização antes de republicar. Conferir que a cópia legada tem zero alunos e que os aparelhos aprovados veem apenas o próprio saldo e agenda. O ranking ainda exibe nomes esportivos dos participantes para registrar resultados. Verificar essa finalidade antes da liberação.
+4. A regra estrita requer validação em emulador e confirmação de cobertura em aparelhos reais. Comparar com a regra vigente antes de publicar. Testar leitura cruzada negada, revogação, agendamento, cancelamento, sincronização e ranking.
+5. Em caso de falha, suspender novas publicações, preservar o banco e corrigir a versão por PR. Não voltar a usar um publicador que envie o cadastro completo. Se necessário restaurar a regra salva somente depois de garantir que a cópia antiga está saneada e que nenhum cliente antigo pode regravá-la. Não restaurar saldos sobre lançamentos novos.
 
 ## App Check — ativação preparada, chave pendente
 
