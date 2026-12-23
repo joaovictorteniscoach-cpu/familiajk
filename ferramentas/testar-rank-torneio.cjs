@@ -24,9 +24,9 @@ const legado=gamesJogoTor({tipo:'normal',p1:'A',p2:'B',venc:'B',placar:'6/4 6/3'
 JSON.stringify({gestao:mostra(ranking),aluno:mostra(rankingDetalhesTorAl(payload)),falta:mostra(falta),corrigida:mostra(corrigida),legado,pts:[calcPtsTor(p),calcPtsTor(q),calcPtsTor(y)]})
 `,ctx);
 const z=JSON.parse(r);
-assert.deepEqual(z.gestao,[['Mais vitórias',1,0,false,false],['Mais jogos',2,22,true,false],['Mais pontos',3,12,true,false],['Derrotas',4,7,true,false]]);
+assert.deepEqual(z.gestao,[['Mais vitórias',1,0,false,false],['Mais pontos',2,12,true,false],['Mais jogos',3,22,true,false],['Derrotas',4,7,true,false]]);
 assert.deepEqual(z.aluno,z.gestao);
 assert.equal(z.falta[0][4],true);assert.equal(z.falta[1][1],1);
 assert.deepEqual(z.corrigida.map(x=>[x[0],x[1]]),[['Sem placar',1],['Mais jogos',2]]);
 assert.equal(z.legado,7);assert.deepEqual(z.pts,[4,93,301]);
-console.log('✅ Ranking: vitórias, games em vitórias e derrotas, W.O., super tie-break, etapa/categoria, legado, dados incompletos, correção manual e paridade Gestão/Aluno.');
+console.log('✅ Ranking: vitórias, menos derrotas, games em vitórias e derrotas, W.O., super tie-break, etapa/categoria, legado, dados incompletos, correção manual e paridade Gestão/Aluno.');

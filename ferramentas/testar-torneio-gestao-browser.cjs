@@ -56,7 +56,7 @@ let count=0;async function check(n,fn){await fn();count++;console.log('✅ '+n);
    },o);
 
    for(const largura of [320,390]){
-    await check(tema+' '+largura+'px: classificação inteira na tela, sem rolar de lado, com V, G, D, WO e pontos à vista',async()=>{
+    await check(tema+' '+largura+'px: classificação inteira na tela, sem rolar de lado, com V, D, G, WO e pontos à vista',async()=>{
      await g.setViewportSize({width:largura,height:844});await reset();
      const r=await g.evaluate(()=>{
       const cards=[...document.querySelectorAll('#pg-torneio .tg-card')];
@@ -74,8 +74,8 @@ let count=0;async function check(n,fn){await fn();count++;console.log('✅ '+n);
      assert.equal(r.linhas,5);
      assert.ok(r.alturas.every(h=>h>=44&&h<=64),'linhas baixas, mas com toque confortável: '+r.alturas);
      // Vitórias da etapa superam o total acumulado; os placares ausentes são indicados por —.
-     assert.equal(r.textoLinha,'⠿ 1 Jogador Um Sobrenome 🔗 3 — 1 0 10','vitórias prevalecem mesmo com menos pontos');
-     assert.equal(r.cab,'# JOGADOR V G D WO PTS');
+     assert.equal(r.textoLinha,'⠿ 1 Jogador Um Sobrenome 🔗 3 1 — 0 10','vitórias prevalecem mesmo com menos pontos');
+     assert.equal(r.cab,'# JOGADOR V D G WO PTS');
      if(process.env.JV_SHOTS)await g.screenshot({path:path.join(process.env.JV_SHOTS,'gestao-torneio-'+tema+'-'+largura+'.png'),fullPage:true});
     });
    }

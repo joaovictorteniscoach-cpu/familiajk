@@ -2115,7 +2115,7 @@ function esperarAuth(){
       <h2 class="sec-title" id="tor-nome">Torneio</h2>
       <div id="tor-capture">
         <div class="tor-cap-head"><div><b>Academia João Victor Tênis</b><span id="tor-cap-sub">Barragem</span></div><div class="tor-cap-emb">JV</div></div>
-        <div id="tor-stand"></div><p class="tor-regra">Vitórias primeiro, depois games ganhos. Pts acumulados · * parciais · — sem placar · = empate pendente.</p>
+        <div id="tor-stand"></div><p class="tor-regra">Vitórias, menos derrotas, depois games ganhos. Pts acumulados · * parciais · — sem placar · = empate pendente.</p>
       </div>
       <div class="tor-share">
         <button onclick="salvarTorneioImg()">📸 Imagem</button>
@@ -4404,10 +4404,10 @@ function gamesInfoTorAl(p){
 }
 function gamesTextoTorAl(i){return i.completo?String(i.total):i.total?String(i.total)+'*':'—';}
 function rankingDetalhesTorAl(jogs){
-  const ordenados=jogs.map(p=>({p,info:gamesInfoTorAl(p),v:Number(p.v)||0})).sort((a,b)=>b.v-a.v||(Number(a.p.order)||0)-(Number(b.p.order)||0));
+  const ordenados=jogs.map(p=>({p,info:gamesInfoTorAl(p),v:Number(p.v)||0,d:Number(p.d)||0})).sort((a,b)=>b.v-a.v||a.d-b.d||(Number(a.p.order)||0)-(Number(b.p.order)||0));
   const out=[];
   for(let i=0;i<ordenados.length;){
-    let fim=i+1;while(fim<ordenados.length&&ordenados[fim].v===ordenados[i].v)fim++;
+    let fim=i+1;while(fim<ordenados.length&&ordenados[fim].v===ordenados[i].v&&ordenados[fim].d===ordenados[i].d)fim++;
     const bloco=ordenados.slice(i,fim),completo=bloco.every(x=>x.info.completo);
     if(completo)bloco.sort((a,b)=>b.info.total-a.info.total||(Number(a.p.order)||0)-(Number(b.p.order)||0));
     for(let k=0;k<bloco.length;){
@@ -4451,9 +4451,9 @@ function renderTorneioAluno(){
     const rows=ranking.map(({p,pos,info,empatado})=>{
       const rk=empatado?'':pos===1?'r1':pos===2?'r2':pos===3?'r3':'';
       const me=(EU&&EU.codigo&&p.cod&&p.cod===EU.codigo)||(meu&&(p.name||'').toLowerCase()===meu);
-      return '<tr class="'+(me?'me':'')+'"><td class="l"><span class="atg-rank '+rk+'">'+(pos+(empatado?'=':''))+'</span>'+torEscAl(p.name)+(me?' 👈':'')+'</td><td>'+(p.v||0)+'</td><td>'+gamesTextoTorAl(info)+'</td><td>'+(p.d||0)+'</td><td>'+(p.wo||0)+'</td><td class="atg-pts">'+calcPtsTorAl(p)+'</td></tr>';
+      return '<tr class="'+(me?'me':'')+'"><td class="l"><span class="atg-rank '+rk+'">'+(pos+(empatado?'=':''))+'</span>'+torEscAl(p.name)+(me?' 👈':'')+'</td><td>'+(p.v||0)+'</td><td>'+(p.d||0)+'</td><td>'+gamesTextoTorAl(info)+'</td><td>'+(p.wo||0)+'</td><td class="atg-pts">'+calcPtsTorAl(p)+'</td></tr>';
     }).join('');
-    return '<div class="atg-card"><div class="atg-head"><div class="atg-badge">'+g+'</div><div class="atg-title">'+torEscAl((t.nomesGrupos&&t.nomesGrupos[g]&&(''+t.nomesGrupos[g]).trim())||('Grupo '+g))+'</div></div><table class="atg-tbl"><thead><tr><th class="l">Jogador</th><th>V</th><th title="Games ganhos">G</th><th>D</th><th>WO</th><th>Pts</th></tr></thead><tbody>'+rows+'</tbody></table></div>';
+    return '<div class="atg-card"><div class="atg-head"><div class="atg-badge">'+g+'</div><div class="atg-title">'+torEscAl((t.nomesGrupos&&t.nomesGrupos[g]&&(''+t.nomesGrupos[g]).trim())||('Grupo '+g))+'</div></div><table class="atg-tbl"><thead><tr><th class="l">Jogador</th><th>V</th><th>D</th><th title="Games ganhos">G</th><th>WO</th><th>Pts</th></tr></thead><tbody>'+rows+'</tbody></table></div>';
   }).join('');
   checarPremiacaoTor(t,grupos,meu);
 }

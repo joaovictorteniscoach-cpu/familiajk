@@ -265,7 +265,7 @@ function funcionamentoResposta(r){
 }
 function torneioResposta(r){
  const T=pub()&&pub().torneio,E=eu();
- if(/\b(pontuacao|quantos pontos|como funciona|regra)\b/.test(r.t)){responder('No torneio, vitória vale 3 pontos, derrota vale 1 e W.O. vale 3 para quem compareceu (0 para quem faltou). A posição é por vitórias em quadra e depois pelos games ganhos.');return;}
+ if(/\b(pontuacao|quantos pontos|como funciona|regra)\b/.test(r.t)){responder('No torneio, vitória vale 3 pontos, derrota vale 1 e W.O. vale 3 para quem compareceu (0 para quem faltou). A posição é por vitórias em quadra, menos derrotas e depois pelos games ganhos.');return;}
  if(!T||!Array.isArray(T.jogadores)||!T.jogadores.length){responder('Não há torneio em andamento no app.');return;}
  const nome=(T.nome||'Torneio')+(T.etapa?' · etapa '+T.etapa:'');
  const eu_=T.jogadores.find(p=>p.cod&&p.cod===E.codigo)||T.jogadores.find(p=>String(p.name||'').toLowerCase()===String(E.nome||'').toLowerCase());
