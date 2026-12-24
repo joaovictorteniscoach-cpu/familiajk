@@ -3000,6 +3000,7 @@ function marcarSemApp(id,sim){
   toast(sim?(a.nome.split(' ')[0]+' saiu da conta da regra final'):(a.nome.split(' ')[0]+' voltou para a conta'));
 }
 async function aprovarVinculoReq(i){
+  if(!ehDono()||!hasCloud()||!VINC_LIDO)return;
   const r=VINC_REQ_LIST[i];if(!r)return;
   const matches=DB.alunos.filter(x=>String(x.codigo||'')===String(r.codigo||''));
   const al=matches.length===1?matches[0]:null;
@@ -3008,9 +3009,27 @@ async function aprovarVinculoReq(i){
   if(!confirm('Confirme primeiro por um canal externo (ex.: WhatsApp) que '+al.nome+' está solicitando acesso no aparelho …'+fim+'.\n\nJá confirmou a identidade e quer autorizar este aparelho?'))return;
   const val={codigo:String(al.codigo||''),alunoId:al.id,nome:al.nome,ativo:true,ts:Date.now()};
   try{
-    await window.fbDB.ref('jvtenis/'+VINC_KEY+'/'+r.uid).set(val);
-    await window.fbDB.ref('jvtenis/'+VINC_REQ_KEY+'/'+r.uid).remove();
-    VINCULOS[r.uid]=val;VINC_REQ_LIST.splice(i,1);renderVinculos();await doPublish();
+    const db=window.fbDB;
+    const [pedido,anterior]=await Promise.all([
+      db.ref('jvtenis/'+VINC_REQ_KEY+'/'+r.uid).get(),
+      db.ref('jvtenis/'+VINC_KEY+'/'+r.uid).get()
+    ]);
+    const atual=pedido.val(),antes=anterior.val();
+    if(!atual||String(atual.codigo)!==val.codigo||atual.ts!==r.ts||
+       !DB.alunos.includes(al)||String(al.codigo)!==val.codigo){
+      toast('O pedido mudou. Atualize a lista e confira novamente.');return;
+    }
+    if(antes&&antes.ativo===true&&(antes.alunoId!==al.id||String(antes.codigo)!==val.codigo)){
+      toast('Aparelho já vinculado a outro cadastro. Confira antes de revogar.');return;
+    }
+    const updates={[VINC_KEY+'/'+r.uid]:val,[VINC_REQ_KEY+'/'+r.uid]:null};
+    // Evita reabrir um bloco antigo durante uma reativação.
+    if(!antes||antes.ativo!==true)updates[PRIV_KEY+'/'+r.uid]=null;
+    await db.ref('jvtenis').update(updates);
+    VINCULOS[r.uid]=val;
+    VINC_REQ_LIST=VINC_REQ_LIST.filter(p=>p.uid!==r.uid||p.ts!==r.ts);
+    renderVinculos();
+    if(!await doPublish()){toast('Aparelho autorizado. Falta sincronizar os dados.');return;}
     toast('🔐 Aparelho autorizado para '+al.nome);
   }catch(e){toast('Não consegui autorizar agora');}
 }
@@ -3227,6 +3246,7 @@ async function doPublish(){
       mini.status_quadra=statusQuadraValor();
       await window.fbDB.ref('jvtenis/precos_publicos').set(mini);
     }catch(e){}
+    return true;
   }catch(e){/* melhor esforço */}
 }
 /* Importa agendamentos feitos pelos alunos no App do Aluno (fila push do Firebase) */
@@ -14871,54 +14891,26 @@ function renderCadastros(){
     const c=CADASTROS[k]||{},keyJs=argJs(k);
     return '<div class="mov"><div class="mov-l"><b>'+vincEsc(c.nome||'—')+'</b><span>'+cadastroContato(c)+'</span></div>'
       +'<div style="display:flex;gap:6px">'
-      +'<button class="btn btn-clay" style="padding:6px 10px;font-size:11.5px" onclick="aprovarCadastro(\''+keyJs+'\')">✓ Aprovar acesso</button>'
+      +'<button class="btn btn-clay" style="padding:6px 10px;font-size:11.5px" onclick="aprovarCadastro(\''+keyJs+'\')">✓ Criar cadastro</button>'
       +'<button class="btn btn-ghost" style="padding:6px 10px;font-size:11.5px" onclick="descartarCadastro(\''+keyJs+'\')">✕</button>'
       +'</div></div>';
   }).join('');
   if(typeof updatePedBadge==='function')updatePedBadge();
 }
-async function uidCadastroLivre(uid){
-  uid=String(uid||'');
-  if(!/^[A-Za-z0-9]{20,128}$/.test(uid))return false;
-  if(typeof UID_DONO!=='undefined'&&uid===UID_DONO)return false;
-  try{await carregarVinculos(true);}catch(e){}
-  if(!VINC_LIDO)return false;                       // sem ler a nuvem, não dá para saber: não liga
-  const v=VINCULOS[uid];
-  return !(v&&v.ativo===true);
-}
 async function aprovarCadastro(key){
+  if(!ehDono())return;
   const c=CADASTROS[key];if(!c)return;
   let cod;do{cod=genCode();}while(DB.alunos.some(x=>x.codigo===cod));
   const id='a'+Date.now();
   const aluno={id:id,nome:String(c.nome||'Novo aluno').slice(0,120),tel:String(c.tel||'').replace(/\D/g,'').slice(0,13),email:String(c.email||'').slice(0,160),tipo:'Particular',plano:0,mensalidade:0,creditos:0,repos:0,locCred:0,status:'pendente',diaVenc:10,codigo:cod,valorAula:160,cardLink:'',mfitLink:''};
   DB.alunos.push(aluno);
-  let auto=false;
-  /* O uid vem escrito pelo próprio cadastro, e a regra de fila_cadastros não
-     confere se é o aparelho de quem mandou. Antes de ligar, conferir: tem cara
-     de uid do Firebase, não é o do dono e não está ligado a outro aluno.
-     Fora disso o aluno é criado do mesmo jeito, só que sem acesso automático:
-     o aparelho pede aprovação quando abrir o app. */
-  const uidOk=hasCloud()&&await uidCadastroLivre(c.uid);
-  if(hasCloud()&&c.uid&&!uidOk)console.warn('cadastro: uid recusado para vínculo automático');
-  if(uidOk){
-    try{
-      const link={codigo:cod,alunoId:id,nome:aluno.nome,ativo:true,ts:Date.now()};
-      await window.fbDB.ref('jvtenis/'+VINC_KEY+'/'+c.uid).set(link);
-      VINCULOS[c.uid]=link;
-      auto=true;
-    }catch(e){console.warn('cadastro criado, vínculo automático pendente',e);}
-  }
+  // O UID informado no cadastro não comprova posse do aparelho. A autorização é separada.
   if(hasCloud())try{await window.fbDB.ref('jvtenis/fila_cadastros/'+key).remove();}catch(e){}
   delete CADASTROS[key];
   logAct('Cadastro aprovado (app/site): '+aluno.nome);
   persist();renderAll();renderCadastros();
   if(typeof renderPedList==='function')renderPedList();
-  if(auto){
-    try{await doPublish();}catch(e){console.warn('publicação após cadastro pendente',e);}
-    toast('✓ '+aluno.nome+' criado e acesso liberado automaticamente');
-  }else{
-    toast('✓ Aluno criado. Código de acesso: '+cod);
-  }
+  toast('Cadastro criado. Código: '+cod+'. Confirme o aparelho na lista de acessos.');
 }
 async function descartarCadastro(key){
   if(!confirm('Descartar este pedido de cadastro?'))return;

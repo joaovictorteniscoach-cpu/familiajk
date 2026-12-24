@@ -1734,6 +1734,26 @@ const firebaseConfig = {
    "monitorando" no painel antes de ligar a exigência. A mesma chave vai nos
    dois apps (app-aluno e app-gestao). */
 const APPCHECK_SITE_KEY='';
+/* Ensaio opcional no domínio cadastrado. Não persiste a opção nem o token.
+   Sem o parâmetro, a integração permanece como estava. */
+function ensaioAppCheck(){
+  return typeof location!=='undefined'&&location.origin==='https://joaovictorteniscoach-cpu.github.io'&&
+    new URLSearchParams(location.search).get('appcheck')==='monitor';
+}
+function chaveAppCheck(){
+  return APPCHECK_SITE_KEY||(ensaioAppCheck()?'6Lc4COQtAAAAAPxBom1mCThUyvHatiTCF3fTZklQ':'');
+}
+function estadoAppCheck(msg){
+  if(!ensaioAppCheck())return;
+  if(!document.body){document.addEventListener('DOMContentLoaded',()=>estadoAppCheck(msg),{once:true});return;}
+  let el=document.getElementById('ensaio-appcheck');
+  if(!el){
+    el=document.createElement('button');el.id='ensaio-appcheck';el.type='button';
+    el.style.cssText='position:fixed;top:48px;left:5%;width:90%;padding:12px;background:#123b33;color:white;z-index:2147483647;border-radius:10px';
+    el.onclick=()=>el.remove();document.body.appendChild(el);
+  }
+  el.textContent='App Check · '+msg+' · fechar';
+}
 /* Voz do João no assistente (17/12): endereço do servidor da voz
    (servidor-voz/, passo a passo em ferramentas/VOZ-DO-JOAO.md). Não é segredo:
    a chave da ElevenLabs fica só no servidor. Vazio = desligado, o assistente
@@ -1741,11 +1761,19 @@ const APPCHECK_SITE_KEY='';
 var VOZ_PROFESSOR_URL='';
 var _appsAppCheckLigados=new WeakSet();
 function ligarAppCheck(app){
-  if(!APPCHECK_SITE_KEY||typeof firebase==='undefined'||!firebase.appCheck)return false;
+  if(!chaveAppCheck()||typeof firebase==='undefined'||!firebase.appCheck)return false;
   try{
     const alvo=app||firebase.app();
     if(_appsAppCheckLigados.has(alvo))return true;
-    firebase.appCheck(alvo).activate(APPCHECK_SITE_KEY,true);
+    const service=firebase.appCheck(alvo);
+    service.activate(chaveAppCheck(),true);
+    if(ensaioAppCheck()&&alvo.name==='[DEFAULT]'){
+      estadoAppCheck('verificando');
+      Promise.resolve().then(()=>service.getToken(false)).then(
+        res=>estadoAppCheck(res&&res.token?'token recebido':'sem token'),
+        ()=>estadoAppCheck('falha ao obter token')
+      );
+    }
     _appsAppCheckLigados.add(alvo);
     return true;
   }catch(e){console.warn('App Check não iniciou; confira a configuração no Firebase.',e);return false;}
@@ -1753,10 +1781,11 @@ function ligarAppCheck(app){
 /* O SDK do App Check (23 KB) só é baixado quando a chave existe (13/11, peso dos
    apps). Com a chave preenchida, ele carrega aqui e liga sozinho. */
 function carregarAppCheckDepois(app){
-  if(!APPCHECK_SITE_KEY||typeof document==='undefined'||typeof firebase==='undefined'||firebase.appCheck)return;
+  if(!chaveAppCheck()||typeof document==='undefined'||typeof firebase==='undefined'||firebase.appCheck)return;
   if(document.getElementById('sdk-appcheck'))return;
   const s=document.createElement('script');s.id='sdk-appcheck';s.src='lib/firebase-app-check-compat.js';
-  s.onload=()=>ligarAppCheck(app);document.head.appendChild(s);
+  s.onerror=()=>estadoAppCheck('SDK indisponível');
+  s.onload=()=>{if(!ligarAppCheck(app))estadoAppCheck('falha ao iniciar');};document.head.appendChild(s);
 }
 function iniciarFirebase(){
   try{

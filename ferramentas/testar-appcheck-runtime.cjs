@@ -27,6 +27,14 @@ for(const file of ['app-gestao/index.html','app-aluno/index.html']){
  assert.equal(t.calls.length,1);assert.equal(t.calls[0].app,t.defaultApp);assert.equal(t.calls[0].refresh,true);
  assert.equal(t.ctx.iniciarFirebase(),true);assert.equal(t.calls.length,1);checks++;
  t=contexto(src,'site-key-ficticia',true);assert.equal(t.ctx.iniciarFirebase(),true);assert.equal(t.calls.length,1);checks++;
+ const teste=contexto(src,'');
+ teste.ctx.URLSearchParams=URLSearchParams;
+ teste.ctx.location={origin:'https://exemplo.invalid',search:'?appcheck=monitor'};
+ assert.equal(teste.ctx.chaveAppCheck(),'');checks++;
+ teste.ctx.location.origin='https://joaovictorteniscoach-cpu.github.io';
+ assert.match(teste.ctx.chaveAppCheck(),/^6[\w-]{39}$/);checks++;
+ teste.ctx.location.search='';
+ assert.equal(teste.ctx.chaveAppCheck(),'');checks++;
  const outro={name:'teste'};assert.equal(t.ctx.ligarAppCheck(outro),true);
  assert.equal(t.calls.length,2);assert.equal(t.calls[1].app,outro);
  assert.equal(t.ctx.ligarAppCheck(outro),true);assert.equal(t.calls.length,2);checks++;
