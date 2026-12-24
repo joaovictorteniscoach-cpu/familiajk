@@ -14,6 +14,29 @@ Sem nomes reais de alunos ou de familiares aqui (o repositório é público).
 
 ---
 
+## 2026-12-22 · Claude: Escritório JV dentro do Claude (fora deste repositório)
+
+O João pediu os agentes do Escritório com a inteligência do Claude, sem sair do escritório e
+sem gastar além da assinatura do app Claude (a assinatura não paga a API). Feito como uma
+página privada dele no claude.ai (artifact "Escritório JV", só ele abre): cada etapa dos
+agentes chama o Claude pela capacidade `sample` da página, que usa a assinatura de quem abre.
+Nenhum arquivo deste repositório mudou; este registro é só para o contrato abaixo.
+
+- Mesmos 5 agentes (Gestor, Financeiro, Marketing, Atendimento, Treinos), Gestor escolhe a
+  equipe, etapas em sequência (plano → contribuições → entrega). Painel ao vivo, ditado e
+  leitura em voz, histórico guardado no banco da página, só na conta dele.
+- **Lê o mesmo resumo** do botão "Copiar resumo" da Gestão (aba Dados da página), com a mesma
+  validação estrita do `src/academia.mjs` do escritório do ChatGPT. **Contrato:** mudar campo
+  do JSON `jv-escritorio-resumo` exige mudar os dois leitores.
+- Caixa de aprovação: a entrega final do Gestor/Financeiro/Atendimento pode deixar mensagens
+  de WhatsApp para alunos do resumo (por `ref`); o João revisa e abre no WhatsApp (link
+  `wa.me`); nada é enviado sozinho. Telefones ficam no banco dele e nunca vão para o Claude;
+  mensagem que cite "desconto" é recusada.
+- Pendente (só se o João pedir): o link "Abrir o Escritório" do quadro Escritório JV na Gestão
+  (`ESCRITORIO_URL`) ainda aponta para o escritório do ChatGPT.
+
+---
+
 ## 2026-12-22 · Claude: aluno sem acesso ao app — cópia aberta volta a levar todos
 
 O João: um aluno "não está conseguindo mais acessar o aplicativo… fala que ele não tem acesso
