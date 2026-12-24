@@ -19,7 +19,7 @@ const BOOKKEY='jvtenis-agendamentos';
    É o carimbo da PUBLICAÇÃO, não deste arquivo: os dois apps comparam com o
    mesmo valor na nuvem, então têm de andar iguais mesmo que só um mude.
    Ao publicar, suba os dois — ferramentas/checar-versao.py exige. */
-const VERSAO='2026-12-23-1';
+const VERSAO='2026-12-23-2';
 
 const AVATAR_GESTAO_KEY='jvt-demo-avatar-gestao-v1';
 function carregarAvatarGestao(){
@@ -2775,13 +2775,17 @@ async function carregarVinculos(silent){
       VINCULOS=vs.exists()?(vs.val()||{}):{};
       VINC_LIDO=true;
       const rv=rs.exists()?(rs.val()||{}):{};
-      VINC_REQ_LIST=Object.keys(rv).map(uid=>Object.assign({uid:uid},rv[uid]||{})).sort((x,y)=>(x.ts||0)-(y.ts||0));
+      VINC_REQ_LIST=Object.keys(rv).map(uid=>Object.assign({},rv[uid]||{},{uid:uid})).sort((x,y)=>(x.ts||0)-(y.ts||0));
       return VINCULOS;
-    }catch(e){if(!silent)toast('Não consegui carregar os acessos dos alunos');return VINCULOS;}
+    }catch(e){VINC_LIDO=false;if(!silent)toast('Não consegui carregar os acessos dos alunos');return VINCULOS;}
   })();
   try{return await _vincPromise;}finally{_vincPromise=null;renderVinculos();}
 }
-async function lerVinculosNuvem(){await carregarVinculos(true);return VINCULOS;}
+async function lerVinculosNuvem(){
+  if(!ehDono()||!hasCloud())throw new Error('Sem acesso aos vínculos');
+  const vs=await window.fbDB.ref('jvtenis/'+VINC_KEY).get();
+  return vs.exists()?(vs.val()||{}):{};
+}
 function pedidoConfiavel(p){
   if(!p||!p.uid||!p.codigo)return false;
   const v=VINCULOS[p.uid];
@@ -2946,8 +2950,8 @@ function prontidaoRegraFinal(ativos){
   if(!VINC_LIDO)return '<p class="hint" style="margin-top:10px">Carregando a lista de aparelhos para conferir a regra final…</p>';
   const comAparelho=new Set();
   (ativos||[]).forEach(x=>{
-    const al=DB.alunos.find(a=>a.id===x.v.alunoId)||DB.alunos.find(a=>String(a.codigo||'')===String(x.v.codigo||''));
-    if(al)comAparelho.add(al.id);
+    const matches=DB.alunos.filter(a=>String(a.codigo||'')===String(x.v.codigo||''));
+    if(matches.length===1&&matches[0].id===x.v.alunoId)comAparelho.add(matches[0].id);
   });
   /* Fora da conta: quem não usa o app. Personal, planilha e locação saem
      sozinhos (o João não usa o app com eles); os demais (ex.: ausentes) ele
@@ -2970,8 +2974,9 @@ function prontidaoRegraFinal(ativos){
   }).join('');
   let h='<div style="border:1px solid var(--border);border-radius:12px;padding:10px 11px;margin-top:12px">'
     +'<div style="font-size:12px;font-weight:800;letter-spacing:.4px">🔒 Pronto para a regra final?</div>';
-  if(!sem.length&&!codRuim.length){
-    h+='<p class="hint" style="color:var(--ok);font-weight:700;margin-top:6px">✓ Os '+alunos.length+' alunos ativos têm aparelho aprovado. Pelo lado do app, a regra final (etapa 4) pode ser publicada.</p>';
+  h+='<p class="hint">'+alunos.length+' ativos previstos · '+(alunos.length-sem.length)+' com vínculo · '+sem.length+' sem vínculo · '+VINC_REQ_LIST.length+' pedidos. Confirme o acesso no celular em uso antes de fechar a regra.</p>';
+  if(alunos.length&&!sem.length&&!codRuim.length&&!VINC_REQ_LIST.length){
+    h+='<p class="hint" style="color:var(--ok);font-weight:700;margin-top:6px">✓ Os '+alunos.length+' alunos ativos têm aparelho aprovado. A aprovação por si só não confirma o acesso atual.</p>';
   }else{
     if(sem.length)h+='<p class="hint" style="margin-top:6px"><b>⏳ Faltam '+sem.length+' de '+alunos.length+' alunos ativos</b> com aparelho aprovado. Com a regra final, eles ficariam sem ver horários e sem conseguir agendar. Peça para abrirem o app: o pedido de acesso aparece aqui em cima.</p>'
       +'<details style="margin-top:4px"'+(PR_ABERTO.falta?' open':'')+' ontoggle="PR_ABERTO.falta=this.open"><summary style="cursor:pointer;font-size:12px;font-weight:800;color:var(--muted)">Ver quem falta e convidar ('+sem.filter(a=>a.convidadoEm).length+' já convidado'+(sem.filter(a=>a.convidadoEm).length===1?'':'s')+')</summary><div style="margin-top:6px">'+listaConvite(sem)+'</div></details>';
@@ -2995,16 +3000,36 @@ function marcarSemApp(id,sim){
   toast(sim?(a.nome.split(' ')[0]+' saiu da conta da regra final'):(a.nome.split(' ')[0]+' voltou para a conta'));
 }
 async function aprovarVinculoReq(i){
+  if(!ehDono()||!hasCloud()||!VINC_LIDO)return;
   const r=VINC_REQ_LIST[i];if(!r)return;
-  const al=DB.alunos.find(x=>String(x.codigo||'')===String(r.codigo||''));
-  if(!al){toast('Código não corresponde a nenhum aluno cadastrado');return;}
+  const matches=DB.alunos.filter(x=>String(x.codigo||'')===String(r.codigo||''));
+  const al=matches.length===1?matches[0]:null;
+  if(!al||!/^\d{4}$/.test(String(r.codigo||''))){toast('Código inválido ou ambíguo; confira o cadastro');return;}
   const fim=String(r.uid||'').slice(-7);
   if(!confirm('Confirme primeiro por um canal externo (ex.: WhatsApp) que '+al.nome+' está solicitando acesso no aparelho …'+fim+'.\n\nJá confirmou a identidade e quer autorizar este aparelho?'))return;
   const val={codigo:String(al.codigo||''),alunoId:al.id,nome:al.nome,ativo:true,ts:Date.now()};
   try{
-    await window.fbDB.ref('jvtenis/'+VINC_KEY+'/'+r.uid).set(val);
-    await window.fbDB.ref('jvtenis/'+VINC_REQ_KEY+'/'+r.uid).remove();
-    VINCULOS[r.uid]=val;VINC_REQ_LIST.splice(i,1);renderVinculos();await doPublish();
+    const db=window.fbDB;
+    const [pedido,anterior]=await Promise.all([
+      db.ref('jvtenis/'+VINC_REQ_KEY+'/'+r.uid).get(),
+      db.ref('jvtenis/'+VINC_KEY+'/'+r.uid).get()
+    ]);
+    const atual=pedido.val(),antes=anterior.val();
+    if(!atual||String(atual.codigo)!==val.codigo||atual.ts!==r.ts||
+       !DB.alunos.includes(al)||String(al.codigo)!==val.codigo){
+      toast('O pedido mudou. Atualize a lista e confira novamente.');return;
+    }
+    if(antes&&antes.ativo===true&&(antes.alunoId!==al.id||String(antes.codigo)!==val.codigo)){
+      toast('Aparelho já vinculado a outro cadastro. Confira antes de revogar.');return;
+    }
+    const updates={[VINC_KEY+'/'+r.uid]:val,[VINC_REQ_KEY+'/'+r.uid]:null};
+    // Evita reabrir um bloco antigo durante uma reativação.
+    if(!antes||antes.ativo!==true)updates[PRIV_KEY+'/'+r.uid]=null;
+    await db.ref('jvtenis').update(updates);
+    VINCULOS[r.uid]=val;
+    VINC_REQ_LIST=VINC_REQ_LIST.filter(p=>p.uid!==r.uid||p.ts!==r.ts);
+    renderVinculos();
+    if(!await doPublish()){toast('Aparelho autorizado. Falta sincronizar os dados.');return;}
     toast('🔐 Aparelho autorizado para '+al.nome);
   }catch(e){toast('Não consegui autorizar agora');}
 }
@@ -3055,100 +3080,29 @@ async function publicarSeguro(pub){
     locacaoOnly:pub.locacaoOnly||[],horarioCfg:pub.horarioCfg||{},horarioData:pub.horarioData||{},
     profs:pub.profs||[],grade:gradePublicaSegura(pub.grade)
   };
-  await window.fbDB.ref('jvtenis/'+SECUREPUBKEY).set(JSON.stringify(shared));
-  const tarefas=[];
+  const updates={[SECUREPUBKEY]:JSON.stringify(shared),[PUBKEY]:JSON.stringify(publicacaoLegadaEnxuta(pub))};
   Object.keys(links||{}).forEach(uid=>{
     const lk=links[uid];if(!lk||lk.ativo!==true)return;
-    const base=DB.alunos.find(x=>x.id===lk.alunoId)||DB.alunos.find(x=>String(x.codigo||'')===String(lk.codigo||''));
-    if(!base)return;
-    const code=String(base.codigo||'');
-    const al=(pub.alunos||[]).find(x=>String(x.codigo||'')===code);if(!al)return;
+    const base=DB.alunos.find(x=>x.id===lk.alunoId&&String(x.codigo||'')===String(lk.codigo||''));
+    const code=String(lk.codigo||'');
+    const matches=(pub.alunos||[]).filter(x=>String(x.codigo||'')===code);
+    if(!base||!/^\d{4}$/.test(code)||matches.length!==1){updates[PRIV_KEY+'/'+uid]=null;return;}
+    const al=matches[0];
     const fix=(pub.grade&&pub.grade.fixos||[]).filter(f=>String(f.cod||'')===code);
     const ids=new Set(fix.map(f=>f.id));
     const priv={
       updatedAt:pub.updatedAt,aluno:al,reservasRespostas:(DB.respostasReservas||[]).filter(r=>r.codigo===code).slice(-20),historico:(pub.historico&&pub.historico[code])||[],
       gradeMeu:{fixos:fix,eventos:(pub.grade&&pub.grade.eventos||[]).filter(e=>String(e.cod||'')===code),excecoes:(pub.grade&&pub.grade.excecoes||[]).filter(x=>ids.has(x.fixoId))},
       chuvas:(pub.chuvas||[]).filter(c=>Array.isArray(c.cods)&&c.cods.some(x=>String(x||'')===code)).map(c=>({data:c.data,hora:c.hora,ts:c.ts||0,cods:[code]})),
-      pix:pub.pix||'',pixNome:pub.pixNome||'',pixCidade:pub.pixCidade||'',pixTipo:pub.pixTipo||'celular',cardLink:pub.cardLink||'',torneio:pub.torneio||null
+      pix:pub.pix||'',pixNome:pub.pixNome||'',pixCidade:pub.pixCidade||'',pixTipo:pub.pixTipo||'celular',cardLink:pub.cardLink||'',torneio:pub.torneio?{...pub.torneio,jogadores:pub.torneio.jogadores.map(({name,group,v,d,wo,ptsAcum,order,gamesEtapa,gamesCompletos,cod})=>({name,group,v,d,wo,ptsAcum,order,gamesEtapa,gamesCompletos,...(String(cod||'')===code?{cod:code}:{})}))}:null
     };
-    tarefas.push(window.fbDB.ref('jvtenis/'+PRIV_KEY+'/'+uid).set(JSON.stringify(priv)));
+    updates[PRIV_KEY+'/'+uid]=JSON.stringify(priv);
   });
-  if(tarefas.length)await Promise.all(tarefas);
+  await window.fbDB.ref('jvtenis').update(updates);
 }
-/* Bloco legado (jvtenis-app-aluno): qualquer aparelho que abre o App do Aluno
-   consegue ler, mesmo sem aprovação — a regra de transição só exige login
-   anônimo. Enquanto houver aluno sem aparelho aprovado ele continua existindo,
-   mas só com o necessário para o app funcionar (horários, créditos, plano,
-   situação e valor da mensalidade para pagar). Avaliações, presenças, datas de
-   pagamento e links pessoais saem daqui e seguem só pelo bloco privado de cada
-   aparelho aprovado (alunos_privados/<uid>). Os campos continuam existindo,
-   vazios, para o app antigo não quebrar.
-   Valores também saem: quanto cada aluno paga (mensalidade e valor da aula) só
-   vai no bloco privado. O dia de vencimento fica: sem ele o app travaria o
-   agendamento no dia 10 para quem vence depois. O aparelho ainda não aprovado vê
-   "após aprovação" no lugar do valor (valoresOcultos). A situação (pago ou
-   pendente) fica, porque é ela que libera ou trava o agendamento. */
-function publicacaoLegadaEnxuta(pub,aprovados){
-  const out=Object.assign({},pub);
-  out.alunos=(pub.alunos||[]).map(a=>Object.assign({},a,{
-    ultimoPago:'',cardLink:'',mfitLink:'',avaliacoes:[],evoMes:[],registros:[],
-    mensalidade:null,valorAula:null,pagamentoMensal:null,valoresOcultos:true,
-    familia:a.familia?{papel:a.familia.papel}:null
-  }));
-  out.historico={};
-  /* Só quem ainda espera aprovação (17/12, item crítico da lista do João): o
-     aluno com aparelho aprovado lê tudo pelo bloco privado e sai daqui, com
-     nome, código, saldo e situação. Na grade, as aulas dele viram "ocupado",
-     como na publicação segura. Nenhuma lista de códigos dos aprovados vai junto
-     (revisão do PR #318). Sem a lista de vínculos (aprovados=null) a função
-     monta a cópia inteira, mas o doPublish nem grava nesse caso. */
-  if(aprovados instanceof Set){
-    out.alunos=out.alunos.filter(a=>!aprovados.has(String(a.codigo||'')));
-    const pend=new Set(out.alunos.map(a=>String(a.codigo||'')).filter(Boolean));
-    out.grade=gradeLegadaSoPendentes(pub.grade,pend);
-    out.chuvas=(pub.chuvas||[]).map(c=>Object.assign({},c,{cods:(Array.isArray(c.cods)?c.cods:[]).filter(x=>pend.has(String(x||'')))})).filter(c=>c.cods.length);
-    out.soPendentes=1;
-  }
-  return out;
-}
-/* A grade da publicação segura (sem nome nem código) mais as aulas de quem
-   ainda espera aprovação, do jeito que o app do aluno junta no aparelho
-   aprovado (juntarGradeSegura). */
-function gradeLegadaSoPendentes(g,pend){
-  g=g||{fixos:[],eventos:[],excecoes:[]};
-  const pub=gradePublicaSegura(g);
-  const mf=(g.fixos||[]).filter(f=>pend.has(String(f.cod||''))),me=(g.eventos||[]).filter(e=>pend.has(String(e.cod||'')));
-  const idsF=new Set(mf.map(x=>x.id)),idsE=new Set(me.map(x=>x.id));
-  return {fixos:pub.fixos.filter(x=>!idsF.has(x.id)).concat(mf),eventos:pub.eventos.filter(x=>!idsE.has(x.id)).concat(me),excecoes:pub.excecoes,duracoes:pub.duracoes};
-}
-/* Uma vez por abertura: a Gestão não leu a lista de aparelhos aprovados e
-   não atualizou a cópia de quem espera aprovação. */
-let _legadoAdiadoAvisado=false;
-/* Cópia aberta só com quem espera aprovação: DESLIGADA em 22/12. Ligada em 17/12,
-   um aluno que usava o app ficou sem acesso e sem pedido de aparelho para o João
-   aprovar: o sistema via um aparelho aprovado no nome dele, mas o celular que ele
-   usa não abria pelo caminho seguro, e antes ainda abria pela cópia aberta.
-   Com false, a cópia volta a levar todos (sem valores, como até 17/12). Só religar
-   junto com a regra final (etapa 4), quando todo aluno ativo tiver aparelho
-   aprovado e funcionando (caixa "Pronto para a regra final?"). */
-let LEGADO_SO_PENDENTES=false;
-function avisarLegadoAdiado(){
-  console.warn('Cópia de quem espera aprovação não atualizada: lista de aparelhos não lida');
-  if(_legadoAdiadoAvisado)return;_legadoAdiadoAvisado=true;
-  try{toast('Não consegui ler os aparelhos aprovados: quem espera aprovação vê os dados de antes até a próxima publicação.');}catch(e){}
-}
-/* Códigos dos alunos com aparelho aprovado; null se os vínculos não foram lidos.
-   Vínculo revogado (ativo:false) não conta: sem outro aparelho aprovado, o aluno
-   volta a ser "espera aprovação", como antes desta mudança. */
-function codigosComAppAprovado(links){
-  if(!links||typeof links!=='object')return null;
-  const s=new Set();
-  Object.keys(links||{}).forEach(uid=>{
-    const lk=links[uid];if(!lk||lk.ativo!==true)return;
-    const base=DB.alunos.find(x=>x.id===lk.alunoId)||DB.alunos.find(x=>String(x.codigo||'')===String(lk.codigo||''));
-    if(base&&base.codigo)s.add(String(base.codigo));
-  });
-  return s;
+// Compatibilidade com instalações antigas. Nenhum cadastro, código ou saldo.
+function publicacaoLegadaEnxuta(pub){
+  return {updatedAt:pub.updatedAt,soPendentes:1,alunos:[],historico:{},chuvas:[],grade:gradePublicaSegura(pub.grade)};
 }
 /* inativo: só quem o João marcou como inativo (arquivado===true). Quem só
    joga torneio ou só aluga a quadra fica sem plano e sem mensalidade, e
@@ -3283,16 +3237,7 @@ async function doPublish(){
       if(!c||!c.data||!c.hora||c.data<dKey(hoje)||c.data>dKey(lim))return;
       pub.grade.eventos.push({id:'k'+c.data+c.hora,data:c.data,hora:c.hora,tipo:'bloqueio'});
     });
-    if(LEGADO_SO_PENDENTES){
-      /* Lista de aparelhos lida agora, direto da nuvem (não a guardada): se a
-         leitura falhar, a cópia aberta fica como estava, em vez de voltar a
-         levar todos os alunos (revisão do PR #318). */
-      let aprovados=null;
-      try{const vs=await window.fbDB.ref('jvtenis/'+VINC_KEY).get();aprovados=codigosComAppAprovado(vs.exists()?(vs.val()||{}):{});}catch(e){}
-      if(aprovados)await cloudSet(PUBKEY,JSON.stringify(publicacaoLegadaEnxuta(pub,aprovados)));   // só quem espera aprovação
-      else avisarLegadoAdiado();
-    }else await cloudSet(PUBKEY,JSON.stringify(publicacaoLegadaEnxuta(pub)));   // cópia com todos, como até 17/12 (LEGADO_SO_PENDENTES desligado)
-    try{await publicarSeguro(pub);}catch(e){console.warn('Publicação segura pendente:',e);}
+    try{await publicarSeguro(pub);}catch(e){toast('Publicação dos alunos pendente. Confira a conexão e os aparelhos antes de tentar novamente.');return;}
     // Nó público mínimo: só os três preços de grupo, que é tudo o que o site
     // do jvtenis.com.br precisa. Sem ele, o site teria que ler a publicação
     // inteira — e aí os dados dos alunos precisariam ficar abertos a todos.
@@ -3301,6 +3246,7 @@ async function doPublish(){
       mini.status_quadra=statusQuadraValor();
       await window.fbDB.ref('jvtenis/precos_publicos').set(mini);
     }catch(e){}
+    return true;
   }catch(e){/* melhor esforço */}
 }
 /* Importa agendamentos feitos pelos alunos no App do Aluno (fila push do Firebase) */
@@ -14945,54 +14891,26 @@ function renderCadastros(){
     const c=CADASTROS[k]||{},keyJs=argJs(k);
     return '<div class="mov"><div class="mov-l"><b>'+vincEsc(c.nome||'—')+'</b><span>'+cadastroContato(c)+'</span></div>'
       +'<div style="display:flex;gap:6px">'
-      +'<button class="btn btn-clay" style="padding:6px 10px;font-size:11.5px" onclick="aprovarCadastro(\''+keyJs+'\')">✓ Aprovar acesso</button>'
+      +'<button class="btn btn-clay" style="padding:6px 10px;font-size:11.5px" onclick="aprovarCadastro(\''+keyJs+'\')">✓ Criar cadastro</button>'
       +'<button class="btn btn-ghost" style="padding:6px 10px;font-size:11.5px" onclick="descartarCadastro(\''+keyJs+'\')">✕</button>'
       +'</div></div>';
   }).join('');
   if(typeof updatePedBadge==='function')updatePedBadge();
 }
-async function uidCadastroLivre(uid){
-  uid=String(uid||'');
-  if(!/^[A-Za-z0-9]{20,128}$/.test(uid))return false;
-  if(typeof UID_DONO!=='undefined'&&uid===UID_DONO)return false;
-  try{await carregarVinculos(true);}catch(e){}
-  if(!VINC_LIDO)return false;                       // sem ler a nuvem, não dá para saber: não liga
-  const v=VINCULOS[uid];
-  return !(v&&v.ativo===true);
-}
 async function aprovarCadastro(key){
+  if(!ehDono())return;
   const c=CADASTROS[key];if(!c)return;
   let cod;do{cod=genCode();}while(DB.alunos.some(x=>x.codigo===cod));
   const id='a'+Date.now();
   const aluno={id:id,nome:String(c.nome||'Novo aluno').slice(0,120),tel:String(c.tel||'').replace(/\D/g,'').slice(0,13),email:String(c.email||'').slice(0,160),tipo:'Particular',plano:0,mensalidade:0,creditos:0,repos:0,locCred:0,status:'pendente',diaVenc:10,codigo:cod,valorAula:160,cardLink:'',mfitLink:''};
   DB.alunos.push(aluno);
-  let auto=false;
-  /* O uid vem escrito pelo próprio cadastro, e a regra de fila_cadastros não
-     confere se é o aparelho de quem mandou. Antes de ligar, conferir: tem cara
-     de uid do Firebase, não é o do dono e não está ligado a outro aluno.
-     Fora disso o aluno é criado do mesmo jeito, só que sem acesso automático:
-     o aparelho pede aprovação quando abrir o app. */
-  const uidOk=hasCloud()&&await uidCadastroLivre(c.uid);
-  if(hasCloud()&&c.uid&&!uidOk)console.warn('cadastro: uid recusado para vínculo automático');
-  if(uidOk){
-    try{
-      const link={codigo:cod,alunoId:id,nome:aluno.nome,ativo:true,ts:Date.now()};
-      await window.fbDB.ref('jvtenis/'+VINC_KEY+'/'+c.uid).set(link);
-      VINCULOS[c.uid]=link;
-      auto=true;
-    }catch(e){console.warn('cadastro criado, vínculo automático pendente',e);}
-  }
+  // O UID informado no cadastro não comprova posse do aparelho. A autorização é separada.
   if(hasCloud())try{await window.fbDB.ref('jvtenis/fila_cadastros/'+key).remove();}catch(e){}
   delete CADASTROS[key];
   logAct('Cadastro aprovado (app/site): '+aluno.nome);
   persist();renderAll();renderCadastros();
   if(typeof renderPedList==='function')renderPedList();
-  if(auto){
-    try{await doPublish();}catch(e){console.warn('publicação após cadastro pendente',e);}
-    toast('✓ '+aluno.nome+' criado e acesso liberado automaticamente');
-  }else{
-    toast('✓ Aluno criado. Código de acesso: '+cod);
-  }
+  toast('Cadastro criado. Código: '+cod+'. Confirme o aparelho na lista de acessos.');
 }
 async function descartarCadastro(key){
   if(!confirm('Descartar este pedido de cadastro?'))return;

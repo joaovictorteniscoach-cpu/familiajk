@@ -1701,15 +1701,15 @@ html body:not(#jv) #pedir-box .btn-ghost{background:#F3EDE2!important;border:1px
 .login .login-sub{opacity:1}
 .login-priv{color:rgba(250,247,242,.8)}
 </style>
-<link rel="stylesheet" href="lib/visual-premium.css?v=2026-12-23-1">
+<link rel="stylesheet" href="lib/visual-premium.css?v=2026-12-23-2">
 <!-- Tema Saibro (igual ao da Gestão): só as cores, por cima das duas folhas
      acima. Gerado por ferramentas/tema-saibro.py. Quem escolheu "Verde
      clássico" na Gestão deste aparelho (mesma origem) fica sem ele. -->
-<link rel="stylesheet" id="css-tema" href="lib/tema-saibro.css?v=2026-12-23-1">
-<link rel="stylesheet" href="lib/aulas-aluno.css?v=2026-12-23-1">
-<link rel="stylesheet" href="lib/voz-aluno.css?v=2026-12-23-1">
-<link rel="stylesheet" href="lib/visual-sobrio.css?v=2026-12-23-1">
-<link rel="stylesheet" href="lib/letras-maiores.css?v=2026-12-23-1">
+<link rel="stylesheet" id="css-tema" href="lib/tema-saibro.css?v=2026-12-23-2">
+<link rel="stylesheet" href="lib/aulas-aluno.css?v=2026-12-23-2">
+<link rel="stylesheet" href="lib/voz-aluno.css?v=2026-12-23-2">
+<link rel="stylesheet" href="lib/visual-sobrio.css?v=2026-12-23-2">
+<link rel="stylesheet" href="lib/letras-maiores.css?v=2026-12-23-2">
 <script>try{if(localStorage.getItem('jv-tema')==='classico')document.getElementById('css-tema').disabled=true;else document.documentElement.classList.add('tema-saibro');}catch(e){}</script>
 <!-- ================= FIREBASE ================= -->
 <script src="lib/firebase-app-compat.js" onerror="this.onerror=null;document.write('<script src=\'https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js\'><\/script>')"></script>
@@ -1734,6 +1734,26 @@ const firebaseConfig = {
    "monitorando" no painel antes de ligar a exigência. A mesma chave vai nos
    dois apps (app-aluno e app-gestao). */
 const APPCHECK_SITE_KEY='';
+/* Ensaio opcional no domínio cadastrado. Não persiste a opção nem o token.
+   Sem o parâmetro, a integração permanece como estava. */
+function ensaioAppCheck(){
+  return typeof location!=='undefined'&&location.origin==='https://joaovictorteniscoach-cpu.github.io'&&
+    new URLSearchParams(location.search).get('appcheck')==='monitor';
+}
+function chaveAppCheck(){
+  return APPCHECK_SITE_KEY||(ensaioAppCheck()?'6Lc4COQtAAAAAPxBom1mCThUyvHatiTCF3fTZklQ':'');
+}
+function estadoAppCheck(msg){
+  if(!ensaioAppCheck())return;
+  if(!document.body){document.addEventListener('DOMContentLoaded',()=>estadoAppCheck(msg),{once:true});return;}
+  let el=document.getElementById('ensaio-appcheck');
+  if(!el){
+    el=document.createElement('button');el.id='ensaio-appcheck';el.type='button';
+    el.style.cssText='position:fixed;top:48px;left:5%;width:90%;padding:12px;background:#123b33;color:white;z-index:2147483647;border-radius:10px';
+    el.onclick=()=>el.remove();document.body.appendChild(el);
+  }
+  el.textContent='App Check · '+msg+' · fechar';
+}
 /* Voz do João no assistente (17/12): endereço do servidor da voz
    (servidor-voz/, passo a passo em ferramentas/VOZ-DO-JOAO.md). Não é segredo:
    a chave da ElevenLabs fica só no servidor. Vazio = desligado, o assistente
@@ -1741,11 +1761,19 @@ const APPCHECK_SITE_KEY='';
 var VOZ_PROFESSOR_URL='';
 var _appsAppCheckLigados=new WeakSet();
 function ligarAppCheck(app){
-  if(!APPCHECK_SITE_KEY||typeof firebase==='undefined'||!firebase.appCheck)return false;
+  if(!chaveAppCheck()||typeof firebase==='undefined'||!firebase.appCheck)return false;
   try{
     const alvo=app||firebase.app();
     if(_appsAppCheckLigados.has(alvo))return true;
-    firebase.appCheck(alvo).activate(APPCHECK_SITE_KEY,true);
+    const service=firebase.appCheck(alvo);
+    service.activate(chaveAppCheck(),true);
+    if(ensaioAppCheck()&&alvo.name==='[DEFAULT]'){
+      estadoAppCheck('verificando');
+      Promise.resolve().then(()=>service.getToken(false)).then(
+        res=>estadoAppCheck(res&&res.token?'token recebido':'sem token'),
+        ()=>estadoAppCheck('falha ao obter token')
+      );
+    }
     _appsAppCheckLigados.add(alvo);
     return true;
   }catch(e){console.warn('App Check não iniciou; confira a configuração no Firebase.',e);return false;}
@@ -1753,10 +1781,11 @@ function ligarAppCheck(app){
 /* O SDK do App Check (23 KB) só é baixado quando a chave existe (13/11, peso dos
    apps). Com a chave preenchida, ele carrega aqui e liga sozinho. */
 function carregarAppCheckDepois(app){
-  if(!APPCHECK_SITE_KEY||typeof document==='undefined'||typeof firebase==='undefined'||firebase.appCheck)return;
+  if(!chaveAppCheck()||typeof document==='undefined'||typeof firebase==='undefined'||firebase.appCheck)return;
   if(document.getElementById('sdk-appcheck'))return;
   const s=document.createElement('script');s.id='sdk-appcheck';s.src='lib/firebase-app-check-compat.js';
-  s.onload=()=>ligarAppCheck(app);document.head.appendChild(s);
+  s.onerror=()=>estadoAppCheck('SDK indisponível');
+  s.onload=()=>{if(!ligarAppCheck(app))estadoAppCheck('falha ao iniciar');};document.head.appendChild(s);
 }
 function iniciarFirebase(){
   try{
@@ -2233,7 +2262,7 @@ function esperarAuth(){
     <button id="nav-al-torneio" onclick="goAluno('torneio',this)"><span class="ico" aria-hidden="true" data-ic="navtrophy"></span><span class="nav-badge" id="nb-al-torneio"></span>Torneio</button>
     <button id="nav-al-perfil" onclick="goAluno('perfil',this)"><span class="ico" aria-hidden="true" data-ic="navuser"></span>Perfil</button>
   </nav>
-<script src="lib/icones.js?v=2026-12-23-1"></script>
+<script src="lib/icones.js?v=2026-12-23-2"></script>
 </div>
 
 <!-- ASSISTENTE POR VOZ: consultar horário livre, agendar, cancelar, ver aulas (lib/voz-aluno.js) -->
@@ -2476,7 +2505,7 @@ const MYKEY='jvt-aluno-meu';           // código + pedidos pendentes (pessoal, 
    andar iguais: se este ficasse atrás da Gestão, o aluno veria "desatualizado"
    sem estar. Ao publicar, suba os dois (checar-versao.py exige que sejam
    iguais). Aqui o aluno só LÊ: quem grava é a Gestão. */
-const VERSAO='2026-12-23-1';
+const VERSAO='2026-12-23-2';
 const ENDERECO_ATUAL='https://joaovictorteniscoach-cpu.github.io/familiajk/app-aluno/';
 const MESES=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
 const DIAS=['dom','seg','ter','qua','qui','sex','sáb'];
@@ -2594,11 +2623,7 @@ async function atualizarGradeReserva(){
     PUB.reservasRespostas=priv.reservasRespostas||[];
     conferirRespostasReservas();
     PUB.horarioCfg=shared.horarioCfg||{};PUB.horarioData=shared.horarioData||{};
-  }else{
-    const legado=await cloudGet(PUBKEY);if(!legado)throw new Error('agenda indisponível');
-    const pub=JSON.parse(legado);PUB.grade=pub.grade;EU=(pub.alunos||[]).find(x=>String(x.codigo)===String(MEU.codigo))||null;
-    PUB.horarioCfg=pub.horarioCfg||{};PUB.horarioData=pub.horarioData||{};
-  }
+  }else{throw erroNuvem('conexao','agenda indisponível');}
   if(!EU||!PUB.grade)throw new Error('agenda indisponível');
 }
 async function filaPush(cam,obj){
@@ -2898,9 +2923,11 @@ async function init(){
   let local=lsGet(MYKEY);
   if(local){try{MEU=JSON.parse(local);}catch(e){}}
   if(keep&&MEU.codigo){
+    document.getElementById('code-in').value=MEU.codigo;
     await carregarMeuNuvem();
     const ok=await refresh(true);
     if(ok&&EU){show();return;}
+    if(VINCULO_ESTADO==='aprovado-sem-dados')document.getElementById('login-err').textContent='Este aparelho já foi aprovado. Seus dados ainda estão chegando: tente novamente.';
   }
   document.getElementById('login').style.display='flex';
 }
@@ -2980,9 +3007,11 @@ function authUid(){
 let VINCULO_ESTADO='desconhecido';
 async function solicitarVinculo(codigo){
   const uid=authUid();codigo=String(codigo||'');
-  if(!hasCloud()||!uid||codigo.length!==4)return false;
+  if(!hasCloud()||!uid||!/^\d{4}$/.test(codigo))return false;
   try{
-    await window.fbDB.ref('jvtenis/'+VINC_REQ_KEY+'/'+uid).set({uid:uid,codigo:codigo,ts:Date.now()});
+    const timeout={};
+    const result=await comPrazo(window.fbDB.ref('jvtenis/'+VINC_REQ_KEY+'/'+uid).set({uid:uid,codigo:codigo,ts:Date.now()}),PRAZO_NUVEM,timeout);
+    if(result===timeout)return false;
     VINCULO_ESTADO='pendente';return true;
   }catch(e){return false;}
 }
@@ -3000,32 +3029,37 @@ function juntarGradeSegura(publica,minha,codigo){
 async function refreshSeguroRaw(){
   if(!MEU.codigo)return {raw:null,disponivel:false};
   const cacheKey='jvt-pub-cache-seguro-'+MEU.codigo;
-  if(!hasCloud()){
-    const c=lsGet(cacheKey);return {raw:c||null,disponivel:lsGet('jvt-secure-ready')==='1'};
-  }
+  try{localStorage.removeItem(cacheKey);}catch(e){}
+  VINCULO_ESTADO='desconhecido';
+  try{localStorage.removeItem('jvt-pub-cache');}catch(e){}
+  if(!hasCloud())return {raw:null,disponivel:true};
   try{await esperarAuth();}catch(e){}
-  const uid=authUid();if(!uid)return {raw:null,disponivel:false};
+  const uid=authUid();if(!uid)return {raw:null,disponivel:true};
 
   /* O pedido de vínculo não depende da publicação segura já existir.
      Isso evita um impasse na migração: o primeiro aparelho consegue pedir
      autorização mesmo antes da Gestão publicar jvtenis-app-publico. */
-  const link=await cloudGet('jvtenis/'+VINC_KEY+'/'+uid);
+  let link;
+  try{
+    const timeout={};
+    const snap=await comPrazo(window.fbDB.ref('jvtenis/'+VINC_KEY+'/'+uid).get(),PRAZO_NUVEM,timeout);
+    if(snap===timeout)return {raw:null,disponivel:true};
+    link=snap.exists()?snap.val():null;
+  }catch(e){return {raw:null,disponivel:true};}
   const vinculado=!!(link&&link.ativo===true&&String(link.codigo||'')===String(MEU.codigo||''));
-  if(!vinculado)await solicitarVinculo(MEU.codigo);
+  if(!vinculado){
+    VINCULO_ESTADO='sem-vinculo';
+    try{localStorage.removeItem(cacheKey);localStorage.removeItem('jvt-pub-cache');}catch(e){}
+    await solicitarVinculo(MEU.codigo);
+    return {raw:null,disponivel:true,pendente:VINCULO_ESTADO==='pendente'};
+  }
+  VINCULO_ESTADO='aprovado-sem-dados';
 
   const pubRaw=await cloudGet(SECUREPUBKEY);
-  if(!pubRaw){
-    const c=lsGet(cacheKey);
-    /* Mesmo antes da primeira publicação segura, o aluno precisa ver que o
-       aparelho pediu autorização. A transição continua usando o blob legado
-       para não cortar o acesso enquanto o vínculo é aprovado. */
-    return {raw:c||null,disponivel:(!vinculado)||lsGet('jvt-secure-ready')==='1',pendente:!vinculado};
-  }
+  if(!pubRaw)return {raw:null,disponivel:true};
   lsSet('jvt-secure-ready','1');
   try{localStorage.removeItem('jvt-pub-cache');}catch(e){}
   let shared=null;try{shared=JSON.parse(pubRaw);}catch(e){return {raw:null,disponivel:true};}
-  if(!vinculado)return {raw:null,disponivel:true,pendente:true};
-
   const privRaw=await cloudGet('jvtenis/'+PRIV_KEY+'/'+uid);
   if(!privRaw){VINCULO_ESTADO='aprovado-sem-dados';return {raw:null,disponivel:true,pendente:true};}
   let priv=null;try{priv=JSON.parse(privRaw);}catch(e){return {raw:null,disponivel:true};}
@@ -3039,7 +3073,7 @@ async function refreshSeguroRaw(){
   });
   merged.historico[MEU.codigo]=priv.historico||[];
   const raw=JSON.stringify(merged);
-  lsSet(cacheKey,raw);VINCULO_ESTADO='ativo';
+  VINCULO_ESTADO='ativo';
   try{localStorage.removeItem('jvt-pub-cache');}catch(e){}
   try{renovarAvisosNuvem();}catch(e){}
   return {raw:raw,disponivel:true};
@@ -3058,10 +3092,7 @@ async function carregarMeuNuvem(){
      Traz para a chave nova e regrava. Depois que as regras novas entrarem, a
      leitura antiga passa a falhar em silêncio e fica valendo o que está no
      aparelho — que é a cópia principal de qualquer jeito. */
-  if(!raw&&meuKeyAntiga()){
-    try{const velho=await cloudGet(meuKeyAntiga());
-        if(velho){raw=velho;setTimeout(()=>{try{saveMeu();}catch(e){}},400);}}catch(e){}
-  }
+  // Não recuperar pelo código de quatro dígitos: ele não identifica um aparelho autorizado.
   if(raw){try{const c=JSON.parse(raw);if(Array.isArray(c.espera))MEU.espera=c.espera;MEU.pedidos=c.pedidos||MEU.pedidos||[];MEU.cancelados=c.cancelados||MEU.cancelados||[];MEU.confirmadas=c.confirmadas||MEU.confirmadas||[];if(c.termoAceitoVer!==undefined)MEU.termoAceitoVer=c.termoAceitoVer;if(c.termoAceitoEm!==undefined)MEU.termoAceitoEm=c.termoAceitoEm;if(c.renovouMes!==undefined)MEU.renovouMes=c.renovouMes;if(c.feriadoOk!==undefined)MEU.feriadoOk=c.feriadoOk;if(c.pagoAviso!==undefined)MEU.pagoAviso=c.pagoAviso;}catch(e){}}
 }
 async function saveMeu(){
@@ -3110,16 +3141,14 @@ function limparCancelados(){
   MEU.cancelados=fica;return true;
 }
 async function refresh(silent){
-  let raw=null;
   const seg=await refreshSeguroRaw();
-  if(seg.raw)raw=seg.raw;
-  else if(seg.disponivel){
-    if(hasCloud())raw=await cloudGet(PUBKEY);
-    if(raw&&seg.pendente&&!silent)toast('🔐 Este aparelho aguarda autorização do João');
-  }else{
-    if(hasCloud())raw=await cloudGet(PUBKEY);
-    if(raw)lsSet('jvt-pub-cache',raw);
-    else{raw=lsGet('jvt-pub-cache');if(raw&&!silent)toast('Mostrando últimos dados salvos');}
+  const raw=seg.raw;
+  if(!raw&&(VINCULO_ESTADO==='pendente'||VINCULO_ESTADO==='sem-vinculo')){
+    EU=null;PUB=null;
+    document.getElementById('app').style.display='none';
+    document.getElementById('login').style.display='flex';
+    document.getElementById('code-in').value=MEU.codigo||'';
+    document.getElementById('login-err').textContent=VINCULO_ESTADO==='pendente'?'Acesso solicitado. Aguarde o João aprovar este aparelho e tente novamente em instantes.':'Não foi possível enviar a solicitação. Tente novamente ou fale com o João.';
   }
   if(!raw){
     if(!silent)toast(VINCULO_ESTADO==='pendente'
@@ -3170,14 +3199,14 @@ function confirmadoNaGrade(p){
 async function entrar(){
   const c=document.getElementById('code-in').value.trim();
   const err=document.getElementById('login-err');
-  if(c.length!==4){err.textContent='Digite os 4 números do código.';return;}
+  if(!/^\d{4}$/.test(c)){err.textContent='Digite os 4 números do código.';return;}
   err.textContent='Verificando…';
   MEU.codigo=c;
   await carregarMeuNuvem();
   const ok=await refresh(true);
   if(!ok){
-    if(VINCULO_ESTADO==='pendente'||VINCULO_ESTADO==='aprovado-sem-dados'){
-      err.textContent='Acesso solicitado. Aguarde o João aprovar este aparelho e tente novamente em instantes.';
+    if(VINCULO_ESTADO==='pendente'||VINCULO_ESTADO==='aprovado-sem-dados'||VINCULO_ESTADO==='sem-vinculo'){
+      err.textContent=VINCULO_ESTADO==='pendente'?'Acesso solicitado. Aguarde o João aprovar este aparelho e tente novamente em instantes.':VINCULO_ESTADO==='sem-vinculo'?'Não foi possível enviar a solicitação. Tente novamente ou fale com o João.':'Este aparelho já foi aprovado. Seus dados ainda estão chegando: tente de novo em instantes ou fale com o João.';
       return;
     }
     err.textContent='Não consegui acessar os dados. Verifique sua internet.';MEU.codigo=null;return;
@@ -6174,7 +6203,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)carregarSt
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)checarLiberacao();});
 
 // PWA: registra o service worker (permite instalar e abrir offline)
-if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw-aluno.js?v=2026-12-23-1').catch(function(){});});}
+if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw-aluno.js?v=2026-12-23-2').catch(function(){});});}
 window.addEventListener('load',function(){setTimeout(iniciarCadastroNovo,650);});
 
 // espera o Firebase ficar pronto (até ~6s) antes de iniciar; nunca trava
@@ -6183,6 +6212,6 @@ window.addEventListener('load',function(){setTimeout(iniciarCadastroNovo,650);})
   setTimeout(()=>esperarEIniciar(t+1),150);
 })(0);
 </script>
-<script src="lib/voz-aluno.js?v=2026-12-23-1"></script>
+<script src="lib/voz-aluno.js?v=2026-12-23-2"></script>
 </body>
 </html>
