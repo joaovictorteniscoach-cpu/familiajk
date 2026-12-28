@@ -3748,3 +3748,17 @@ e masculina para mim".
 - Testes (vozes fictícias de Windows, iPhone, Android, sem português e sem voz;
   trocar quem usa): 19 casos; saudação, assistente, nuvem, contas ligadas,
   aparelho novo, sincronização do CI; base da família idêntica à anterior.
+
+---
+
+## 2026-12-28 · Snoop: sincronização automática da Gestão (candidato à publicação)
+
+Base main f48225a; branch snoop/sincronizacao-automatica-20261228.
+A última base confirmada passa a ficar guardada no próprio aparelho. Ao reconectar,
+o app compara alterações com essa base, guarda ambas as versões e conserva as
+alterações independentes (por exemplo, inativação e presença de outro aluno).
+Carimbo sozinho não substitui conteúdo. Operações financeiras/agenda concorrentes
+ou dados sem origem segura ficam protegidos; aviso no selo, sem janela repetitiva.
+Não altera saldos por cálculo nem regras Firebase. Recuperação explícita continua
+disponível. Testes sintéticos específicos e CI obrigatório antes de publicar.
+Versão publicada: pendente de validação e integração.

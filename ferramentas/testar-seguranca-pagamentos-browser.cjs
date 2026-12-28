@@ -243,6 +243,8 @@ async function shot(p,theme,key,locator){
     assert.equal(await p2.evaluate(()=>DB.alunos[0].mensalidade),700);
     assert.equal(await p2.evaluate(()=>JSON.parse(lsGet(KEY)).alunos[0].mensalidade),700);
     assert.equal(await p2.evaluate(()=>window.testPublications||0),0);
+    assert.equal(await p2.locator('#ov-conflito-nuvem').isVisible(),false);
+    await p2.evaluate(()=>abrirConflitoNuvem());
     assert.match(await p2.locator('#pd-diferencas').textContent(),/700.*800/);
     await contrast(p2,'#ov-conflito-nuvem *');for(const w of [320,390,1280])await fit(p2,w);await fit(p2,390);
     await shot(p2,theme,'conflito','#ov-conflito-nuvem .modal');
