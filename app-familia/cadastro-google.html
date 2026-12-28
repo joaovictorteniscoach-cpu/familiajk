@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Família JK | Cadastro individual</title>
+<style>body{font:16px system-ui;background:#11140f;color:#f4efde;max-width:500px;padding:24px;margin:auto}main{background:#20261c;border:1px solid #80784b;border-radius:20px;padding:26px}h1{color:#efd36c;font-size:1.9rem}h2{font-size:1.2rem}button{width:100%;box-sizing:border-box;background:#e9cc6e;color:#171b10;font:600 16px system-ui;border:1px solid #a29968;border-radius:12px;padding:14px;margin:12px 0}button:disabled{opacity:.5}p{line-height:1.5}.note{color:#cfc8ac}</style>
+<script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script></head>
+<body><main><h1>Família JK</h1><h2>Cadastro individual</h2><p>Confirme sua identidade usando a sua própria conta Google. Esta etapa ainda não libera o acesso ao aplicativo.</p><button id="login" disabled>Entrar com Google</button><p id="status" role="status" aria-live="polite" class="note">Preparando o acesso seguro…</p><p class="note">Não é necessário informar senha nesta página. Nenhuma informação financeira é consultada nem alterada. Se a janela não abrir, acesse este mesmo endereço no Safari.</p></main>
+<script>
+'use strict';
+document.addEventListener('DOMContentLoaded',async()=>{
+const button=document.getElementById('login'), status=document.getElementById('status'), say=(s)=>status.textContent=s;let auth=null,busy=false;
+try { auth=firebase.initializeApp({apiKey:'AIzaSyC18RIxDFSUm99nVDHhZtyzNaDKuAyVjKM',authDomain:'familia-jk-gestao.firebaseapp.com',projectId:'familia-jk-gestao',appId:'1:260742761514:web:21d5dff9eaea4b23de4753'},'jkEnrollment').auth(); await auth.setPersistence(firebase.auth.Auth.Persistence.NONE); button.disabled=false; say('Tudo pronto. Confirme sua conta Google.'); }
+catch {say('Não foi possível preparar o login. Recarregue no Safari ou Chrome.'); return;}
+button.addEventListener('click',async()=>{
+if(busy||!auth)return;busy=true;button.disabled=true;
+try {const provider=new firebase.auth.GoogleAuthProvider();provider.setCustomParameters({prompt:'select_account'});const r=await auth.signInWithPopup(provider);if(!r||!r.user)throw Error('invalid');const t=await r.user.getIdTokenResult(),c=t.claims;
+if(r.user.emailVerified!==true||c.email_verified!==true||c.sub!==r.user.uid||c.aud!=='familia-jk-gestao'||c.iss!=='https://securetoken.google.com/familia-jk-gestao'||c.firebase?.sign_in_provider!=='google.com'||typeof c.email!=='string'||c.email.trim().toLowerCase()!==r.user.email?.trim().toLowerCase())throw Error('invalid');
+say('Identidade Google confirmada. Aguarde a validação do administrador para liberar seu acesso. Nenhuma informação financeira foi consultada.');
+}catch{say('Login não concluído. Confira a sua conta Google e, se necessário, abra este endereço no Safari.');button.disabled=false;}
+finally{try{await auth.signOut();}catch{}busy=false;}
+});
+});
+</script></body></html>
