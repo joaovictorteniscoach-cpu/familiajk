@@ -60,6 +60,7 @@ let count=0;async function check(n,fn){await fn();count++;console.log('✅ '+n);
     guardarMetaProtecao({base:'',nuvem:0});marcarSemNuvem(false);localStorage.removeItem(KEY);
     if(options.auto){
       const original=copy(DB);original.alunos.push({...original.alunos[0],id:'f2',codigo:'8802',nome:'Pessoa fictícia 2'});
+      original.movs.push(...original.movs.filter(m=>m.alunoId==='f1').map(m=>({...m,alunoId:'f2'})));
       const local=copy(original),novo=copy(original);local.alunos[0].arquivado=true;local.savedAt=300;
       novo.alunos[1].creditos--;novo.movs.push({ts:201,alunoId:'f2',campo:'creditos',delta:-1,ref:'aula-teste'});
       novo.presencas.push({k:'aula-teste',alunoId:'f2',tipo:'aula'});novo.savedAt=200;
@@ -123,8 +124,8 @@ let count=0;async function check(n,fn){await fn();count++;console.log('✅ '+n);
    await check(motor+': base confirmada permite juntar inativação e presença de outro aparelho sem selecionar cópias',async()=>{
      await reset({auto:true});await start();await waiting();
      await p.evaluate(()=>{__read.resolve('v2');__read.resolve('blob');});await complete();
-     const estado=await p.evaluate(()=>({inativo:DB.alunos[0].arquivado,credito:DB.alunos[1].creditos,presencas:DB.presencas.length,movs:DB.movs.length,conflito:!!_conflitoNuvem,pendente:cloudPending,escritas:__read.writes}));
-     assert.deepEqual(estado,{inativo:true,credito:2,presencas:1,movs:1,conflito:false,pendente:true,escritas:0});
+     const estado=await p.evaluate(()=>({inativo:DB.alunos[0].arquivado,credito:DB.alunos[1].creditos,presencas:DB.presencas.length,movsIguais:canonDados(DB.movs.slice().sort((a,b)=>canonDados(a).localeCompare(canonDados(b))))===canonDados(JSON.parse(__read.blob).movs.slice().sort((a,b)=>canonDados(a).localeCompare(canonDados(b)))),debitos:DB.movs.filter(m=>m.ref==='aula-teste'&&m.delta===-1).length,conflito:!!_conflitoNuvem,pendente:cloudPending,escritas:__read.writes}));
+     assert.deepEqual(estado,{inativo:true,credito:2,presencas:1,movsIguais:true,debitos:1,conflito:false,pendente:true,escritas:0});
      assert.equal(await p.locator('#ov-conflito-nuvem').isVisible(),false);
    });
    // Reconectar não basta: uma pendência de outra abertura precisa voltar à fila.
