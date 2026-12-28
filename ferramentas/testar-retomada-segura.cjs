@@ -29,7 +29,7 @@ function setup({after=db(2,102),before=db(1,101),backupOK=true,saveOK=true}={}){
     motivoParaPerguntar:(a,b)=>a.alunos<b.alunos||a.lancamentos<b.lancamentos?'encolheu':'',
     assinaturaDados:async()=> 'assinatura',marcasDasPartes:()=>({}),
     v2ref:()=>({get:()=>{leituras++;return leitura;}}),
-    guardarVersoes:async()=>{backups++;return backupOK;},guardarMetaProtecao:()=>{},
+    guardarVersoes:async()=>{backups++;return backupOK;},guardarBaseSincronizacao:async()=>true,guardarMetaProtecao:()=>{},
     setSave:()=>{},renderAll:()=>{},esquecerCachePersonal:()=>{},HIST:{},snapDB:()=>({})});
   vm.runInContext(cl,c);
   return {c,concluir,cont:()=>[leituras,backups,locais],run:()=>vm.runInContext('relerBancoAoRetomar()',c)};

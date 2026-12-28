@@ -19,7 +19,7 @@ const BOOKKEY='jvtenis-agendamentos';
    É o carimbo da PUBLICAÇÃO, não deste arquivo: os dois apps comparam com o
    mesmo valor na nuvem, então têm de andar iguais mesmo que só um mude.
    Ao publicar, suba os dois — ferramentas/checar-versao.py exige. */
-const VERSAO='2026-12-23-1';
+const VERSAO='2026-12-28-1';
 
 const AVATAR_GESTAO_KEY='jvt-avatar-gestao-v1';
 function carregarAvatarGestao(){
@@ -622,6 +622,83 @@ function marcasDasPartes(no){
   for(const nome of ['movs','presencas','lancamentos'])m.linhas[nome]=Object.assign({},no&&no[nome]||{});
   return m;
 }
+/* Sync em três vias: o carimbo do aparelho não prova que o conteúdo é novo.
+   Guardamos a última base confirmada no IndexedDB (por espaço); a cópia
+   local e a versão do servidor são comparadas com essa base, não entre si.
+   Não somamos saldos nem recriamos movimentos. Alterações incompatíveis
+   continuam protegidas e só são apresentadas quando necessário. */
+async function guardarBaseSincronizacao(no,assinatura,chave=KEY){
+  if(!no||!assinatura)return false;
+  try{await idbSet(chave+'__base-sync',JSON.stringify({no,assinatura}));return true;}catch(e){return false;}
+}
+async function lerBaseSincronizacao(checkpoint,chave=KEY){
+  if(!checkpoint)return null;
+  try{
+    const d=JSON.parse(await idbGet(chave+'__base-sync')||'null');
+    return d?.assinatura===checkpoint&&await assinaturaDados(d.no)===checkpoint?d.no:null;
+  }catch(e){return null;}
+}
+function bancoIntegroSync(b){
+  return !!(b&&Array.isArray(b.alunos)&&b.agenda&&!pareceSemente(b.agenda)&&
+    ['movs','presencas','lancamentos'].every(k=>Array.isArray(b[k])));
+}
+function reconciliarBancoSync(base,local,remoto){
+  if(![base,local,remoto].every(bancoIntegroSync))return null;
+  const igual=(a,b)=>conteudoBancoConferivel(a)===conteudoBancoConferivel(b);
+  if(igual(local,remoto)||igual(base,local))return sumiuPresencaComDebito(local,remoto)?null:remoto;
+  if(igual(base,remoto))return sumiuPresencaComDebito(remoto,local)?null:local;
+  // A unidade indivisível de uma alteração financeira é o cadastro, o
+  // extrato, as presenças e a agenda. Só juntamos alterações independentes.
+  const resto=b=>Object.fromEntries(Object.entries(b).filter(([k])=>k!=='alunos'&&k!=='savedAt'));
+  const r0=resto(base),r1=resto(local),r2=resto(remoto);
+  const m1=canonDados(r0)!==canonDados(r1),m2=canonDados(r0)!==canonDados(r2);
+  if(m1&&m2)return null;
+  const index=b=>{
+    const m=new Map();for(const a of b.alunos){if(!a?.id||m.has(a.id))return null;m.set(a.id,a);}return m;
+  };
+  const b=index(base),l=index(local),r=index(remoto);if(!b||!l||!r)return null;
+  const ids=new Set([...b.keys(),...l.keys(),...r.keys()]),out=[],altL=[],altR=[];
+  for(const id of ids){
+    const antes=b.get(id),a=l.get(id),c=r.get(id);
+    const ml=canonDados(antes)!==canonDados(a),mr=canonDados(antes)!==canonDados(c);
+    if(ml)altL.push(id);if(mr)altR.push(id);
+    if(ml&&mr&&canonDados(a)!==canonDados(c))return null;
+    const linha=ml?a:c;if(linha!==undefined)out.push(linha);
+  }
+  // Se ambos mexeram em alunos, não mesclar operações financeiras em
+  // paralelo: somente cadastro independente (inativação sem outras mudanças).
+  const apenasArquivo=(ids,m)=>ids.every(id=>{
+    const a=b.get(id),c=m.get(id);if(!a||!c)return false;
+    const sem=o=>Object.fromEntries(Object.entries(o).filter(([k])=>k!=='arquivado'));
+    if(canonDados(sem(a))!==canonDados(sem(c)))return false;
+    // Um titular/participante do saldo conjunto exige atomicidade.
+    return ![...b.values(),...l.values(),...r.values()].some(x=>
+      Object.values(x.bancosSaldos||{}).some(gr=>x.id===id||(gr.membros||[]).includes(id)));
+  });
+  if(altL.length&&altR.length&&!apenasArquivo(altL,l)&&!apenasArquivo(altR,r))return null;
+  if((m1&&altR.length&&!apenasArquivo(altR,r))||(m2&&altL.length&&!apenasArquivo(altL,l)))return null;
+  // A inativação independente só pode coexistir com alterações no extrato/
+  // presenças de outro aluno, não com mudança da grade, configuração ou caixa.
+  const semLinhas=o=>Object.fromEntries(Object.entries(o).filter(([k])=>!['movs','presencas'].includes(k)));
+  if(m1&&altR.length&&canonDados(semLinhas(r0))!==canonDados(semLinhas(r1)))return null;
+  if(m2&&altL.length&&canonDados(semLinhas(r0))!==canonDados(semLinhas(r2)))return null;
+  const toca=(ids,antes,depois)=>{
+    const conjunto=new Set(ids);
+    for(const k of ['movs','presencas']){
+      const linhas=new Map((antes[k]||[]).map(x=>[CHAVE_LINHA[k](x),x]));
+      for(const x of depois[k]||[]){
+        const y=linhas.get(CHAVE_LINHA[k](x));linhas.delete(CHAVE_LINHA[k](x));
+        if(canonDados(x)!==canonDados(y)&&(conjunto.has(x.alunoId)||!x.alunoId))return true;
+      }
+      for(const x of linhas.values())if(conjunto.has(x.alunoId)||!x.alunoId)return true;
+    }
+    return false;
+  };
+  if(m1&&toca(altR,r0,r1)||m2&&toca(altL,r0,r2))return null;
+  const novo={...(m1?r1:r2),alunos:out,savedAt:Math.max(Number(local.savedAt)||0,Number(remoto.savedAt)||0)};
+  if(sumiuPresencaComDebito(local,novo)||sumiuPresencaComDebito(remoto,novo))return null;
+  return novo;
+}
 function horaProtecao(ts){
   return ts?new Date(ts).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'Ainda não confirmada';
 }
@@ -745,7 +822,8 @@ function registrarConflitoNuvem(no){
   _conflitoNuvem={no,banco};cloudPending=true;marcarSemNuvem(true);
   guardarVersoes(JSON.stringify(DB));
   setSave('⚠ outra sessão alterou os dados','err');
-  if(!document.hidden)abrirConflitoNuvem();
+  // Uma divergência sem base confiável fica guardada e indicada no selo.
+  // A janela de recuperação só abre se o professor tocar em Conferir diferenças.
 }
 function abrirConflitoNuvem(){
   if(!_conflitoNuvem)return;
@@ -788,6 +866,7 @@ async function carregarNuvemConferida(){
     _basePartes=no;_basePartesLida=true;_basePartesAssinatura=assinatura;
     DB=banco;_enviado=enviado;_removidos={movs:{},presencas:{},lancamentos:{}};
     _conflitoNuvem=null;cloudPending=false;marcarSemNuvem(false);_abriuSemConferir=false;
+    await guardarBaseSincronizacao(no,assinatura);
     guardarMetaProtecao({base:_basePartesAssinatura});
     try{HIST.prev=snapDB();}catch(e){}
     closeModal('ov-conflito-nuvem');setSave('✓ versão conferida da nuvem','ok');renderAll();
@@ -856,6 +935,7 @@ async function enviarAparelhoConferido(){
     cloudPending=!aindaIgual||!salvo;
     marcarSemNuvem(cloudPending);
     _conflitoNuvem=null;_abriuSemConferir=false;_nuvemMuda=false;lastCloudError='';
+    await guardarBaseSincronizacao(oficial,assinatura,chave);
     guardarMetaProtecao({base:assinatura,nuvem:Date.now(),savedAt:dados.savedAt});
     closeModal('ov-conflito-nuvem');
     setSave(cloudPending?'⚠ há alterações por conferir no aparelho':'✓ versão do aparelho salva na nuvem',cloudPending?'err':'ok');
@@ -1676,6 +1756,31 @@ async function load(){
     conflitoAoAbrir=localSemBaseConfirmada||!checkpoint||!_basePartesLida||checkpoint!==_basePartesAssinatura;
     chosen=localRaw;rejeitada=null;travadoAoAbrir=conflitoAoAbrir;
   }
+  // Quando existe uma base verificada, resolva a divergência antes de abrir
+  // qualquer aviso. Sem prova de origem, nunca escolha só pela hora do iPhone.
+  let reconciliadoAoAbrir=false;
+  if(localRaw&&partes&&_basePartes){
+    try{
+      const base=checkpoint===_basePartesAssinatura?_basePartes:await lerBaseSincronizacao(checkpoint);
+      const local=JSON.parse(localRaw),remoto=JSON.parse(partes);
+      const b=base&&bancoDasPartes(base);
+      const novo=conteudoBancoConferivel(local)===conteudoBancoConferivel(remoto)?remoto:
+        b&&(pendenteAoAbrir||conteudoBancoConferivel(local)===conteudoBancoConferivel(b))&&reconciliarBancoSync(b,local,remoto);
+      if(novo&&!sumiuPresencaComDebito(local,novo)&&!sumiuPresencaComDebito(remoto,novo)){
+        const json=JSON.stringify(novo);
+        const diferente=conteudoBancoConferivel(local)!==conteudoBancoConferivel(novo);
+        if(!diferente||await guardarDuasCopiasConferidas(KEY,localRaw,partes)){
+          chosen=json;rejeitada=null;travadoAoAbrir=false;conflitoAoAbrir=false;reconciliadoAoAbrir=true;
+          cloudPending=conteudoBancoConferivel(novo)!==conteudoBancoConferivel(remoto);
+          if(lsSet(KEY,json)){
+            marcarSemNuvem(cloudPending);
+            await guardarBaseSincronizacao(_basePartes,_basePartesAssinatura);
+            guardarMetaProtecao({base:_basePartesAssinatura});
+          }else{chosen=localRaw;travadoAoAbrir=true;conflitoAoAbrir=true;reconciliadoAoAbrir=false;cloudPending=true;}
+        }
+      }
+    }catch(e){}
+  }
   /* A cópia mais recente pode ser a MENOR: foi assim que sumiram lançamentos.
      Quando a escolhida tem menos dado que a descartada, ele decide — e até
      decidir o app NÃO grava nada, porque era o persist() automático logo abaixo
@@ -1699,7 +1804,9 @@ async function load(){
     const motivo=motivoParaPerguntar(a,b,chosen===localRaw,semNuvem)
       ||(sumiuPresencaComDebito(rejeitada,chosen)?'presenca':'');
     const desconfiada=(motivo==='semNuvem');
-    if(motivo){
+    if(motivo&&partes&&_basePartes){
+      chosen=localRaw;rejeitada=null;travado=true;conflitoAoAbrir=true;cloudPending=true;
+    }else if(motivo){
       const qualEscolhida=(chosen===cloudRaw)?'nuvem':'aparelho';
       const qualOutra=(chosen===cloudRaw)?'aparelho':'nuvem';
       /* Qual delas recomendar muda conforme o motivo: no caso 1 a maior é a
@@ -1775,7 +1882,10 @@ async function load(){
   if(checarViradaMes())dirty=true;   // só detecta e avisa — a conversão espera você confirmar
   CARREGADO=true;                           // a partir daqui pode gravar
   if(conflitoAoAbrir)registrarConflitoNuvem(_basePartes);
-  else if(_basePartesLida&&!salvouSemNuvem())guardarMetaProtecao({base:_basePartesAssinatura});
+  else if(_basePartesLida&&!salvouSemNuvem()&&!travado){
+    if(_basePartes&&conteudoBancoConferivel(DB)===conteudoBancoConferivel(bancoDasPartes(_basePartes)))await guardarBaseSincronizacao(_basePartes,_basePartesAssinatura);
+    guardarMetaProtecao({base:_basePartesAssinatura});
+  }
   try{pintarModo();}catch(e){}              // diz de quem é o app que abriu
   if(!ehDono()){buscarNomeProf();conferirAcessoProf();}   // e com que nome — ou se nem devia estar aqui
   checarPortaEntrada();                     // e, se ninguém se identificou, para aqui
@@ -1784,7 +1894,11 @@ async function load(){
   if(_semDados){try{telaSemNuvem();}catch(e){}}   // sem dado e sem nuvem: não abre
   else{try{conferirSemente();}catch(e){}}         // agenda com cara de semente: avisa
   if(travado){setSave(_abriuSemConferir?'⚠ abriu sem falar com a nuvem ⓘ':'⚠ confira os dados antes de salvar','err');}
-  else if(dirty||!chosen||pendenteAoAbrir||(nuvemRespondeu&&!cloudRaw&&localRaw)||(localRaw&&cloudRaw&&tsOf(localRaw)!==tsOf(cloudRaw)))persist();else publish();
+  else if(dirty||!chosen||cloudPending||(!reconciliadoAoAbrir&&pendenteAoAbrir)||(nuvemRespondeu&&!cloudRaw&&localRaw))persist();
+  else{
+    if(chosen&&cloudRaw&&conteudoBancoConferivel(chosen)===conteudoBancoConferivel(cloudRaw))lsSet(KEY,JSON.stringify(DB));
+    publish();
+  }
   renderAll();
   try{HIST.prev=snapDB();}catch(e){}
   syncRequests(true);
@@ -2107,6 +2221,7 @@ async function relerBancoAoRetomar(){
       if(!lsSet(chave,JSON.stringify(novo)))return false;
       DB=novo;_basePartes=no;_basePartesAssinatura=assinatura;_enviado=marcas;
       _abriuSemConferir=false;_nuvemMuda=false;lastCloudError='';
+      await guardarBaseSincronizacao(no,assinatura,chave);
       guardarMetaProtecao({base:assinatura});
       try{HIST.prev=snapDB();}catch(e){}
       esquecerCachePersonal();setSave('✓ versão conferida da nuvem','ok');renderAll();
@@ -2150,14 +2265,39 @@ async function subirPartes(){
       if(atual)bancoDasPartes(atual); // nunca gravar sobre uma leitura incompleta
       if(!_basePartesLida){
         const base=metaProtecao().base||'';
-        if(!base||base!==await assinaturaDados(atual)){registrarConflitoNuvem(atual);return null;}
-        await confirmarBasePartes(atual);
+        if(!base||base!==await assinaturaDados(atual)){
+          const ant=await lerBaseSincronizacao(base);
+          if(!ant){registrarConflitoNuvem(atual);return null;}
+          await confirmarBasePartes(ant);
+        }else await confirmarBasePartes(atual);
       }
-      if(canonDados(atual)!==canonDados(_basePartes)){registrarConflitoNuvem(atual);return null;}
+      if(canonDados(atual)!==canonDados(_basePartes)){
+        const chave=KEY,raiz=RAIZ,base=_basePartes;
+        const remoto=bancoDasPartes(atual),novo=base&&reconciliarBancoSync(bancoDasPartes(base),dados,remoto);
+        if(!novo||sumiuPresencaComDebito(dados,novo)||sumiuPresencaComDebito(remoto,novo)){
+          registrarConflitoNuvem(atual);return null;
+        }
+        const assinatura=await assinaturaDados(atual);
+        if(!await guardarDuasCopiasConferidas(chave,congelado,JSON.stringify(remoto)))throw new Error('não foi possível guardar as duas versões');
+        if(KEY!==chave||RAIZ!==raiz||_basePartes!==base||JSON.stringify(DB)!==congelado||window._espacoTrocou)return null;
+        novo.savedAt=Math.max(Number(novo.savedAt)||0,Number(remoto.savedAt)||0,Date.now())+1;
+        const json=JSON.stringify(novo);
+        if(!lsSet(chave,json))throw new Error('não foi possível guardar o resultado no aparelho');
+        DB=novo;_basePartes=atual;_basePartesLida=true;_basePartesAssinatura=assinatura;_enviado=marcasDasPartes(atual);
+        await guardarBaseSincronizacao(atual,assinatura,chave);
+        if(KEY!==chave||RAIZ!==raiz||window._espacoTrocou)return null;
+        guardarMetaProtecao({base:assinatura});cloudPending=true;marcarSemNuvem(true);
+        try{HIST.prev=snapDB();}catch(e){}
+        if(!document.querySelector('.overlay.on,.modal-overlay.on'))renderAll();
+        // Volta pela fila normal; uma mudança posterior no servidor será
+        // comparada novamente, nunca enviada por cima de uma revisão diferente.
+        return null;
+      }
       const esperado=canonDados(_basePartes),plano=planoDeEnvio(dados);
       const resultado=await transacaoConferida(v2ref(''),esperado,plano.no);
       if(!resultado.committed){
-        registrarConflitoNuvem(resultado.snapshot&&resultado.snapshot.exists()?resultado.snapshot.val():atual);
+        cloudPending=true;marcarSemNuvem(true);
+        clearTimeout(saveTimer);saveTimer=setTimeout(()=>gravarAgora(),1000);
         return null;
       }
       const confirmado=resultado.snapshot.val();
@@ -2168,6 +2308,7 @@ async function subirPartes(){
       }
       lastCloudError='';_abriuSemConferir=false;_nuvemMuda=false;
       cloudPending=JSON.stringify(DB)!==congelado;marcarSemNuvem(cloudPending);
+      await guardarBaseSincronizacao(confirmado,_basePartesAssinatura);
       guardarMetaProtecao({base:_basePartesAssinatura,nuvem:Date.now(),savedAt:dados.savedAt});
       setSave(cloudPending?'⚠ salvo só no aparelho ⓘ':'✓ salvo na nuvem','ok');
       // Só cópias de dados que o servidor confirmou; nunca a edição seguinte.

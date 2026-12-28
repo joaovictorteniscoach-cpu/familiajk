@@ -13,7 +13,8 @@ let count=0;async function check(n,fn){await fn();count++;console.log('✅ '+n);
  await new Promise(r=>server.listen(0,'127.0.0.1',r));const base='http://127.0.0.1:'+server.address().port;
  try{
  for(const motor of ['chromium','webkit']){
-  const browser=await motores[motor].launch({headless:true});
+  if(process.env.JV_MOTOR&&motor!==process.env.JV_MOTOR)continue;
+  const browser=await motores[motor].launch({headless:true,...(motor==='chromium'&&process.env.JV_CHROMIUM?{executablePath:process.env.JV_CHROMIUM}:{})});
   try{
    const c=await browser.newContext({viewport:{width:390,height:844},timezoneId:'America/Sao_Paulo',serviceWorkers:'block'});
    await c.route('**/*',r=>{const u=new URL(r.request().url());if(u.origin!==base)return r.abort();if(u.pathname.includes('/lib/firebase-'))return r.fulfill({body:'',contentType:'text/javascript'});return r.continue();});
@@ -57,6 +58,18 @@ let count=0;async function check(n,fn){await fn();count++;console.log('✅ '+n);
     for(const name of ['syncRequests','lerMapaQuadra','publicarMapaQuadra','publicarAgendaProf','lerAgendaProf','iniciarAvisosNuvem','checarPortaEntrada','conferirVersao','conferirEndereco','conferirSemente'])window[name]=()=>{};
     _basePartes=null;_basePartesLida=false;_basePartesAssinatura='';_enviado={};
     guardarMetaProtecao({base:'',nuvem:0});marcarSemNuvem(false);localStorage.removeItem(KEY);
+    if(options.auto){
+      const original=copy(DB);original.alunos.push({...original.alunos[0],id:'f2',codigo:'8802',nome:'Pessoa fictícia 2'});
+      original.movs.push(...original.movs.filter(m=>m.alunoId==='f1').map(m=>({...m,alunoId:'f2'})));
+      const local=copy(original),novo=copy(original);local.alunos[0].arquivado=true;local.savedAt=300;
+      novo.alunos[1].creditos--;novo.movs.push({ts:201,alunoId:'f2',campo:'creditos',delta:-1,ref:'aula-teste'});
+      novo.presencas.push({k:'aula-teste',alunoId:'f2',tipo:'aula'});novo.savedAt=200;
+      const anterior=planoDeEnvio(original,{copiaExata:true,base:null}).no;
+      const atual=planoDeEnvio(novo,{copiaExata:true,base:null}).no;
+      __read.node=atual;__read.blob=JSON.stringify(novo);
+      localStorage.setItem(KEY,JSON.stringify(local));marcarSemNuvem(true);
+      return assinaturaDados(anterior).then(async assinatura=>{await guardarBaseSincronizacao(anterior,assinatura);guardarMetaProtecao({base:assinatura});CARREGADO=false;});
+    }
     if(options.local){const local=mk('Aluno Local',50);localStorage.setItem(KEY,JSON.stringify(local));}
     if(options.localPending)marcarSemNuvem(true);
     CARREGADO=false;
@@ -108,6 +121,13 @@ let count=0;async function check(n,fn){await fn();count++;console.log('✅ '+n);
     assert.deepEqual((await student()).map(x=>x.nome),['Aluno Reserva','Outra Pessoa Fictícia']);
    });
 
+   await check(motor+': base confirmada permite juntar inativação e presença de outro aparelho sem selecionar cópias',async()=>{
+     await reset({auto:true});await start();await waiting();
+     await p.evaluate(()=>{__read.resolve('v2');__read.resolve('blob');});await complete();
+     const estado=await p.evaluate(()=>({inativo:DB.alunos[0].arquivado,credito:DB.alunos[1].creditos,presencas:DB.presencas.length,movsIguais:canonDados(DB.movs.slice().sort((a,b)=>canonDados(a).localeCompare(canonDados(b))))===canonDados(JSON.parse(__read.blob).movs.slice().sort((a,b)=>canonDados(a).localeCompare(canonDados(b)))),debitos:DB.movs.filter(m=>m.ref==='aula-teste'&&m.delta===-1).length,conflito:!!_conflitoNuvem,pendente:cloudPending,escritas:__read.writes}));
+     assert.deepEqual(estado,{inativo:true,credito:2,presencas:1,movsIguais:true,debitos:1,conflito:false,pendente:true,escritas:0});
+     assert.equal(await p.locator('#ov-conflito-nuvem').isVisible(),false);
+   });
    // Reconectar não basta: uma pendência de outra abertura precisa voltar à fila.
    const reconnect=()=>p.evaluate(()=>{
     window.__gravarAntesTeste=gravarAgora;
