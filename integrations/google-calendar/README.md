@@ -1,0 +1,32 @@
+# Integração Gestão JV → Google Agenda — proposta técnica em revisão
+
+**Não está ligada nem publicada.** Esta pasta contém somente o núcleo de planejamento e testes sintéticos. Não conecta Google, não consulta dados reais, não altera créditos, e não deve ser importada pelo frontend.
+
+## O que a auditoria mostrou
+
+- `app-gestao/lib/app-gestao.js`: `bancoDasPartes` lê `v2/agenda` (JSON), `v2/config` (JSON), `carimbos.savedAt`; `subirPartes` confirma a transação da nuvem antes de divulgar. Uma cópia local divergente não é fonte.
+- `syncRequests` lê `jvtenis/fila_agendamentos` no cliente autenticado, valida aluno, horário e crédito, e só então cria/retira marcações e responde. Um pedido enviado não é uma reserva confirmada. Se o professor estiver offline, o processamento hoje pode esperar abertura do Gestão. O novo serviço Google não deve transformar pedidos pendentes em reservas: migrar o processamento da fila para backend é um trabalho separado, com regras de crédito preservadas, auditoria e testes concorrentes.
+- `entriesFor` combina fixos por validade/exceções, avulsos, compromissos e `aulasDaAcademia` (outras agendas). O núcleo não incorpora automaticamente dados de outros professores: na produção, confirmar explicitamente os responsáveis pelo calendário. Uma aula de personal externa ainda é compromisso do João quando sua atribuição for comprovada.
+- Os espelhos atuais do ChatGPT são uma ponte provisória. A credencial da integração do ChatGPT não está disponível para o JavaScript do site.
+
+## Produção (próxima etapa, precisa de acesso ao backend e aprovação)
+
+1. Serviço privado Firebase Cloud Functions RTDB (`onValueWritten`) na instância/região reais. Gatilho restrito ao nó de agenda/configuração do proprietário confirmado, nunca escutar todos os alunos/cadastros por padrão. Leitura pós-commit consistente e limitada a agenda, compromissos e metadados; watermark `savedAt` como evidência, não relógio único: confirmar também revisão/hash da nuvem e usar uma fila durável com trava/lease por calendário, re-leitura da fonte antes do planejamento e persistência de progresso.
+2. Google Cloud: habilitar Calendar API e obter OAuth do próprio João (servidor, escopo de escrita em eventos do calendário escolhido). Autorização interativa uma única vez normalmente, tokens de refresh no Secret Manager; jamais no GitHub Pages, URL compartilhável, logs, histórico, Firebase público, arquivos enviados no chat. Outra opção a testar: calendário separado compartilhado com credencial de serviço, mas só após verificar que o proprietário recebe os alertas no iPhone. Não pressupor conta Workspace ou cobrança ativa. Confirmar projeto/região/faturamento/cotas com proprietário antes de ativar.
+3. Trabalhador: carregar a última revisão confirmada antes de planejar. Usar `projectAgenda` em dry-run; todos eventos com data explícita futura entram sem janela de 48 h, independente do mês; fixos só com janela de retorno/atividade validada e expansão móvel limitada (p.ex. 90 dias, estendida diariamente). Data/horário BR (-03:00 hoje; usar timezone America/Sao_Paulo na etapa de produção para mudança de regime).
+4. Buscar somente eventos JV do calendário privado usando extendedProperties.private.jvSyncKey + mapa de IDs próprio; migrar os espelhos legados cuja descrição "Identificador JV: ..." corresponda exatamente à data/ID e horário. Não se apropriar de eventos pessoais do usuário. Persistir chaves com hash HMAC estável de tenant+identidade (refs internas não vão ao Google, nem nomes, telefones, pagamentos, créditos). Google aceita IDs idempotentes gerados no cliente (base32hex); tratar 409 como busca e verificação de propriedade, não como autorização para substituir qualquer evento. Usar Google ETag/If-Match para edição de evento espelhado, e preservar dados que não pertençam à ponte.
+5. Executar o plano de inserções/patches/adoption só em registros inequívocos. Corpo de criação: sumário genérico (JV · Aula particular/em grupo/Personal/Locação/Torneio/Compromisso), horário real/minutos, privado, sem convidados/Meet, `reminders.useDefault=false`, `overrides=[{method:'popup',minutes:60}]`, `sendUpdates:none`. Mudança com ID estável altera o mesmo evento; remarcação ambígua e conflito (aula simultânea, chuva, fonte retirada) exigem confirmação prévia. Ausência, snapshot antigo ou erro jamais apagam automaticamente. Em grupo, uma hora = um compromisso; mudança de participantes no mesmo horário não gera duplicata. Em qualquer dúvida de atribuição (outro professor/quadra), bloquear operação específica. Política de cancelamento explícito depende de autorização de João; nunca apagar eventos pessoais nem editar a Gestão.
+6. Em falhas de Google 429/5xx, fila com backoff e retry, já que inserção pode ter sido feita antes da resposta. 401/403: parar, registrar status e pedir autorização renovada, sem loop. Reconciliação programada contra fonte confirmada, nunca copiar duas bases inteiras. Sem acesso Google, aviso contingencial no chat nos horários relevantes e só uma vez.
+7. Pré-produção: usar agenda fictícia/emulador Firebase e calendário de teste; simular dois dispositivos, corrida de clique com reserva, replay/out-of-order, expiração de token, mudanças de lote, dias de férias, agendas multi-professor, exceções/reagendamento/cancelamento, exatidão de duração/fracionamento. Verificar primeiro notificação real no iPhone com antecedência >1h. Em seguida dry-run usando **somente** horários autorizados, comparar mapa existente e ativar interruptor config padrão off; rollback = desligar trabalhador, sem deletar eventos nem tocar créditos.
+
+### Testes do núcleo
+
+`node integrations/google-calendar/project-agenda.test.mjs`
+
+Este núcleo é deliberadamente conservador (as ambiguidades tornam-se revisão). A integração completa requer contrato de normalização, autorização real, runner com storage/lease, testes de rede e validação multi-professor. O planner não é um gatilho implantado; não é permitido alegar que o Google será atualizado automaticamente só por mesclar este PR.
+
+### Referências oficiais
+- [Gatilhos Firebase Realtime Database](https://firebase.google.com/docs/functions/database-events)
+- [Google OAuth offline access no servidor](https://developers.google.com/identity/protocols/oauth2/web-server?hl=pt-br)
+- [Propriedades privadas do Google Calendar](https://developers.google.com/workspace/calendar/api/guides/extended-properties)
+- [Events.insert](https://developers.google.com/workspace/calendar/api/v3/reference/events/insert)
