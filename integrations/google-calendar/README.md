@@ -30,3 +30,13 @@ Este núcleo é deliberadamente conservador (as ambiguidades tornam-se revisão)
 - [Google OAuth offline access no servidor](https://developers.google.com/identity/protocols/oauth2/web-server?hl=pt-br)
 - [Propriedades privadas do Google Calendar](https://developers.google.com/workspace/calendar/api/guides/extended-properties)
 - [Events.insert](https://developers.google.com/workspace/calendar/api/v3/reference/events/insert)
+
+## Aprovação única do lote (regra de 28/12/2026)
+
+Antes de gravar qualquer evento no Google Agenda, mostrar **um bloco único** de ações com data, hora inicial e final, tipo, operação e lembrete 60 min. A prévia não é aprovação e não contém nomes ou IDs de alunos. `prepareApprovalBlock` retorna o bloco e digest SHA-256 do conteúdo exato, revisão da fonte, espelhos e ações internas. Apenas o proprietário autenticado aprova esse digest. `revalidateApprovedBlock` relê fonte e espelhos, verifica conteúdo e revisão, rejeita alteração (inclusive quando um fornecedor reutiliza o mesmo ID de revisão), e reclama atomicamente o identificador do lote para impedir replay. Não executa gravações: devolver o plano interno não autoriza outra execução futura sem nova validação.
+
+O transportador que um dia for implementado deve manter lease, validar revisão e conteúdo imediatamente antes de cada escrita, usando Google ETag/If-Match em patches. Se a fonte mudar durante a execução, interromper as ações restantes, reler o Google e oferecer novo lote; nunca repetir as anteriores. A revisão comum da agenda não prova consentimento, nem o pedido pendente prova reserva. Somente a agenda confirmada (não a fila) é entrada. Alterações que chegam depois da aprovação ficam para um novo lote, mesmo se o horário parecer semelhante. Sem transação distribuída entre Google e RTDB, corrida após a revalidação e antes da chamada deve ser detectada pela reconciliação; não alegar atomicidade forte sem contrato de versão da fonte.
+
+O polling gratuito pode usar esse mesmo núcleo: ler uma projeção restrita e confirmada com marca de revisão, normalizar os espelhos verificados, calcular o bloco, aguardar aprovação de João e revalidar antes de escrever — não alterar regras nem automatizar aprovação. Sem autorização de backend, manter ponte atual. 
+
+Testes adicionais: `node integrations/google-calendar/approval-block.test.mjs` e `node integrations/google-calendar/bridge-preview.test.mjs`.
