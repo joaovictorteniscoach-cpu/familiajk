@@ -9,6 +9,9 @@ export function projectAgenda(snapshot,{now,from,through,allowFixed=false,assign
   const hm=/^(?:[01]\d|2[0-3]):[0-5]\d$/;
   const slots=new Map(), issues=[];
   function add(r,day,origin){
+    // fila_agendamentos is not part of the committed agenda. Defense in depth
+    // if a future data model leaves a pending/cancelled request among agenda rows.
+    if(r.pendente===true||r.processado===false||['pending','pendente','solicitado','recusado','cancelado','cancelled','rejected'].includes(String(r.status||r.situacao||'').toLowerCase()))return;
     if(!dayRx.test(day)||!hm.test(r.hora)||!r.id)throw new Error('Invalid agenda row');
     if(day<from)return;
     const start=new Date(`${day}T${r.hora}:00-03:00`);
