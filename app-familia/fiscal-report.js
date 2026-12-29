@@ -15,8 +15,11 @@ const cents=v=>{const n=Math.round(Number(v)*100);return Number.isSafeInteger(n)
 const norm=s=>str(s).trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ');
 function ids(t){return [t._k&&'k:'+t._k,t.bankId&&t.bankScope&&'b:'+JSON.stringify([t.bankScope,t.bankId])].filter(Boolean);}
 function monthSpan(a,b){if(!monthOk(a)||!monthOk(b)||a>b)throw Error('Informe um período válido.');const out=[];let [y,m]=a.split('-').map(Number);while(out.length<1201){let k=y+'-'+String(m).padStart(2,'0');if(k>b)return out;out.push(k);if(++m===13){m=1;y++;}}throw Error('Escolha um intervalo de até 100 anos.');}
+function annualRows(c){
+ const out=[];for(const [year,arr] of Object.entries(c.anual||{})){if(!/^\d{4}$/.test(year))continue;for(let i=0;i<12;i++){const m=arr?.[i];if(!m||!['previsto','pago','recebido'].some(k=>m[k]!==null&&m[k]!==undefined&&m[k]!==''))continue;const money=v=>v===null||v===undefined||v===''?'':(cents(v)===null?'Inválido':cents(v)/100);out.push([year+'-'+String(i+1).padStart(2,'0'),money(m.previsto),money(m.pago),money(m.recebido),'Controle anual; valor informado/importado, não conciliado com extrato']);}}return out.sort((a,b)=>a[0].localeCompare(b[0]));
+}
 function knownMonths(c,today){
-  let months=new Set([today]);
+  let months=new Set([today]);for(const a of annualRows(c))months.add(a[0]);
   for(const t of [...(c.transacoes||[]),...(c.recebidos||[])]){const d=dateOf(t.date||t.data);if(d)months.add(d.slice(0,7));}
   for(const k of Object.keys(c.pagos||{}))if(monthOk(k))months.add(k);
   for(const k of ['casa','joao','esposa','empresa','empresaKS'])for(const b of c[k]||[]){if(monthOk(b._inicio))months.add(b._inicio);for(const key of Object.keys(b._mudancas||{}))if(monthOk(key))months.add(key);}
@@ -42,11 +45,16 @@ function build(c,opts){
  const txs=c.transacoes||[];
  txs.forEach(t=>push(t,t.fonte==='cartao'?'Fatura de cartão':'Extrato / lançamento'));
  // Recebidos é uma segunda visão das mesmas entradas; só acrescente os sem vínculo.
+ const receiptIds=new Map(),receiptSignatures=new Set();
  for(const t of c.recebidos||[]){
   const d=dateOf(t.data),n=cents(t.valor);if(d&&!sel.has(d.slice(0,7)))continue;
   const exact=ids(t).some(id=>seen.has(id));
   const possible=txs.some(x=>dateOf(x.date||x.data)===d&&cents(x.amount)===n&&n>0);
   if(exact)continue;if(possible){review.push([d,'Recebidos',str(t.desc),n/100,'Possível repetição do extrato; não somado']);continue;}
+  const receiptSig=JSON.stringify([d,n,norm(t.desc)]), receiptKeys=ids(t), receiptDuplicate=receiptKeys.find(id=>receiptIds.has(id));
+  if(receiptDuplicate){if(receiptIds.get(receiptDuplicate)!==receiptSig)review.push([d,'Recebidos',str(t.desc),n===null?'Valor inválido':n/100,'Identificador repetido divergente; conferir']);continue;}
+  if(!receiptKeys.length&&receiptSignatures.has(receiptSig)){review.push([d,'Recebidos',str(t.desc),n===null?'Valor inválido':n/100,'Possível duplicata de Recebidos; não somada']);continue;}
+  receiptKeys.forEach(id=>receiptIds.set(id,receiptSig));receiptSignatures.add(receiptSig);
   // Sem identificação não há prova de que se trata de crédito independente do extrato.
   if(d&&sel.has(d.slice(0,7))&&n!==null&&n>0)byMonth.get(d.slice(0,7)).manualReceipts+=n;
   review.push([d||'Sem data válida','Recebidos',str(t.desc),n===null?'Valor inválido':n/100,'Entrada registrada em Recebidos, conferir com extrato; não somada aos lançamentos']);
@@ -65,16 +73,18 @@ function build(c,opts){
  }
  const summary=months.map(m=>{const a=byMonth.get(m);return [m,a.in/100,a.out/100,(a.in-a.out)/100,a.excluded/100,a.businessIn/100,a.businessOut/100,a.paid/100,a.planned/100,a.companyPaid/100,a.companyPlanned/100,a.manualReceipts/100];});
  const total=summary.reduce((a,row)=>a.map((v,i)=>i===0?v:Math.round((v+row[i])*100)/100),['TOTAL DO PERÍODO',...Array(11).fill(0)]);summary.push(total);
- return {months,summary,rows:rows.sort((a,b)=>a[1].localeCompare(b[1])),fixed,review,categories:[...cats.values()].sort((a,b)=>a[0].localeCompare(b[0])||a[1].localeCompare(b[1])).map(a=>[a[0],a[1],a[2]/100,a[3]/100])};
+ const annual=annualRows(c).filter(a=>sel.has(a[0]));
+ return {months,summary,annual,rows:rows.sort((a,b)=>a[1].localeCompare(b[1])),fixed,review,categories:[...cats.values()].sort((a,b)=>a[0].localeCompare(b[0])||a[1].localeCompare(b[1])).map(a=>[a[0],a[1],a[2]/100,a[3]/100])};
 }
 const table=r=>[
  ['Resumo mensal',['Mês','Entradas classificadas','Saídas classificadas','Saldo','Fora da soma (bruto)','Entradas Empresa','Saídas Empresa','Fixas família marcadas pagas','Fixas família em aberto','Fixas empresa marcadas pagas','Fixas empresa em aberto','Recebidos não conciliados (à parte)'],r.summary],
  ['Categorias família',['Mês','Categoria','Entradas','Saídas'],r.categories],
  ['Lançamentos',['Mês','Data','Tipo','Categoria','Descrição','Pessoa','Origem','Valor assinado','Tratamento'],r.rows],
  ['Contas fixas',['Mês','Grupo','Conta','Vencimento (dia)','Valor previsto','Situação'],r.fixed],
+ ['Controle anual informado',['Mês','Previsto informado','Pago informado','Recebido informado','Fonte'],r.annual],
  ['Conferência',['Data','Origem','Descrição','Valor','Motivo'],r.review]
 ];
-const info='Relatório dos dados registrados neste aparelho; não é extrato bancário oficial nem comprovação fiscal. Totais de lançamentos respeitam exclusões e separam Empresa. Contas fixas e Recebidos ficam em quadros independentes, não somados aos extratos; pagamentos marcados não comprovam data. Confira a finalidade pessoal/empresarial e os itens pendentes com a contabilidade.';
+const info='Relatório dos dados registrados neste aparelho; não é extrato bancário oficial nem comprovação fiscal. Totais de lançamentos respeitam exclusões e separam Empresa. Contas fixas e Recebidos ficam em quadros independentes, não somados aos extratos; pagamentos marcados não comprovam data. Controle anual contém totais informados/importados à parte, inclusive eventual faturamento JV; não somados aos lançamentos. Confira a finalidade pessoal/empresarial e os itens pendentes com a contabilidade.';
 function csvCell(v){if(typeof v==='number')return v.toFixed(2).replace('.',',');let s=str(v);if(/^[\s\uFEFF]*[=+\-@]/.test(s)||/^[\t\n\r]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"';}
 function csv(r){return '\uFEFF'+[[info],...table(r).flatMap(([title,h,rows])=>[[title],h,...rows,[]])].map(row=>row.map(csvCell).join(';')).join('\r\n');}
 function html(r){const esc=s=>str(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));const val=v=>typeof v==='number'?v.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}):str(v);return '<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Família JK — Relatório financeiro</title><style>@page{size:A4 landscape;margin:12mm}body{font:12px system-ui;color:#17242b;margin:2rem}h1{font-size:22px}h2{margin-top:24px;font-size:16px}p{max-width:100ch}table{width:100%;border-collapse:collapse;margin:8px 0;overflow-wrap:anywhere}th,td{border:1px solid #ddd;padding:5px;text-align:left}th{background:#e4e6e7}thead{display:table-header-group}tr{break-inside:avoid}button{padding:12px;font:inherit}@media print{button{display:none}body{margin:0}h2{break-after:avoid}table{font-size:10px}}</style><button onclick="print()">Imprimir / salvar PDF</button><h1>Família JK — Relatório financeiro</h1><p>Período: '+esc(r.months[0])+' a '+esc(r.months.at(-1))+'</p><p>'+esc(info)+'</p>'+table(r).map(([title,h,rows])=>'<h2>'+esc(title)+'</h2><table><thead><tr>'+h.map(v=>'<th>'+esc(v)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(v=>'<td>'+esc(val(v))+'</td>').join('')+'</tr>').join('')+'</tbody></table>').join('')+'</html>';}
