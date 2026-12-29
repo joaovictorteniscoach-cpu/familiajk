@@ -3762,3 +3762,25 @@ ou dados sem origem segura ficam protegidos; aviso no selo, sem janela repetitiv
 Não altera saldos por cálculo nem regras Firebase. Recuperação explícita continua
 disponível. Testes sintéticos específicos e CI obrigatório antes de publicar.
 Versão publicada: pendente de validação e integração.
+
+## 2026-12-29 · Snoop: cadastro fiscal protegido e exportação contábil (proposta)
+Base main 9013c769; branch snoop/financeiro-fiscal-20261229. Cadastro e
+atualização do app aluno com CPF do pagador (responsável no caso de menor),
+CEP, endereço e nascimento, telefone, nome completo e e-mail. O pedido
+fiscal é privado e o professor revisa na Gestão. O relatório por mês ou
+todos os períodos inclui lançamentos efetivos do Caixa, datas/competências
+em colunas separadas, entradas/saídas, totais e lacunas cadastrais. A
+ficha fiscal atual não prova o dado histórico; conferir antes de enviar.
+Cadastro fiscal não é publicado, nem gravado em DB, backup, voz ou cache.
+Regras candidatas em firebase-regras-fiscal-proposta.json. **Implantar
+somente em ordem: verificar regra corrente e backups, instalar regras
+privadas após autorização, comprovar negativas anônimo/aluno A/B e positivas
+admin, publicar app, testar aparelho real.** Falha de regra interrompe
+gravação sem fallback; alunos legados continuam usando app. Sem envio externo.
+Testes sintéticos e emulador local passaram; revisão do navegador e CI
+pendentes. Nenhum dado real, regra em produção ou deploy alterado.
+Ativação por fiscal_capacidade_v1 (booleano administrativo, padrão ausente/falso):
+campos privados ficam ocultos; nem aluno autenticado nem administrador gravam
+fiscal enquanto falso. Habilitar somente depois de verificação das regras
+efetivas. Exportação contábil funciona sem o canal (lacunas sinalizadas).
+OFX não é oferecido: Caixa não comprova extrato bancário.
