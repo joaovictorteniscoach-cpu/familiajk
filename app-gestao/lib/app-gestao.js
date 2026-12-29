@@ -15116,22 +15116,29 @@ async function uidCadastroLivre(uid){
 async function aprovarCadastro(key){
   const c=CADASTROS[key];if(!c)return;
   if(!fiscalAdmin()){toast('Entre na conta da academia para aprovar o cadastro.');return;}
+  let fiscalNovo=null;
   if(await fiscalDisponivel()){
-    try{const p=await window.fbDB.ref(FISC_INTAKE+'/'+key).get();if(!fiscalPedidoValido(key,c,p.val())){toast('Cadastro fiscal protegido incompleto. Peça ao aluno os dados antes da aprovação.');return;}}
+    try{const p=await window.fbDB.ref(FISC_INTAKE+'/'+key).get();if(!fiscalPedidoValido(key,c,p.val())){toast('Cadastro fiscal protegido incompleto. Peça ao aluno os dados antes da aprovação.');return;}fiscalNovo=p.val();
+      if(!await uidCadastroLivre(c.uid)){toast('Este aparelho já tem um vínculo ou não foi possível conferi-lo. Cadastro não criado.');return;}}
     catch(e){toast('Não foi possível verificar o cadastro fiscal privado.');return;}
   }
   let cod;do{cod=genCode();}while(DB.alunos.some(x=>x.codigo===cod));
   const id='a'+Date.now();
   const aluno={id:id,nome:String(c.nome||'Novo aluno').slice(0,120),tel:String(c.tel||'').replace(/\D/g,'').slice(0,13),email:String(c.email||'').slice(0,160),tipo:'Particular',plano:0,mensalidade:0,creditos:0,repos:0,locCred:0,status:'pendente',diaVenc:10,codigo:cod,valorAula:160,cardLink:'',mfitLink:''};
-  DB.alunos.push(aluno);
   let auto=false;
+  if(fiscalNovo){
+    const link={codigo:cod,alunoId:id,nome:aluno.nome,ativo:true,ts:Date.now()};
+    try{await window.fbDB.ref('jvtenis').update(fiscalAprovacaoPayload(id,c.uid,link,fiscalNovo));VINCULOS[c.uid]=link;auto=true;}
+    catch(e){toast('Não foi possível registrar o perfil privado e o acesso. Pedido original preservado.');return;}
+  }
+  DB.alunos.push(aluno);
   /* O uid vem escrito pelo próprio cadastro, e a regra de fila_cadastros não
      confere se é o aparelho de quem mandou. Antes de ligar, conferir: tem cara
      de uid do Firebase, não é o do dono e não está ligado a outro aluno.
      Fora disso o aluno é criado do mesmo jeito, só que sem acesso automático:
      o aparelho pede aprovação quando abrir o app. */
-  const uidOk=hasCloud()&&await uidCadastroLivre(c.uid);
-  if(hasCloud()&&c.uid&&!uidOk)console.warn('cadastro: uid recusado para vínculo automático');
+  const uidOk=!auto&&hasCloud()&&await uidCadastroLivre(c.uid);
+  if(!auto&&hasCloud()&&c.uid&&!uidOk)console.warn('cadastro: uid recusado para vínculo automático');
   if(uidOk){
     try{
       const link={codigo:cod,alunoId:id,nome:aluno.nome,ativo:true,ts:Date.now()};
@@ -15146,6 +15153,7 @@ async function aprovarCadastro(key){
   persist();renderAll();renderCadastros();
   if(typeof renderPedList==='function')renderPedList();
   if(auto){
+    /* Pedido fiscal original é mantido para eventual recuperação do cadastro. */
     try{await doPublish();}catch(e){console.warn('publicação após cadastro pendente',e);}
     toast('✓ '+aluno.nome+' criado e acesso liberado automaticamente');
   }else{
@@ -15300,6 +15308,7 @@ function fiscalValido(x){
     &&x.email.length<=160&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x.email)&&/^\d{4}-\d{2}-\d{2}$/.test(x.nascimento)
     &&!isNaN(Date.parse(x.nascimento))&&new Date(x.nascimento+'T12:00:00').toISOString().slice(0,10)===x.nascimento&&x.nascimento<=dKey(new Date());
 }
+function fiscalAprovacaoPayload(id,uid,link,perfil){return {['fiscal_v1/'+id]:perfil,[VINC_KEY+'/'+uid]:link};}
 function fiscalPedidoValido(key,c,pedido){return !!(c&&typeof key==='string'&&key===c.uid&&fiscalValido(pedido));}
 function fiscalAdmin(){return ehDono()&&hasCloud()&&firebase.auth().currentUser&&firebase.auth().currentUser.uid===UID_DONO;}
 async function fiscalDisponivel(){try{return fiscalAdmin()&&(await window.fbDB.ref('jvtenis/fiscal_capacidade_v1').get()).val()===true;}catch(e){return false;}}
