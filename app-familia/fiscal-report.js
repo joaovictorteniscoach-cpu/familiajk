@@ -1,0 +1,83 @@
+/* Relatório local: não consulta nem modifica a nuvem ou os registros. */
+(function(root){
+'use strict';
+const monthOk=m=>/^\d{4}-(0[1-9]|1[0-2])$/.test(m||'');
+const str=v=>String(v??'');
+function dateOf(raw){
+  const s=str(raw).trim();let m=s.match(/^(\d{4})-(\d{2})-(\d{2})$/), d;
+  if(m)d=m[1]+'-'+m[2]+'-'+m[3];
+  else if((m=s.match(/^(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{4})$/)))d=m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0');
+  else if((m=s.match(/^(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{2})$/)))d='20'+m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0');
+  else return '';
+  try{return new Date(d+'T00:00:00Z').toISOString().slice(0,10)===d?d:'';}catch{return '';}
+}
+const cents=v=>{const n=Math.round(Number(v)*100);return Number.isSafeInteger(n)?n:null;};
+const norm=s=>str(s).trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ');
+function ids(t){return [t._k&&'k:'+t._k,t.bankId&&t.bankScope&&'b:'+JSON.stringify([t.bankScope,t.bankId])].filter(Boolean);}
+function monthSpan(a,b){if(!monthOk(a)||!monthOk(b)||a>b)throw Error('Informe um período válido.');const out=[];let [y,m]=a.split('-').map(Number);while(out.length<1201){let k=y+'-'+String(m).padStart(2,'0');if(k>b)return out;out.push(k);if(++m===13){m=1;y++;}}throw Error('Escolha um intervalo de até 100 anos.');}
+function knownMonths(c,today){
+  let months=new Set([today]);
+  for(const t of [...(c.transacoes||[]),...(c.recebidos||[])]){const d=dateOf(t.date||t.data);if(d)months.add(d.slice(0,7));}
+  for(const k of Object.keys(c.pagos||{}))if(monthOk(k))months.add(k);
+  for(const k of ['casa','joao','esposa','empresa','empresaKS'])for(const b of c[k]||[]){if(monthOk(b._inicio))months.add(b._inicio);for(const key of Object.keys(b._mudancas||{}))if(monthOk(key))months.add(key);}
+  return [...months].sort();
+}
+function build(c,opts){
+ const {today,mode,start,end}=opts;const known=knownMonths(c,today);
+ const months=mode==='all'?monthSpan(known[0],known.at(-1)):monthSpan(start,mode==='month'?start:end), sel=new Set(months);
+ const rows=[],fixed=[],review=[],seen=new Map(),byMonth=new Map(months.map(m=>[m,{in:0,out:0,businessIn:0,businessOut:0,excluded:0,paid:0,planned:0,companyPaid:0,companyPlanned:0,manualReceipts:0}]));
+ const cats=new Map();
+ const owner=p=>p==='preto'?'João':p==='preta'?'Kassiana':p==='ambos'?'Ambos':'Não informado';
+ function push(t,source){
+  const d=dateOf(t.date||t.data),n=cents(t.amount??t.valor);
+  if(!d||n===null||!n){if(!d||n===null)review.push([d||'Sem data válida',source,str(t.desc),n===null?'Valor inválido':n/100,'Não somado: data/valor não verificável']);return;}
+  if(!sel.has(d.slice(0,7)))return;
+  const id=ids(t), key=id.find(i=>seen.has(i)),signature=JSON.stringify([d,n,norm(t.desc)]);
+  if(key){if(seen.get(key)!==signature)review.push([d,source,str(t.desc),n/100,'Identificador repetido com divergência; conferir']);return;}
+  id.forEach(i=>seen.set(i,signature));
+  const cat=str(t.cat)||(n>0?'Entradas':'Outros'), exclusion=t.nc===true||cat==='Cartão de crédito', business=norm(cat)==='empresa', status=exclusion?'Fora da soma':business?'Empresa — separado':'Considerado';
+  const mon=byMonth.get(d.slice(0,7));if(exclusion)mon.excluded+=Math.abs(n);else if(business)mon[n>0?'businessIn':'businessOut']+=Math.abs(n);else{mon[n>0?'in':'out']+=Math.abs(n);const key=d.slice(0,7)+'\u0000'+cat;let group=cats.get(key)||[d.slice(0,7),cat,0,0];group[n>0?2:3]+=Math.abs(n);cats.set(key,group);}
+  rows.push([d.slice(0,7),d,n>0?'Entrada':'Saída',cat,str(t.desc),owner(t.pes),source,n/100,status]);
+ }
+ const txs=c.transacoes||[];
+ txs.forEach(t=>push(t,t.fonte==='cartao'?'Fatura de cartão':'Extrato / lançamento'));
+ // Recebidos é uma segunda visão das mesmas entradas; só acrescente os sem vínculo.
+ for(const t of c.recebidos||[]){
+  const d=dateOf(t.data),n=cents(t.valor);if(d&&!sel.has(d.slice(0,7)))continue;
+  const exact=ids(t).some(id=>seen.has(id));
+  const possible=txs.some(x=>dateOf(x.date||x.data)===d&&cents(x.amount)===n&&n>0);
+  if(exact)continue;if(possible){review.push([d,'Recebidos',str(t.desc),n/100,'Possível repetição do extrato; não somado']);continue;}
+  // Sem identificação não há prova de que se trata de crédito independente do extrato.
+  if(d&&sel.has(d.slice(0,7))&&n!==null&&n>0)byMonth.get(d.slice(0,7)).manualReceipts+=n;
+  review.push([d||'Sem data válida','Recebidos',str(t.desc),n===null?'Valor inválido':n/100,'Entrada registrada em Recebidos, conferir com extrato; não somada aos lançamentos']);
+ }
+ function billAt(b,m){if(b._inicio&&m<b._inicio)return null;const out={...b};for(const k of Object.keys(b._mudancas||{}).filter(k=>monthOk(k)&&k<=m).sort())Object.assign(out,b._mudancas[k]);return out.excluido?null:out;}
+ for(const m of months){const mon=byMonth.get(m), paidMap=c.pagos?.[m]||{},houseIds=new Set((c.casa||[]).filter(b=>billAt(b,m)).map(b=>b.id));
+  for(const [k,label,business] of [['casa','Casa',false],['joao','João',false],['esposa','Kassiana',false],['empresa','Empresa JV',true],['empresaKS','Studio Kassiana',true]]){
+   for(const base of c[k]||[]){const b=billAt(base,m);if(!b||((k==='joao'||k==='esposa')&&b.casaId&&houseIds.has(b.casaId)))continue;
+    // Legacy without explicit start cannot be dated retroactively. Paid or explicit monthly changes are evidence.
+    if(!monthOk(base._inicio)&&m!==today&&!paidMap[b.id]&&!Object.keys(base._mudancas||{}).some(key=>monthOk(key)&&key<=m))continue;
+    const n=cents(b.valor);if(n===null||n<0){review.push([m,'Contas fixas',str(b.nome),'Valor inválido','Não somado']);continue;}
+    const paid=!!paidMap[b.id];mon[business?(paid?'companyPaid':'companyPlanned'):(paid?'paid':'planned')]+=n;
+    fixed.push([m,label,str(b.nome),str(b.venc),n/100,paid?'Marcada paga (sem data de pagamento)':'Prevista / em aberto']);
+   }
+  }
+ }
+ const summary=months.map(m=>{const a=byMonth.get(m);return [m,a.in/100,a.out/100,(a.in-a.out)/100,a.excluded/100,a.businessIn/100,a.businessOut/100,a.paid/100,a.planned/100,a.companyPaid/100,a.companyPlanned/100,a.manualReceipts/100];});
+ const total=summary.reduce((a,row)=>a.map((v,i)=>i===0?v:Math.round((v+row[i])*100)/100),['TOTAL DO PERÍODO',...Array(11).fill(0)]);summary.push(total);
+ return {months,summary,rows:rows.sort((a,b)=>a[1].localeCompare(b[1])),fixed,review,categories:[...cats.values()].sort((a,b)=>a[0].localeCompare(b[0])||a[1].localeCompare(b[1])).map(a=>[a[0],a[1],a[2]/100,a[3]/100])};
+}
+const table=r=>[
+ ['Resumo mensal',['Mês','Entradas classificadas','Saídas classificadas','Saldo','Fora da soma (bruto)','Entradas Empresa','Saídas Empresa','Fixas família marcadas pagas','Fixas família em aberto','Fixas empresa marcadas pagas','Fixas empresa em aberto','Recebidos não conciliados (à parte)'],r.summary],
+ ['Categorias família',['Mês','Categoria','Entradas','Saídas'],r.categories],
+ ['Lançamentos',['Mês','Data','Tipo','Categoria','Descrição','Pessoa','Origem','Valor assinado','Tratamento'],r.rows],
+ ['Contas fixas',['Mês','Grupo','Conta','Vencimento (dia)','Valor previsto','Situação'],r.fixed],
+ ['Conferência',['Data','Origem','Descrição','Valor','Motivo'],r.review]
+];
+const info='Relatório dos dados registrados neste aparelho; não é extrato bancário oficial nem comprovação fiscal. Totais de lançamentos respeitam exclusões e separam Empresa. Contas fixas e Recebidos ficam em quadros independentes, não somados aos extratos; pagamentos marcados não comprovam data. Confira a finalidade pessoal/empresarial e os itens pendentes com a contabilidade.';
+function csvCell(v){if(typeof v==='number')return v.toFixed(2).replace('.',',');let s=str(v);if(/^[\s\uFEFF]*[=+\-@]/.test(s)||/^[\t\n\r]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"';}
+function csv(r){return '\uFEFF'+[[info],...table(r).flatMap(([title,h,rows])=>[[title],h,...rows,[]])].map(row=>row.map(csvCell).join(';')).join('\r\n');}
+function html(r){const esc=s=>str(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));const val=v=>typeof v==='number'?v.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}):str(v);return '<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Família JK — Relatório financeiro</title><style>@page{size:A4 landscape;margin:12mm}body{font:12px system-ui;color:#17242b;margin:2rem}h1{font-size:22px}h2{margin-top:24px;font-size:16px}p{max-width:100ch}table{width:100%;border-collapse:collapse;margin:8px 0;overflow-wrap:anywhere}th,td{border:1px solid #ddd;padding:5px;text-align:left}th{background:#e4e6e7}thead{display:table-header-group}tr{break-inside:avoid}button{padding:12px;font:inherit}@media print{button{display:none}body{margin:0}h2{break-after:avoid}table{font-size:10px}}</style><button onclick="print()">Imprimir / salvar PDF</button><h1>Família JK — Relatório financeiro</h1><p>Período: '+esc(r.months[0])+' a '+esc(r.months.at(-1))+'</p><p>'+esc(info)+'</p>'+table(r).map(([title,h,rows])=>'<h2>'+esc(title)+'</h2><table><thead><tr>'+h.map(v=>'<th>'+esc(v)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(v=>'<td>'+esc(val(v))+'</td>').join('')+'</tr>').join('')+'</tbody></table>').join('')+'</html>';}
+const api={build,table,csv,html,dateOf,knownMonths,info};
+if(typeof module==='object'&&module.exports)module.exports=api;else root.JKFiscalReport=api;
+})(typeof window!=='undefined'?window:globalThis);
