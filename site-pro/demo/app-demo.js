@@ -15310,7 +15310,7 @@ function fiscalValido(x){
 }
 function fiscalAprovacaoPayload(id,uid,link,perfil){return {['fiscal_v1/'+id]:perfil,[VINC_KEY+'/'+uid]:link};}
 function fiscalPedidoValido(key,c,pedido){return !!(c&&typeof key==='string'&&key===c.uid&&fiscalValido(pedido));}
-function fiscalAdmin(){return ehDono()&&hasCloud()&&firebase.auth().currentUser&&firebase.auth().currentUser.uid===UID_DONO;}
+function fiscalAdmin(){try{const f=window.firebase;if(!ehDono()||!hasCloud()||!f||typeof f.auth!=='function')return false;const u=f.auth().currentUser;return !!(u&&u.uid===UID_DONO);}catch(e){return false;}}
 async function fiscalDisponivel(){try{return fiscalAdmin()&&(await window.fbDB.ref('jvtenis/fiscal_capacidade_v1').get()).val()===true;}catch(e){return false;}}
 function fiscalCampos(prefix){const v={};FISC_KEYS.forEach(k=>v[k]=String(document.getElementById(prefix+k).value||'').trim());['cep','cpf','tel'].forEach(k=>v[k]=v[k].replace(/\D/g,''));v.ts=Date.now();return v;}
 function fiscalPreencher(x){FISC_KEYS.forEach(k=>document.getElementById('fisc-'+k).value=(x&&x[k])||'');}
