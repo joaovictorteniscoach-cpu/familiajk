@@ -15356,11 +15356,11 @@ function periodoContabilTodos(){document.getElementById('ct-de').value='';docume
 function linhaCsvFiscal(arr){return arr.map(v=>{let s=String(v??'');if(/^[\s\uFEFF]*[=+@-]/.test(s)&&!/^[-+]?\d+(,\d{2})?$/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"';}).join(';');}
 function cpfContabil(s){return /^\d{11}$/.test(s||'')?s.slice(0,3)+'.'+s.slice(3,6)+'.'+s.slice(6,9)+'-'+s.slice(9):'';}
 function cepContabil(s){return /^\d{8}$/.test(s||'')?s.slice(0,5)+'-'+s.slice(5):'';}
-function relatorioContabil(lanc,alunos,fisc,de,ate,comoLinhas,somenteEntradas=true){
- const mapa=new Map(alunos.map(a=>[a.id,a])),vis=new Map(),rows=[],tot=new Map();
+function relatorioContabil(lanc,alunos,fisc,de,ate,comoLinhas,somenteEntradas=true,historico={}){
+ const mapa=new Map(alunos.map(a=>[a.id,a])),vis=new Map(),rows=[],tot=new Map(),mesesCaixa=new Set();
  const money=c=>(c/100).toFixed(2).replace('.',',');
  for(const l of lanc){if(!l||!l.id)throw Error('Lançamento sem identificador; confira a base.');if(vis.has(l.id)){if(JSON.stringify(vis.get(l.id))!==JSON.stringify(l))throw Error('Versões diferentes do mesmo lançamento; confira a base.');continue;}vis.set(l.id,l);
-  const dat=/^\d{4}-\d{2}-\d{2}$/.test(l.data||'')?l.data:'',mes=dat?dat.slice(0,7):l.mes||'';if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(mes))throw Error('Há lançamento sem mês.');if(de&&mes<de||ate&&mes>ate)continue;
+  const dat=/^\d{4}-\d{2}-\d{2}$/.test(l.data||'')?l.data:'',mes=dat?dat.slice(0,7):l.mes||'';if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(mes))throw Error('Há lançamento sem mês.');if(de&&mes<de||ate&&mes>ate)continue;mesesCaixa.add(mes);
   const c=Math.round(Number(l.valor)*100);if(!Number.isFinite(c)||c===0||somenteEntradas&&c<0)continue;
   const a=mapa.get(l.alunoId),f=fisc[l.alunoId]||{},tipo=c<0?'SAÍDA':'ENTRADA',status=!dat?'SEM DATA EXATA':(!a&&c>0?'SEM VÍNCULO':a&&!fiscalValido(f)?'CADASTRO INCOMPLETO':a&&c>0?'DADOS CADASTRAIS ATUAIS':'');
   rows.push([mes,dat,l.competenciaMensalidade||'',tipo,l.cat||'',l.desc||'',f.nome||(a&&a.nome)||'',f.pagador||'',cpfContabil(f.cpf),f.endereco||'',cepContabil(f.cep),money(c),l.formaPagamento||'',status]);
@@ -15370,6 +15370,21 @@ function relatorioContabil(lanc,alunos,fisc,de,ate,comoLinhas,somenteEntradas=tr
  const out=[['Mês Caixa','Data pagamento','Competência','Tipo','Categoria','Descrição','Aluno','Pagador cadastrado (não comprovado)','CPF cadastrado do pagador','Endereço','CEP','Valor R$','Forma','Observação']];
  let sum=[0,0];for(const [m,t] of [...tot].sort()){out.push(...rows.filter(r=>r[0]===m));out.push([m,'','','TOTAL MENSAL','','Entradas', '', '', '', '', '',money(t[0]),'','']);if(!somenteEntradas)out.push([m,'','','TOTAL MENSAL','','Saídas','','','','','',money(-t[1]),'','']);sum[0]+=t[0];sum[1]+=t[1];}
  out.push(['','','','TOTAL PERÍODO','','Entradas','','','','','',money(sum[0]),'','']);if(!somenteEntradas)out.push(['','','','TOTAL PERÍODO','','Saídas','','','','','',money(-sum[1]),'',''],['','','','TOTAL PERÍODO','','Saldo','','','','','',money(sum[0]-sum[1]),'','']);
+ // O histórico anterior ao app contém apenas totais mensais. Não é comprovante
+ // individual, nem entra no total detalhado. Caixa prevalece em caso de sobreposição.
+ let histBruto=0,histDesp=0,temHist=false;
+ for(const [mes,h] of Object.entries(historico||{}).sort()){
+  if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(mes)||mesesCaixa.has(mes)||de&&mes<de||ate&&mes>ate)continue;
+  const b=Math.round(Number(h&&h.bruto)*100),d=Math.round(Number(h&&h.desp)*100);if(!Number.isFinite(b)||b<0)continue;
+  const obs='Resumo mensal anterior ao app; sem data, pagador ou comprovantes individuais. Não somado ao Caixa.';
+  temHist=true;histBruto+=b;out.push([mes,'','','RESUMO HISTÓRICO','','Entradas informadas','','','','','',money(b),'',obs]);
+  if(!somenteEntradas&&Number.isFinite(d)&&d>=0){histDesp+=d;out.push([mes,'','','RESUMO HISTÓRICO','','Saídas informadas','','','','','',money(-d),'',obs]);}
+ }
+ if(temHist){out.push(['','','','TOTAL HISTÓRICO','','Entradas informadas','','','','','',money(histBruto),'','Separado do Caixa detalhado']);if(!somenteEntradas)out.push(['','','','TOTAL HISTÓRICO','','Saídas informadas','','','','','',money(-histDesp),'','Separado do Caixa detalhado']);
+ const nota='Caixa detalhado + resumo histórico não sobreposto. Há lacunas de comprovantes.';
+ out.push(['','','','TOTAL REGISTRADO','','Entradas','','','','','',money(sum[0]+histBruto),'',nota]);
+ if(!somenteEntradas)out.push(['','','','TOTAL REGISTRADO','','Saídas','','','','','',money(-sum[1]-histDesp),'',nota]);
+ }
  return comoLinhas?out:'\uFEFF'+out.map(linhaCsvFiscal).join('\r\n');
 }
 function gerarPdfContabil(rows,de,ate,somenteEntradas=true){
@@ -15377,7 +15392,7 @@ function gerarPdfContabil(rows,de,ate,somenteEntradas=true){
  const pagina=()=>{pdf.setFillColor(21,48,36);pdf.rect(0,0,W,23,'F');pdf.setTextColor(255,255,255);pdf.setFont('helvetica','bold');pdf.setFontSize(13);pdf.text(somenteEntradas?'JV Tênis | Entradas recebidas':'JV Tênis | Extrato contábil privado',M,10);pdf.setFont('helvetica','normal');pdf.setFontSize(9);pdf.text('Período: '+(de||'início dos registros')+' a '+(ate||'último registro'),M,17);pdf.setTextColor(30,30,30);y=30;};
  pagina();
  rows.slice(1).forEach(r=>{
-  const total=r[3].startsWith('TOTAL'),linhas=total?[r[0]+' '+r[3]+' - '+r[5]+': R$ '+r[11]]:[
+  const total=r[3].startsWith('TOTAL')||r[3]==='RESUMO HISTÓRICO',linhas=total?[r[0]+' '+r[3]+' - '+r[5]+': R$ '+r[11],r[13]].filter(Boolean):[
   r[0]+' | '+(r[1]||'Data não informada')+' | '+r[3]+' | R$ '+r[11]+' | '+r[4]+' | Competência '+(r[2]||'—'),
   r[5],r[6]?'Aluno: '+r[6]+' | Pagador: '+(r[7]||'não informado')+' | CPF: '+(r[8]||'não informado'):'',
   r[9]?'Endereço: '+r[9]+' | CEP: '+r[10]:'',r[12]||r[13]?'Forma: '+(r[12]||'—')+' | '+r[13]:''].filter(Boolean);
@@ -15395,7 +15410,7 @@ async function exportarContabil(formato){
  try{msg.textContent='Conferindo lançamentos e arquivos…';let fiscal={};let fiscalIndisponivel=false;try{fiscal=(await window.fbDB.ref(FISC_ROOT).get()).val()||{};}catch(e){if(!/permission|denied|permiss/i.test(String(e&&e.message||e)))throw e;fiscalIndisponivel=true;}const lanc=[...(DB.lancamentos||[])];
  for(const ano of DB.anosArquivados||[]){if(de&&ano<de.slice(0,4)||ate&&ano>ate.slice(0,4))continue;const s=await window.fbDB.ref(RAIZ+'/arquivo/'+ano+'/lancamentos').get();for(const x of Object.values(s.val()||{}))lanc.push(JSON.parse(x));}
  if(!fiscalAdmin()||cloudPending||_conflitoNuvem||_abriuSemConferir)throw Error('A sessão mudou.');
- if(formato==='pdf'){if(!window.jspdf)await libLocalOuCdn('lib/jspdf.umd.min.js','lib/jspdf.umd.min.js');if(!fiscalAdmin())throw Error('A sessão mudou.');const rows=relatorioContabil(lanc,DB.alunos,fiscal,de,ate,true,somenteEntradas);gerarPdfContabil(rows,de,ate,somenteEntradas).save(nomeArquivo+'.pdf');msg.textContent=fiscalIndisponivel?'PDF baixado sem dados fiscais; proteção ainda indisponível.':'PDF baixado. Guarde e compartilhe de forma privada.';return;}
- const csv=relatorioContabil(lanc,DB.alunos,fiscal,de,ate,false,somenteEntradas);const a=document.createElement('a'),url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.href=url;a.download=nomeArquivo+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);msg.textContent=fiscalIndisponivel?'CSV baixado sem dados fiscais; proteção ainda indisponível.':'CSV baixado. Confira pendências cadastrais e envie somente à contabilidade autorizada.';
+ if(formato==='pdf'){if(!window.jspdf)await libLocalOuCdn('lib/jspdf.umd.min.js','lib/jspdf.umd.min.js');if(!fiscalAdmin())throw Error('A sessão mudou.');const rows=relatorioContabil(lanc,DB.alunos,fiscal,de,ate,true,somenteEntradas,DB.histMes);gerarPdfContabil(rows,de,ate,somenteEntradas).save(nomeArquivo+'.pdf');msg.textContent=fiscalIndisponivel?'PDF baixado sem dados fiscais; proteção ainda indisponível.':'PDF baixado. Guarde e compartilhe de forma privada.';return;}
+ const csv=relatorioContabil(lanc,DB.alunos,fiscal,de,ate,false,somenteEntradas,DB.histMes);const a=document.createElement('a'),url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.href=url;a.download=nomeArquivo+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);msg.textContent=fiscalIndisponivel?'CSV baixado sem dados fiscais; proteção ainda indisponível.':'CSV baixado. Confira pendências cadastrais e envie somente à contabilidade autorizada.';
  }catch(e){msg.textContent='Não foi possível gerar exportação completa e segura. '+(e.message&&/Lançamento|Versões|mês|sessão/.test(e.message)?e.message:'Confira a conexão e as regras fiscais.');}
 }
