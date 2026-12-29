@@ -1870,7 +1870,7 @@ function esperarAuth(){
         <div class="field full"><label>Nome completo</label><input id="cad-new-nome" autocomplete="name" maxlength="120" placeholder="Seu nome"></div>
         <div class="field"><label>WhatsApp com DDD</label><input id="cad-new-tel" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="(41) 99999-9999"></div>
         <div class="field"><label>E-mail</label><input id="cad-new-email" type="email" autocomplete="email" maxlength="160" placeholder="voce@email.com"></div>
-        <div class="field"><label for="cad-new-cpf">CPF do responsável pelo pagamento</label><input id="cad-new-cpf" type="text" maxlength="240" autocomplete="off"></div><div class="field"><label for="cad-new-endereco">Endereço completo (com número e complemento)</label><input id="cad-new-endereco" type="text" maxlength="240" autocomplete="off"></div><div class="field"><label for="cad-new-cep">CEP</label><input id="cad-new-cep" type="text" maxlength="240" autocomplete="off"></div><div class="field"><label for="cad-new-nascimento">Data de nascimento do aluno</label><input id="cad-new-nascimento" type="date" maxlength="240" autocomplete="off"></div><div class="field full"><label>Nome de quem paga (responsável)</label><input id="cad-new-pagador" maxlength="120"></div><p class="cad-new-intro">Dados fiscais privados: usados no cadastro e contabilidade. Para menores, informe CPF e nome do responsável pelo pagamento.</p><div class="field full"><label>Tenho interesse em</label>
+        <div id="cad-new-fiscal-fields" class="full" hidden><div class="field"><label for="cad-new-cpf">CPF do responsável pelo pagamento</label><input id="cad-new-cpf" type="text" maxlength="240" autocomplete="off"></div><div class="field"><label for="cad-new-endereco">Endereço completo (com número e complemento)</label><input id="cad-new-endereco" type="text" maxlength="240" autocomplete="off"></div><div class="field"><label for="cad-new-cep">CEP</label><input id="cad-new-cep" type="text" maxlength="240" autocomplete="off"></div><div class="field"><label for="cad-new-nascimento">Data de nascimento do aluno</label><input id="cad-new-nascimento" type="date" maxlength="240" autocomplete="off"></div><div class="field full"><label>Nome de quem paga (responsável)</label><input id="cad-new-pagador" maxlength="120"></div><p class="cad-new-intro">Dados fiscais privados: usados no cadastro e contabilidade. Para menores, informe CPF e nome do responsável pelo pagamento.</p></div><div class="field full"><label>Tenho interesse em</label>
           <select id="cad-new-interesse">
             <option value="Aulas particulares">Aulas particulares</option>
             <option value="Aulas em grupo">Aulas em grupo</option>
@@ -2208,7 +2208,7 @@ function esperarAuth(){
         <div class="jv-row"><span>Plano</span><b id="perfil-plano">—</b></div>
         <div class="jv-row"><span>Segurança do aparelho</span><b id="perfil-vinculo">—</b></div>
       </div>
-      <div class="jv-section-card"><button class="buy-btn jv-wide-action" onclick="document.getElementById('ov-fiscal-aluno').classList.add('on')">Atualizar meus dados cadastrais</button></div><div class="jv-section-card" id="mfit-box" style="display:none">
+      <div class="jv-section-card"><button class="buy-btn jv-wide-action" onclick="abrirFiscalAluno()">Atualizar meus dados cadastrais</button></div><div class="jv-section-card" id="mfit-box" style="display:none">
         <p class="sec-eyebrow">Seu treino</p>
         <h2 class="sec-title">Treino no <em>MFit</em></h2>
         <button class="buy-btn jv-wide-action" onclick="abrirMFit()">↗ Abrir meu treino no MFit</button>
@@ -2649,10 +2649,12 @@ function validarFiscalAluno(x){
 }
 
 function lerFiscalAluno(prefix){const v={};FISC_KEYS_ALUNO.forEach(k=>v[k]=String(document.getElementById(prefix+k).value||'').trim());['cep','cpf','tel'].forEach(k=>v[k]=v[k].replace(/\D/g,''));v.ts=Date.now();return v;}
+async function fiscalDisponivelAluno(){try{await esperarAuth();return !!(authUid()&&hasCloud()&&(await window.fbDB.ref('jvtenis/fiscal_capacidade_v1').get()).val()===true);}catch(e){return false;}}
+async function abrirFiscalAluno(){if(!await fiscalDisponivelAluno()){toast('Canal fiscal privado ainda não habilitado pela academia.');return;}document.getElementById('ov-fiscal-aluno').classList.add('on');}
 async function enviarFiscalAluno(){
  const msg=document.getElementById('fa-nota'),v=lerFiscalAluno('fa-');
  if(!validarFiscalAluno(v)){msg.textContent='Confira todos os campos e o CPF.';return;}
- try{await esperarAuth();const uid=authUid();if(!uid||!hasCloud())throw Error('Sem nuvem');const link=await cloudGet('jvtenis/'+VINC_KEY+'/'+uid);if(!link||link.ativo!==true)throw Error('Sem vínculo aprovado');
+ try{if(!await fiscalDisponivelAluno())throw Error('Canal protegido indisponível');const uid=authUid();if(!uid||!hasCloud())throw Error('Sem nuvem');const link=await cloudGet('jvtenis/'+VINC_KEY+'/'+uid);if(!link||link.ativo!==true)throw Error('Sem vínculo aprovado');
  await window.fbDB.ref('jvtenis/fiscal_pedidos_v1/'+uid).set(v);FISC_KEYS_ALUNO.forEach(k=>document.getElementById('fa-'+k).value='');msg.textContent='Dados enviados à academia para conferência.';
  }catch(e){msg.textContent='Canal protegido indisponível ou aparelho sem acesso. Consulte a academia.';}
 }
@@ -2679,6 +2681,7 @@ function abrirCadastroNovo(){
   if(box)box.style.display=pend?'block':'none';
   if(pend)mostrarCadastroPendente(pend.nome||'');
   ov.classList.add('on');
+  fiscalDisponivelAluno().then(ok=>{const f=document.getElementById('cad-new-fiscal-fields');if(f)f.hidden=!ok;});
 }
 function fecharCadastroNovo(){const ov=document.getElementById('ov-cadastro-novo');if(ov)ov.classList.remove('on');}
 async function enviarCadastroNovo(){
@@ -2696,10 +2699,12 @@ async function enviarCadastroNovo(){
     const uid=authUid();
     if(!hasCloud()||!uid)throw new Error('sem conexão');
     const item={uid:uid,nome:nome,tel:tel,email:email,interesse:interesse,origem:'app-aluno',ts:Date.now()};
-    const fiscal=lerFiscalAluno('cad-new-');
-    if(!validarFiscalAluno(fiscal)){err.textContent='Confira todos os dados fiscais, inclusive CPF válido, CEP, e-mail e nascimento.';return;}
-    await window.fbDB.ref('jvtenis').update({['fila_cadastros/'+uid]:item,['fiscal_pedidos_v1/'+uid]:fiscal});
-    ['cpf','endereco','cep','nascimento','pagador'].forEach(k=>document.getElementById('cad-new-'+k).value='');
+    const canal=await fiscalDisponivelAluno();
+    if(canal){const fiscal=lerFiscalAluno('cad-new-');
+      if(!validarFiscalAluno(fiscal)){err.textContent='Confira todos os dados fiscais, inclusive CPF válido, CEP, e-mail e nascimento.';return;}
+      await window.fbDB.ref('jvtenis').update({['fila_cadastros/'+uid]:item,['fiscal_pedidos_v1/'+uid]:fiscal});
+      ['cpf','endereco','cep','nascimento','pagador'].forEach(k=>document.getElementById('cad-new-'+k).value='');
+    }else await window.fbDB.ref('jvtenis/fila_cadastros/'+uid).set(item);
     salvarCadastroPendente({uid:uid,nome:nome,tel:tel,email:email,ts:item.ts});
     err.textContent='';
     mostrarCadastroPendente(nome);

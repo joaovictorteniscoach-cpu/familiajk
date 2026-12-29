@@ -208,7 +208,7 @@
       },
       "fiscal_v1": {
         ".read": "auth != null && auth.uid === 'XEulBs95uZV1JhfUuz6SmjUaeVv1'",
-        ".write": "auth != null && auth.uid === 'XEulBs95uZV1JhfUuz6SmjUaeVv1'",
+        ".write": "auth != null && auth.uid === 'XEulBs95uZV1JhfUuz6SmjUaeVv1' && root.child('jvtenis/fiscal_capacidade_v1').val() === true",
         "$alunoId": {
           ".validate": "newData.hasChildren(['nome','cpf','endereco','cep','tel','email','nascimento','pagador','ts'])",
           "nome": {
@@ -245,9 +245,9 @@
       },
       "fiscal_pedidos_v1": {
         ".read": "auth != null && auth.uid === 'XEulBs95uZV1JhfUuz6SmjUaeVv1'",
-        ".write": "auth != null && auth.uid === 'XEulBs95uZV1JhfUuz6SmjUaeVv1'",
+        ".write": "auth != null && auth.uid === 'XEulBs95uZV1JhfUuz6SmjUaeVv1' && root.child('jvtenis/fiscal_capacidade_v1').val() === true",
         "$uid": {
-          ".write": "auth != null && auth.uid === $uid && newData.exists()",
+          ".write": "auth != null && auth.uid === $uid && newData.exists() && root.child('jvtenis/fiscal_capacidade_v1').val() === true",
           ".validate": "newData.hasChildren(['nome','cpf','endereco','cep','tel','email','nascimento','pagador','ts'])",
           "nome": {
             ".validate": "newData.isString() && newData.val().length <= 120 && newData.val().length >= 3"
@@ -280,6 +280,11 @@
             ".validate": false
           }
         }
+      },
+      "fiscal_capacidade_v1": {
+        ".read": "auth != null",
+        ".write": "auth != null && auth.uid === 'XEulBs95uZV1JhfUuz6SmjUaeVv1'",
+        ".validate": "newData.isBoolean()"
       }
     }
   }

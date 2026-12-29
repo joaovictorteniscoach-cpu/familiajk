@@ -6359,7 +6359,8 @@ function openAlunoModal(id){
   const mais=document.getElementById('a-mais');if(mais)mais.open=false;
   ['a-creditos','a-credgrupo','a-repos','a-loccred'].forEach(x=>{const e=document.getElementById(x);if(e&&!e._cad){e._cad=1;e.addEventListener('input',pintarSaldosCad);}});
   pintarFormCad();
-  document.getElementById('fisc-novo-admin').hidden=!!id||!fiscalAdmin();document.getElementById('a-fiscal-btn').hidden=!id||!fiscalAdmin();
+  const fiscalSessao=_cadSessao;document.getElementById('fisc-novo-admin').hidden=true;document.getElementById('a-fiscal-btn').hidden=true;
+  if(fiscalAdmin())fiscalDisponivel().then(ok=>{if(fiscalSessao===_cadSessao){document.getElementById('fisc-novo-admin').hidden=!!id||!ok;document.getElementById('a-fiscal-btn').hidden=!id||!ok;}});
   ['cpf','endereco','cep','email','nascimento','pagador'].forEach(k=>document.getElementById('fna-'+k).value='');
   m.classList.add('on');
 }
@@ -6913,8 +6914,8 @@ async function saveAluno(){
     let c;do{c=genCode();}while(DB.alunos.some(x=>x.codigo===c));
     if(data.responsavelId&&!await copiarAntesDoCadastro(contexto))return false;
     const novoId='a'+Date.now();
-    if(mesReal()>='2027-01'&&ehDono()&&!fiscalAdmin()){toast('Entre na conta da academia e conecte à nuvem para cadastrar dados privados.');return false;}
-    if(fiscalAdmin()){
+    const canalFiscal=fiscalAdmin()&&await fiscalDisponivel();
+    if(canalFiscal){
       const f={nome:data.nome,tel:data.tel,ts:Date.now()};['cpf','endereco','cep','email','nascimento','pagador'].forEach(k=>f[k]=document.getElementById('fna-'+k).value.trim());
       ['cpf','cep'].forEach(k=>f[k]=f[k].replace(/\D/g,''));
       if(!fiscalValido(f)){toast('Preencha todos os dados fiscais do novo aluno.');return false;}
@@ -15114,8 +15115,8 @@ async function uidCadastroLivre(uid){
 }
 async function aprovarCadastro(key){
   const c=CADASTROS[key];if(!c)return;
-  if(mesReal()>='2027-01'){
-    if(!fiscalAdmin()){toast('A conta administrativa autenticada é necessária para aprovar um novo aluno.');return;}
+  if(!fiscalAdmin()){toast('Entre na conta da academia para aprovar o cadastro.');return;}
+  if(await fiscalDisponivel()){
     try{const p=await window.fbDB.ref(FISC_INTAKE+'/'+key).get();if(!fiscalPedidoValido(key,c,p.val())){toast('Cadastro fiscal protegido incompleto. Peça ao aluno os dados antes da aprovação.');return;}}
     catch(e){toast('Não foi possível verificar o cadastro fiscal privado.');return;}
   }
@@ -15301,11 +15302,12 @@ function fiscalValido(x){
 }
 function fiscalPedidoValido(key,c,pedido){return !!(c&&typeof key==='string'&&key===c.uid&&fiscalValido(pedido));}
 function fiscalAdmin(){return ehDono()&&hasCloud()&&firebase.auth().currentUser&&firebase.auth().currentUser.uid===UID_DONO;}
+async function fiscalDisponivel(){try{return fiscalAdmin()&&(await window.fbDB.ref('jvtenis/fiscal_capacidade_v1').get()).val()===true;}catch(e){return false;}}
 function fiscalCampos(prefix){const v={};FISC_KEYS.forEach(k=>v[k]=String(document.getElementById(prefix+k).value||'').trim());['cep','cpf','tel'].forEach(k=>v[k]=v[k].replace(/\D/g,''));v.ts=Date.now();return v;}
 function fiscalPreencher(x){FISC_KEYS.forEach(k=>document.getElementById('fisc-'+k).value=(x&&x[k])||'');}
 let FISC_ORIG=null,FISC_ED_ID=null,FISC_PED_UID=null,FISC_SEQ=0;
-function abrirFiscalFicha(){
- if(!fiscalAdmin()){toast('Faça login na conta da academia para acessar dados privados.');return;}
+async function abrirFiscalFicha(){
+ if(!fiscalAdmin()||!await fiscalDisponivel()){toast('Faça login na conta da academia para acessar dados privados.');return;}
  const sel=document.getElementById('fisc-id'),id=document.getElementById('a-id').value;
  sel.innerHTML='<option value="">Escolha o aluno</option>'+DB.alunos.map(a=>'<option value="'+esc(a.id)+'">'+esc(a.nome)+'</option>').join('');
  sel.value=id||'';document.getElementById('ov-fiscal').classList.add('on');carregarFiscalFicha();
@@ -15313,12 +15315,13 @@ function abrirFiscalFicha(){
 async function carregarFiscalFicha(){
  const seq=++FISC_SEQ,id=document.getElementById('fisc-id').value; FISC_ORIG=null;FISC_ED_ID=null;FISC_PED_UID=null;fiscalPreencher({});
  const a=DB.alunos.find(x=>x.id===id),msg=document.getElementById('fisc-nota');if(!fiscalAdmin()||!a){msg.textContent='Selecione um aluno.';return;}
+ if(!await fiscalDisponivel()){msg.textContent='O canal fiscal ainda não está habilitado. Não preencha documentos até a liberação.';return;}
  try{const snap=await window.fbDB.ref(FISC_ROOT+'/'+id).get();if(seq!==FISC_SEQ||!fiscalAdmin())return;
  FISC_ORIG=snap.val();FISC_ED_ID=id;fiscalPreencher(FISC_ORIG||{nome:a.nome,tel:a.tel,email:a.email,pagador:(pagadorFamilia(a)||a).nome});msg.textContent=FISC_ORIG?'Dados cadastrados.':'Cadastro incompleto — preencha sem inventar informações.';
  }catch(e){msg.textContent='Proteção fiscal ainda não habilitada na nuvem. Nenhum dado foi carregado.';}
 }
 async function carregarFiscalPedido(){
- if(!fiscalAdmin()||!FISC_ED_ID)return;
+ if(!fiscalAdmin()||!await fiscalDisponivel()||!FISC_ED_ID)return;
  const id=FISC_ED_ID,seq=FISC_SEQ,msg=document.getElementById('fisc-nota');
  try{const [v,p]=await Promise.all([window.fbDB.ref('jvtenis/'+VINC_KEY).get(),window.fbDB.ref(FISC_INTAKE).get()]);
  if(seq!==FISC_SEQ||!fiscalAdmin())return;
@@ -15328,7 +15331,7 @@ async function carregarFiscalPedido(){
  }catch(e){msg.textContent='Não consegui ler os pedidos privados.';}
 }
 async function salvarFiscalFicha(){
- if(!fiscalAdmin()||!FISC_ED_ID||FISC_ED_ID!==document.getElementById('fisc-id').value)return;
+ if(!fiscalAdmin()||!await fiscalDisponivel()||!FISC_ED_ID||FISC_ED_ID!==document.getElementById('fisc-id').value)return;
  const id=FISC_ED_ID,orig=FISC_ORIG,ped=FISC_PED_UID,v=fiscalCampos('fisc-'),msg=document.getElementById('fisc-nota');if(!fiscalValido(v)){msg.textContent='Confira nome, CPF válido, endereço, CEP, telefone, e-mail e nascimento.';return;}
  try{const res=await window.fbDB.ref(FISC_ROOT+'/'+id).transaction(atual=>JSON.stringify(atual||null)===JSON.stringify(orig||null)?v:undefined);
  if(!res.committed){msg.textContent='Dados alterados em outro dispositivo. Reabra para conferir.';return;}

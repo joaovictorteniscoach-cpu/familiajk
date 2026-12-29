@@ -55,7 +55,6 @@ j = ler(os.path.join(GEST, "lib", "app-gestao.js"))
 j = troca(j, "const AVATAR_GESTAO_KEY='jvt-avatar-gestao-v1';", "const AVATAR_GESTAO_KEY='jvt-demo-avatar-gestao-v1';")
 j = troca(j, "function hasCloud(){return !!(window.fbDB);}", "function hasCloud(){return false;} // DEMO: nunca toca a nuvem real")
 # A demonstração não coleta documentos reais ou usa o portão fiscal da produção.
-j = j.replace("if(mesReal()>='2027-01'&&ehDono()&&!fiscalAdmin())", "if(false) /* DEMO */")
 h = re.sub(r'<button class="btn btn-ghost" onclick="(?:abrirContabil|abrirFiscalFicha)\(\)">[^<]*</button>', "", h)
 j = re.sub(r"const ENDERECO_ATUAL='[^']*';", "const ENDERECO_ATUAL='https://cursoecapacitacao.netlify.app/demo/';", j, count=1)
 j = troca(j, "if(window.fbDB||t>=40){load();return;}", "if(window.JV_DEMO||window.fbDB||t>=40){load();return;}")

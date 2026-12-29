@@ -3779,3 +3779,8 @@ admin, publicar app, testar aparelho real.** Falha de regra interrompe
 gravação sem fallback; alunos legados continuam usando app. Sem envio externo.
 Testes sintéticos e emulador local passaram; revisão do navegador e CI
 pendentes. Nenhum dado real, regra em produção ou deploy alterado.
+Ativação por fiscal_capacidade_v1 (booleano administrativo, padrão ausente/falso):
+campos privados ficam ocultos; nem aluno autenticado nem administrador gravam
+fiscal enquanto falso. Habilitar somente depois de verificação das regras
+efetivas. Exportação contábil funciona sem o canal (lacunas sinalizadas).
+OFX não é oferecido: Caixa não comprova extrato bancário.
