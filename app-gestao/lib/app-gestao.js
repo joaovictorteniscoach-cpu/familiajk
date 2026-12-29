@@ -6913,6 +6913,7 @@ async function saveAluno(){
     let c;do{c=genCode();}while(DB.alunos.some(x=>x.codigo===c));
     if(data.responsavelId&&!await copiarAntesDoCadastro(contexto))return false;
     const novoId='a'+Date.now();
+    if(mesReal()>='2027-01'&&ehDono()&&!fiscalAdmin()){toast('Entre na conta da academia e conecte à nuvem para cadastrar dados privados.');return false;}
     if(fiscalAdmin()){
       const f={nome:data.nome,tel:data.tel,ts:Date.now()};['cpf','endereco','cep','email','nascimento','pagador'].forEach(k=>f[k]=document.getElementById('fna-'+k).value.trim());
       ['cpf','cep'].forEach(k=>f[k]=f[k].replace(/\D/g,''));
@@ -15113,8 +15114,9 @@ async function uidCadastroLivre(uid){
 }
 async function aprovarCadastro(key){
   const c=CADASTROS[key];if(!c)return;
-  if(fiscalAdmin()&&mesReal()>='2027-01'){
-    try{const p=await window.fbDB.ref(FISC_INTAKE+'/'+key).get();if(key!==c.uid||!fiscalValido(p.val())){toast('Cadastro fiscal protegido incompleto. Peça ao aluno os dados antes da aprovação.');return;}}
+  if(mesReal()>='2027-01'){
+    if(!fiscalAdmin()){toast('A conta administrativa autenticada é necessária para aprovar um novo aluno.');return;}
+    try{const p=await window.fbDB.ref(FISC_INTAKE+'/'+key).get();if(!fiscalPedidoValido(key,c,p.val())){toast('Cadastro fiscal protegido incompleto. Peça ao aluno os dados antes da aprovação.');return;}}
     catch(e){toast('Não foi possível verificar o cadastro fiscal privado.');return;}
   }
   let cod;do{cod=genCode();}while(DB.alunos.some(x=>x.codigo===cod));
@@ -15297,6 +15299,7 @@ function fiscalValido(x){
     &&x.email.length<=160&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x.email)&&/^\d{4}-\d{2}-\d{2}$/.test(x.nascimento)
     &&!isNaN(Date.parse(x.nascimento))&&new Date(x.nascimento+'T12:00:00').toISOString().slice(0,10)===x.nascimento&&x.nascimento<=dKey(new Date());
 }
+function fiscalPedidoValido(key,c,pedido){return !!(c&&typeof key==='string'&&key===c.uid&&fiscalValido(pedido));}
 function fiscalAdmin(){return ehDono()&&hasCloud()&&firebase.auth().currentUser&&firebase.auth().currentUser.uid===UID_DONO;}
 function fiscalCampos(prefix){const v={};FISC_KEYS.forEach(k=>v[k]=String(document.getElementById(prefix+k).value||'').trim());['cep','cpf','tel'].forEach(k=>v[k]=v[k].replace(/\D/g,''));v.ts=Date.now();return v;}
 function fiscalPreencher(x){FISC_KEYS.forEach(k=>document.getElementById('fisc-'+k).value=(x&&x[k])||'');}
@@ -15335,10 +15338,12 @@ async function salvarFiscalFicha(){
 }
 function abrirContabil(){
  if(!fiscalAdmin()||cloudPending||_conflitoNuvem||_abriuSemConferir){toast('Confirme a nuvem e a conta da academia antes de exportar.');return;}
- document.getElementById('ct-de').value=monthKey();document.getElementById('ct-ate').value=monthKey();document.getElementById('ct-nota').textContent='';document.getElementById('ov-contabil').classList.add('on');
+ const mes=monthKey()<'2027-01'?'2027-01':monthKey();document.getElementById('ct-de').value=mes;document.getElementById('ct-ate').value=mes;document.getElementById('ct-nota').textContent='';document.getElementById('ov-contabil').classList.add('on');
 }
 function periodoContabilTodos(){document.getElementById('ct-de').value='';document.getElementById('ct-ate').value='';document.getElementById('ct-nota').textContent='Todos os períodos, inclusive arquivos disponíveis na nuvem.';}
 function linhaCsvFiscal(arr){return arr.map(v=>{let s=String(v??'');if(/^[\s\uFEFF]*[=+@-]/.test(s)&&!/^[-+]?\d+(,\d{2})?$/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"';}).join(';');}
+function cpfContabil(s){return /^\d{11}$/.test(s||'')?s.slice(0,3)+'.'+s.slice(3,6)+'.'+s.slice(6,9)+'-'+s.slice(9):'';}
+function cepContabil(s){return /^\d{8}$/.test(s||'')?s.slice(0,5)+'-'+s.slice(5):'';}
 function relatorioContabil(lanc,alunos,fisc,de,ate,comoLinhas){
  const mapa=new Map(alunos.map(a=>[a.id,a])),vis=new Map(),rows=[],tot=new Map();
  const money=c=>(c/100).toFixed(2).replace('.',',');
@@ -15346,11 +15351,11 @@ function relatorioContabil(lanc,alunos,fisc,de,ate,comoLinhas){
   const dat=/^\d{4}-\d{2}-\d{2}$/.test(l.data||'')?l.data:'',mes=dat?dat.slice(0,7):l.mes||'';if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(mes))throw Error('Há lançamento sem mês.');if(de&&mes<de||ate&&mes>ate)continue;
   const c=Math.round(Number(l.valor)*100);if(!Number.isFinite(c)||c===0)continue;
   const a=mapa.get(l.alunoId),f=fisc[l.alunoId]||{},tipo=c<0?'SAÍDA':'ENTRADA',status=!dat?'SEM DATA EXATA':(!a&&c>0?'SEM VÍNCULO':a&&!fiscalValido(f)?'CADASTRO INCOMPLETO':a&&c>0?'DADOS CADASTRAIS ATUAIS':'');
-  rows.push([mes,dat,l.competenciaMensalidade||'',tipo,l.cat||'',l.desc||'',f.nome||(a&&a.nome)||'',f.pagador||'',f.cpf||'',f.endereco||'',f.cep||'',money(c),l.formaPagamento||'',status]);
+  rows.push([mes,dat,l.competenciaMensalidade||'',tipo,l.cat||'',l.desc||'',f.nome||(a&&a.nome)||'',f.pagador||'',cpfContabil(f.cpf),f.endereco||'',cepContabil(f.cep),money(c),l.formaPagamento||'',status]);
   const t=tot.get(mes)||[0,0];t[c<0?1:0]+=Math.abs(c);tot.set(mes,t);
  }
  rows.sort((a,b)=>(a[0]+a[1]).localeCompare(b[0]+b[1]));
- const out=[['Mês Caixa','Data pagamento','Competência','Tipo','Categoria','Descrição','Aluno','Pagador informado','CPF pagador','Endereço','CEP','Valor R$','Forma','Observação']];
+ const out=[['Mês Caixa','Data pagamento','Competência','Tipo','Categoria','Descrição','Aluno','Pagador cadastrado (não comprovado)','CPF cadastrado do pagador','Endereço','CEP','Valor R$','Forma','Observação']];
  let sum=[0,0];for(const [m,t] of [...tot].sort()){out.push(...rows.filter(r=>r[0]===m));out.push([m,'','','TOTAL MENSAL','','Entradas', '', '', '', '', '',money(t[0]),'','']);out.push([m,'','','TOTAL MENSAL','','Saídas','','','','','',money(-t[1]),'','']);sum[0]+=t[0];sum[1]+=t[1];}
  out.push(['','','','TOTAL PERÍODO','','Entradas','','','','','',money(sum[0]),'',''],['','','','TOTAL PERÍODO','','Saídas','','','','','',money(-sum[1]),'',''],['','','','TOTAL PERÍODO','','Saldo','','','','','',money(sum[0]-sum[1]),'','']);
  return comoLinhas?out:'\uFEFF'+out.map(linhaCsvFiscal).join('\r\n');
@@ -15375,10 +15380,10 @@ function gerarPdfContabil(rows,de,ate){
 async function exportarContabil(formato){
  if(!fiscalAdmin()||cloudPending||_conflitoNuvem||_abriuSemConferir)return;
  const de=document.getElementById('ct-de').value,ate=document.getElementById('ct-ate').value,msg=document.getElementById('ct-nota');if(de&&ate&&de>ate){msg.textContent='Período inválido.';return;}
- try{msg.textContent='Conferindo lançamentos e arquivos…';const dados=await window.fbDB.ref(FISC_ROOT).get();const lanc=[...(DB.lancamentos||[])];
+ try{msg.textContent='Conferindo lançamentos e arquivos…';let fiscal={};let fiscalIndisponivel=false;try{fiscal=(await window.fbDB.ref(FISC_ROOT).get()).val()||{};}catch(e){if(!/permission|denied|permiss/i.test(String(e&&e.message||e)))throw e;fiscalIndisponivel=true;}const lanc=[...(DB.lancamentos||[])];
  for(const ano of DB.anosArquivados||[]){if(de&&ano<de.slice(0,4)||ate&&ano>ate.slice(0,4))continue;const s=await window.fbDB.ref(RAIZ+'/arquivo/'+ano+'/lancamentos').get();for(const x of Object.values(s.val()||{}))lanc.push(JSON.parse(x));}
  if(!fiscalAdmin()||cloudPending||_conflitoNuvem||_abriuSemConferir)throw Error('A sessão mudou.');
- if(formato==='pdf'){if(!window.jspdf)await libLocalOuCdn('lib/jspdf.umd.min.js','lib/jspdf.umd.min.js');if(!fiscalAdmin())throw Error('A sessão mudou.');const rows=relatorioContabil(lanc,DB.alunos,dados.val()||{},de,ate,true);gerarPdfContabil(rows,de,ate).save('JV-contabilidade-'+(de||'todos')+'-'+(ate||'todos')+'.pdf');msg.textContent='PDF baixado. Guarde e compartilhe de forma privada.';return;}
- const csv=relatorioContabil(lanc,DB.alunos,dados.val()||{},de,ate);const a=document.createElement('a'),url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.href=url;a.download='JV-contabilidade-'+(de||'todos')+'-'+(ate||'todos')+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);msg.textContent='CSV baixado. Confira pendências cadastrais e envie somente à contabilidade autorizada.';
+ if(formato==='pdf'){if(!window.jspdf)await libLocalOuCdn('lib/jspdf.umd.min.js','lib/jspdf.umd.min.js');if(!fiscalAdmin())throw Error('A sessão mudou.');const rows=relatorioContabil(lanc,DB.alunos,fiscal,de,ate,true);gerarPdfContabil(rows,de,ate).save('JV-contabilidade-'+(de||'todos')+'-'+(ate||'todos')+'.pdf');msg.textContent=fiscalIndisponivel?'PDF baixado sem dados fiscais; proteção ainda indisponível.':'PDF baixado. Guarde e compartilhe de forma privada.';return;}
+ const csv=relatorioContabil(lanc,DB.alunos,fiscal,de,ate);const a=document.createElement('a'),url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.href=url;a.download='JV-contabilidade-'+(de||'todos')+'-'+(ate||'todos')+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);msg.textContent=fiscalIndisponivel?'CSV baixado sem dados fiscais; proteção ainda indisponível.':'CSV baixado. Confira pendências cadastrais e envie somente à contabilidade autorizada.';
  }catch(e){msg.textContent='Não foi possível gerar exportação completa e segura. '+(e.message&&/Lançamento|Versões|mês|sessão/.test(e.message)?e.message:'Confira a conexão e as regras fiscais.');}
 }

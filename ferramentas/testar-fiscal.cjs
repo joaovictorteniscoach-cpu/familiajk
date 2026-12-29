@@ -1,12 +1,12 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const src=fs.readFileSync('app-gestao/lib/app-gestao.js','utf8').split('// Dados fiscais ficam')[1];
-const code='const dKey=()=> "2027-01-31";'+src.slice(src.indexOf('const FISC_KEYS'))+'\n;globalThis.out={fiscalCpf,fiscalValido,relatorioContabil,linhaCsvFiscal,gerarPdfContabil}';
+const code='const dKey=()=> "2027-01-31";'+src.slice(src.indexOf('const FISC_KEYS'))+'\n;globalThis.out={fiscalCpf,fiscalValido,fiscalPedidoValido,cpfContabil,cepContabil,relatorioContabil,linhaCsvFiscal,gerarPdfContabil}';
 const ctx={window:{jspdf:require('../app-gestao/lib/jspdf.umd.min.js')},pdfTxt:s=>String(s)};vm.createContext(ctx);vm.runInContext(code,ctx);const {fiscalCpf,fiscalValido,relatorioContabil,linhaCsvFiscal}=ctx.out;
 const f={nome:'Pessoa Teste',pagador:'Responsavel Teste',cpf:'52998224725',endereco:'Rua Ficticia 1',cep:'80000000',tel:'41900000000',email:'ficticio@example.com',nascimento:'2000-01-01'};
-assert(fiscalCpf(f.cpf));assert(!fiscalCpf('11111111111'));assert(!fiscalCpf('52998224726'));assert(fiscalValido(f));assert(!fiscalValido({...f,nascimento:'2027-01-32'}));assert(!fiscalValido({}));assert(linhaCsvFiscal(['=HYPERLINK("x")']).startsWith('"\'='));
+assert(fiscalCpf(f.cpf));assert(!fiscalCpf('11111111111'));assert(!fiscalCpf('52998224726'));assert(fiscalValido(f));assert(ctx.out.fiscalPedidoValido('A',{uid:'A'},f));assert(!ctx.out.fiscalPedidoValido('B',{uid:'A'},f));assert(!ctx.out.fiscalPedidoValido('A',{uid:'A'},{}));assert.equal(ctx.out.cpfContabil('01234567890'),'012.345.678-90');assert.equal(ctx.out.cepContabil('01234567'),'01234-567');assert(!fiscalValido({...f,nascimento:'2027-01-32'}));assert(!fiscalValido({}));assert(linhaCsvFiscal(['=HYPERLINK("x")']).startsWith('"\'='));
 const l={id:'t1',alunoId:'a',valor:100,cat:'mensalidade',data:'2027-01-02',competenciaMensalidade:'2026-12',desc:'=falso'};
 const csv=relatorioContabil([l,l,{id:'t2',valor:-20,cat:'despesa',data:'2027-01-10'},{id:'t3',valor:30,cat:'avulsa',mes:'2027-02'}],[{id:'a',nome:'Ficticio'}],{a:f},'2027-01','2027-01');
-assert(csv.startsWith('\uFEFF'));assert(csv.includes('2026-12'));assert(csv.includes('52998224725'));assert(csv.includes('80,00'));assert(!csv.includes('t3'));assert.equal(csv.match(/Responsavel Teste/g).length,1);
+assert(csv.startsWith('\uFEFF'));assert(csv.includes('2026-12'));assert(csv.includes('529.982.247-25'));assert(csv.includes('80,00'));assert(!csv.includes('t3'));assert.equal(csv.match(/Responsavel Teste/g).length,1);
 assert.throws(()=>relatorioContabil([l,{...l,valor:1}],[],{},'',''));
 const r=JSON.parse(fs.readFileSync('ferramentas/firebase-regras-fiscal-proposta.json','utf8')).rules;
 assert.equal(r['.read'],undefined);assert.equal(r.jvtenis['.read'],undefined);assert(!r.jvtenis.fiscal_v1['.read'].includes('||'));assert(!r.jvtenis.fiscal_pedidos_v1['$uid']['.read']);assert(r.jvtenis.fiscal_pedidos_v1['$uid']['.write'].includes('auth.uid === $uid'));
