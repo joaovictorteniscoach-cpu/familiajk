@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import {projectAgenda} from './project-agenda.mjs';
+import {stableGoogleId,googleBody,previewBridge} from './bridge-preview.mjs';
+const opts={now:'2026-12-28T08:00:00-03:00',from:'2026-12-28',through:'2027-01-04'};
+const snapshot={carimbos:{savedAt:42},agenda:{eventos:[{id:'synthetic-e1',data:'2026-12-28',hora:'09:00',tipo:'aula',titulo:'PRIVATE STUDENT NAME'}],fixos:[],excecoes:[]}};
+const one=projectAgenda(snapshot,opts).events[0];
+const ctx={secret:'not-actual-secret-just-a-test-1234567890',tenant:'stage'};
+const body=googleBody(one,ctx);
+assert.equal(body.id,stableGoogleId(ctx.secret,ctx.tenant,one.key));
+assert.ok(/^[0-9a-v]{5,1024}$/.test(body.id));
+assert.ok(!JSON.stringify(body).includes('PRIVATE STUDENT NAME'));
+assert.ok(!JSON.stringify(body).includes('"refs"'));
+const stage={snapshot,commitId:'a'};
+const base={withLease:f=>f(),readConfirmed:async()=>stage,listManaged:async()=>[],options:opts};
+assert.equal((await previewBridge(base)).actions[0].action,'insert');
+let n=0;assert.equal((await previewBridge({...base,readConfirmed:async()=>({...stage,commitId:String(n++)})})).status,'source-changed');
+console.log('6 preflight assertions passed');
