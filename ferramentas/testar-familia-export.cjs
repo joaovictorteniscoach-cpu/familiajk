@@ -49,3 +49,10 @@ for(const r of [y,m,all]){
 assert.equal(JSON.stringify(fixture),raw);
 assert.throws(()=>R.build(c,{today:'2027-02',mode:'year',year:'2027-01'}));
 console.log('Category totals: month, full year, multiyear, company, exclusions and fixed accounts reconciled');
+
+const owners={transacoes:[{date:'2026-01-15',amount:-150,cat:'Mercado',pes:'ambos'},{date:'2026-02-01',amount:-51.35,cat:'Moradia',pes:'ambos'},{date:'2026-02-02',amount:-50,cat:'Mercado',pes:'preto'},{date:'2026-02-03',amount:-70,cat:'Mercado',pes:'preta'},{date:'2026-02-04',amount:-10,cat:'Mercado'},{date:'2026-02-05',amount:-100,cat:'Empresa',pes:'preta'},{date:'2026-02-06',amount:-999,cat:'Cartão de crédito',pes:'ambos'}]};
+const grouped=R.build(owners,{today:'2026-12',mode:'year',year:'2026'});
+assert.deepEqual(R.table(grouped)[0][2].map(a=>[a[0],a[2]]),[['Casa / compartilhados',201.35],['Pessoal — João',50],['Pessoal — Kassiana',70],['Sem titular identificado',10],['Subtotal família',331.35],['Empresa',100],['TOTAL GERAL CLASSIFICADO',431.35]]);
+assert.equal(grouped.responsibilityMonths.find(a=>a[0]==='2026-02'&&a[1]==='Pessoal — João')[4],50);
+assert.equal(grouped.responsibilityTotals.filter(a=>a[1]==='Fora da soma')[0][4],999);
+console.log('Casa, pessoais, empresa e exclusões separados; total sem duplicação.');

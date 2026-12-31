@@ -10,7 +10,7 @@ const [pdfPreview]=await Promise.all([context.waitForEvent('page'),p.getByRole('
 await p.locator('#jk-export-period').selectOption('year');await p.locator('#jk-export-year').fill('2027');
 assert(await p.locator('#jk-export-year').isVisible());assert(!(await p.locator('#jk-export-start').isVisible()));
 const [yearCsv]=await Promise.all([p.waitForEvent('download'),p.getByRole('button',{name:'CSV',exact:true}).click()]);
-const yearText=fs.readFileSync(await yearCsv.path(),'utf8');assert(yearText.includes('225,50'));assert(yearText.includes('TOTAL GERAL CLASSIFICADO'));assert(yearText.includes('Categorias por mês'));assert(!yearText.includes('TESTE ANO ANTERIOR'));
+const yearText=fs.readFileSync(await yearCsv.path(),'utf8');assert(yearText.includes('225,50'));assert(yearText.includes('TOTAL GERAL CLASSIFICADO'));assert(yearText.includes('Categorias por responsabilidade'));assert(yearText.includes('Casa / compartilhados'));assert(yearText.includes('Pessoal — João'));assert(yearText.includes('Pessoal — Kassiana'));assert(yearText.includes('Categorias por mês'));assert(!yearText.includes('TESTE ANO ANTERIOR'));
 const [yearXlsx]=await Promise.all([p.waitForEvent('download'),p.getByRole('button',{name:'Excel (.xlsx)',exact:true}).click()]);
 const XLSX=require('../app-familia/vendor/xlsx.full.min.js'),wb=XLSX.read(fs.readFileSync(await yearXlsx.path()),{type:'buffer'});
 const data=XLSX.utils.sheet_to_json(wb.Sheets['Totais por categoria'],{header:1});
