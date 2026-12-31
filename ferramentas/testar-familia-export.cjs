@@ -7,7 +7,7 @@ assert.deepEqual(r.summary,[
 ['2027-02',0,50,-50,40,0,80,0,80,0,200,100],
 ['TOTAL DO PERÍODO',1000,150,850,240,0,80,80,80,0,200,100]
 ]);
-assert.equal(r.rows.length,6);assert.equal(r.fixed.length,3);assert.equal(r.review.length,3);
+assert.equal(r.rows.length,6);assert.equal(r.fixed.length,3);assert.equal(r.review.length,5);
 assert(R.csv(r).includes("'=HYPERLINK"));assert(R.html(r).includes('&quot;url&quot;'));assert(!R.html(r).includes('<script>'));
 assert.equal(R.dateOf('07/01'),'');assert.equal(R.dateOf('31/02/2027'),'');
 assert.equal(JSON.stringify(c),before);
@@ -56,3 +56,6 @@ assert.deepEqual(R.table(grouped)[0][2].map(a=>[a[0],a[2]]),[['Casa / compartilh
 assert.equal(grouped.responsibilityMonths.find(a=>a[0]==='2026-02'&&a[1]==='Pessoal — João')[4],50);
 assert.equal(grouped.responsibilityTotals.filter(a=>a[1]==='Fora da soma')[0][4],999);
 console.log('Casa, pessoais, empresa e exclusões separados; total sem duplicação.');
+
+const expenses={transacoes:[{_k:'1',date:'2026-01-04',amount:-1500,cat:'Moradia',desc:'Aluguel'},{_k:'2',date:'2026-01-04',amount:-100,cat:'Moradia',desc:'Sanepar'},{_k:'3',date:'2026-02-04',amount:-150,cat:'Moradia',desc:'Copel'},{_k:'3',date:'2026-02-04',amount:-150,cat:'Moradia',desc:'Copel'},{_k:'4',date:'2026-02-04',amount:-150,cat:'Moradia',desc:'Copel'}]};
+const er=R.build(expenses,{today:'2026-12',mode:'year',year:'2026'});assert.equal(er.summary.at(-1)[2],1900);assert.equal(er.categoryTotals.find(a=>a[2]==='Moradia · Aluguel')[4],1500);assert.equal(er.categoryTotals.find(a=>a[2]==='Moradia · Água e esgoto')[4],100);assert.equal(er.categoryTotals.find(a=>a[2]==='Moradia · Luz e energia')[4],300);assert(er.review.some(a=>a[4].startsWith('Duplicata por identificador')));assert(er.review.some(a=>a[4].startsWith('Possível duplicata')));const sections=R.table(er).map(a=>a[0]);assert(sections.indexOf('Lançamentos')<sections.indexOf('Totais por categoria'));assert.equal(R.build(expenses,{today:'2026-12',mode:'month',start:'2026-01'}).summary.at(-1)[2],1600);console.log('Moradia detalhada, duplicatas verificadas, lançamentos antes dos resumos.');
