@@ -10,7 +10,7 @@
 (function(){
 'use strict';
 const w=window,$=id=>document.getElementById(id);
-const st={aberto:false,rec:null,resposta:null,falando:false,pend:null,vozLiberada:false};
+const st={aberto:false,rec:null,resposta:null,falando:false,pend:null,vozLiberada:false,epoca:0,micTimer:null,endTimer:null,finishMic:null};
 const n=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim();
 const MES_ABR=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
 const MES_EXT=['janeiro','fevereiro','marco','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
@@ -164,7 +164,7 @@ function msg(quem,texto,itens){
 function status(t){$('jk-voz-status').textContent=t||'';}
 function sinal(){const p=$('jk-voz-painel'),b=$('jk-voz-botao'),o=String(!!st.rec),f=String(!!st.falando);
   p.dataset.ouvindo=o;p.dataset.falando=f;b.dataset.ouvindo=o;b.dataset.falando=f;
-  $('jk-voz-falar').textContent=st.rec?'Parar de ouvir':'Falar';$('jk-voz-falar').setAttribute('aria-pressed',String(!!st.rec));}
+  $('jk-voz-falar').textContent=st.rec?'Parar de ouvir':'Falar';$('jk-voz-falar').setAttribute('aria-pressed',String(!!st.rec));const c=$('jk-voz-circulo');if(c){c.setAttribute('aria-label',st.rec?'Concluir escuta':'Falar pedido');c.setAttribute('aria-pressed',String(!!st.rec));}}
 const VOZES_MASC=['antonio','daniel','felipe','fabio','humberto','donato','julio','valerio','nicolau','thiago','eddy','reed','rocko','male','masculin'];
 const VOZES_FEM=/luciana|francisca|fernanda|maria|heloisa|leticia|yara|camila|vitoria|thalita|brenda|elza|manuela|giovanna|leila|joana|catarina|flo\b|grandma|sandy|shelley|female|feminin|afs/;
 const VOZES_FEM_PREF=['luciana','francisca','fernanda','heloisa','leticia','yara','camila','vitoria','thalita','maria','google','joana','catarina','female','feminin'];
@@ -190,7 +190,7 @@ function dizer(texto,depois){
   calar();
   try{
     const u=voz(new w.SpeechSynthesisUtterance(String(texto).replace(/\s*[·—]\s*/g,', ')));st.resposta=u;
-    let foi=false;const fim=()=>{if(foi)return;foi=true;if(st.resposta===u){st.resposta=null;st.falando=false;sinal();}if(depois)setTimeout(depois,300);};
+    const ep=st.epoca;let foi=false;const fim=()=>{if(foi)return;foi=true;if(st.resposta!==u||ep!==st.epoca||!st.aberto)return;st.resposta=null;st.falando=false;sinal();if(depois)setTimeout(()=>{if(st.aberto&&st.epoca===ep&&!st.rec)depois();},300);};
     u.onstart=()=>{if(st.resposta===u){st.falando=true;sinal();}};u.onend=fim;u.onerror=fim;
     if(depois)setTimeout(fim,7000);   // se o aparelho não avisar o fim da fala
     w.speechSynthesis.speak(u);
@@ -210,27 +210,54 @@ function perguntarQuem(depois){
   const m=msg('assistente','Quem está usando este celular? Assim eu chamo pelo nome.');
   const a=el('div','jk-voz-sugestoes');
   ['preto','preta'].forEach(p=>{const b=el('button',null,primeiroNome(p));b.type='button';
-    b.onclick=()=>{quemSet(p);a.querySelectorAll('button').forEach(x=>x.disabled=true);const t=saudacao();msg('assistente',t);status('');dizer(t,depois);};a.append(b);});
+    b.onclick=()=>{quemSet(p);a.querySelectorAll('button').forEach(x=>x.disabled=true);const t=saudacao();msg('assistente',t);status('');if(depois)depois();else dizer(t);};a.append(b);});
   m.append(a);dizer('Olá! Quem está usando este celular?');
 }
-function microfoneOk(){return w.vozUsavel?vozUsavel():!!(w.SpeechRecognition||w.webkitSpeechRecognition);}
+function microfoneOk(){return !!(w.SpeechRecognition||w.webkitSpeechRecognition);}
+function clearMicTimers(){clearTimeout(st.micTimer);clearTimeout(st.endTimer);st.micTimer=null;st.endTimer=null;}
 function ouvir(){
-  if(st.rec){parar();return;}
-  if(!microfoneOk()){status('Neste aparelho, toque no campo abaixo e use o microfone do teclado.');try{$('jk-voz-texto').focus();}catch(e){}return;}
-  calar();
-  const R=w.SpeechRecognition||w.webkitSpeechRecognition;let final='';
+  if(!st.aberto)return;
+  if(st.rec){if(st.finishMic)st.finishMic();return;}
+  if(!microfoneOk()){status('Este navegador não oferece reconhecimento direto. Abra no Safari ou escreva seu pedido.');return;}
+  // Começar no toque do usuário, antes de qualquer fala ou espera: iOS exige gesto.
+  calar();clearMicTimers();const R=w.SpeechRecognition||w.webkitSpeechRecognition;let r,finals=new Map();
+  const caixa=$('jk-voz-texto');
+  const anterior=caixa.value.trim();
+  const finalText=()=>[...finals.entries()].sort((a,b)=>a[0]-b[0]).map(a=>a[1]).join(' ').trim();
+  function release(abort){
+    if(st.rec!==r)return false;st.rec=null;st.finishMic=null;clearMicTimers();
+    r.onresult=null;r.onerror=null;r.onend=null;r.onstart=null;
+    if(abort)try{r.abort();}catch(e){}sinal();return true;
+  }
+  function done(abort=false){
+    if(!release(abort)||!st.aberto)return;
+    const txt=finalText();if(txt){caixa.value=txt.slice(0,300);enviar();}
+    else{if(!caixa.value.trim())caixa.value=anterior;status('Não ouvi um pedido completo. Toque em Falar novamente.');}
+  }
   try{
-    const r=new R();st.rec=r;r.lang='pt-BR';r.interimResults=true;r.maxAlternatives=1;r.continuous=false;
-    r.onresult=e=>{let parcial='';for(let i=e.resultIndex;i<e.results.length;i++){const x=e.results[i];if(x.isFinal)final+=x[0].transcript;else parcial+=x[0].transcript;}
-      $('jk-voz-texto').value=(final+parcial).trim();};
-    r.onerror=e=>{status(e&&e.error==='not-allowed'?'O microfone não foi liberado. Use o microfone do teclado.':'Não consegui ouvir. Tente de novo ou escreva.');};
-    r.onend=()=>{st.rec=null;sinal();const txt=$('jk-voz-texto').value.trim();if(final.trim()&&txt)enviar();else if(!txt)status('Não ouvi nada. Toque em Falar e fale de novo.');};
-    r.start();status('Ouvindo… pode falar.');sinal();
-  }catch(e){st.rec=null;sinal();status('Não consegui abrir o microfone. Use o microfone do teclado.');}
+    r=new R();st.rec=r;r.lang='pt-BR';r.interimResults=true;r.maxAlternatives=1;r.continuous=false;
+    st.finishMic=()=>{
+      if(st.rec!==r||st.endTimer)return;
+      clearTimeout(st.micTimer);status('Concluindo a escuta…');
+      try{r.stop();}catch(e){done(true);return;}
+      if(st.rec===r)st.endTimer=setTimeout(()=>done(true),1300);
+    };
+    r.onstart=()=>{if(st.rec===r)status('Ouvindo em português… pode falar.');};
+    r.onresult=e=>{if(st.rec!==r||!st.aberto)return;let parcial='';
+      for(let i=e.resultIndex;i<e.results.length;i++){const x=e.results[i],t=String(x[0]?.transcript||'').trim();if(x.isFinal)finals.set(i,t);else parcial+=' '+t;}
+      caixa.value=(finalText()+' '+parcial).trim().slice(0,300);
+    };
+    r.onerror=e=>{if(!release(true))return;
+      const err=e?.error;
+      if(['not-allowed','service-not-allowed','audio-capture'].includes(err))status('Microfone não liberado. Confira a permissão no Safari e toque em Falar novamente. Se instalado, tente abrir o mesmo endereço no Safari.');
+      else if(err==='no-speech')status('Não ouvi nada. Toque em Falar e tente novamente.');
+      else status('Não consegui ouvir. Toque em Falar novamente ou escreva.');
+    };
+    r.onend=()=>done();
+    r.start();if(st.rec===r){status('Ouvindo… pode falar.');sinal();st.micTimer=setTimeout(()=>{if(st.rec===r&&st.finishMic)st.finishMic();},15000);}
+  }catch(e){if(r&&st.rec===r)release(true);else{st.rec=null;st.finishMic=null;clearMicTimers();sinal();}status('Não consegui abrir o microfone. Confira a permissão do Safari e toque em Falar.');}
 }
-/* parar de propósito (Enviar, Fechar, trocar quem fala) não pode avisar "não ouvi nada"
-   por cima do "só um momento": solta os avisos do microfone antes de desligar */
-function parar(){const r=st.rec;st.rec=null;if(r){r.onresult=null;r.onerror=null;r.onend=null;try{r.stop();}catch(e){}}sinal();}
+function parar(){const r=st.rec;st.rec=null;st.finishMic=null;clearMicTimers();if(r){r.onresult=null;r.onerror=null;r.onend=null;r.onstart=null;try{r.abort();}catch(e){}}sinal();}
 function limparPendente(){st.pend=null;$('jk-voz-previa').hidden=true;$('jk-voz-previa').replaceChildren();}
 function previa(f){
   const box=$('jk-voz-previa');box.replaceChildren();box.hidden=false;st.pend={...f};
@@ -274,7 +301,7 @@ function enviar(){
   if(podeFalar())dizer(ack,mostrar);else mostrar();
 }
 function abrir(saudar){
-  if(st.aberto)return;st.aberto=true;st.ultimoFoco=document.activeElement;
+  if(st.aberto)return;st.epoca++;st.aberto=true;st.ultimoFoco=document.activeElement;
   $('jk-voz-painel').hidden=false;document.body.classList.add('jk-voz-aberto');
   mostrarQuem();
   const ouvirDepois=()=>{if(st.aberto&&!st.rec&&!st.pend)ouvir();};
@@ -284,14 +311,14 @@ function abrir(saudar){
   }
   sugestoes();
   if(saudar){
-    // a saudação libera a voz no iPhone (precisa vir de um toque) e, ao terminar, começa a ouvir
+    // Saudação visual imediata; o toque inicia a escuta sem esperar o áudio falado.
     if(!quemGet())perguntarQuem(ouvirDepois);
-    else{dizer(saudacao(),ouvirDepois);if(!podeFalar()&&microfoneOk())ouvir();}
-  }
-  if(!microfoneOk())setTimeout(()=>{try{$('jk-voz-texto').focus();}catch(e){}},60);
+    else ouvirDepois();
+  }else if(!microfoneOk())status('Este navegador não oferece reconhecimento direto. Abra no Safari ou escreva.');
+
 }
 function fechar(){
-  if(!st.aberto)return;st.aberto=false;parar();calar();limparPendente();
+  if(!st.aberto)return;st.epoca++;st.aberto=false;parar();calar();limparPendente();
   $('jk-voz-painel').hidden=true;document.body.classList.remove('jk-voz-aberto');
   $('jk-voz-conversa').replaceChildren();status('');$('jk-voz-texto').value='';   // nada da conversa fica guardado
   try{if(st.ultimoFoco&&st.ultimoFoco.focus)st.ultimoFoco.focus();}catch(e){}
@@ -321,7 +348,7 @@ function init(){
   arrastavel($('jk-voz-botao'),'jk-voz-posicao');
   $('jk-voz-botao').onclick=()=>abrir(true);
   $('jk-voz-fechar').onclick=fechar;
-  $('jk-voz-circulo').onclick=()=>{if(st.falando)calar();else ouvir();};
+  $('jk-voz-circulo').onclick=ouvir;
   $('jk-voz-falar').onclick=ouvir;
   $('jk-voz-enviar').onclick=enviar;
   if($('jk-voz-quem'))$('jk-voz-quem').onclick=()=>{calar();parar();perguntarQuem(()=>{if(st.aberto&&!st.rec&&!st.pend)ouvir();});};

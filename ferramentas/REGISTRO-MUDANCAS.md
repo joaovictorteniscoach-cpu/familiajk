@@ -14,6 +14,22 @@ Sem nomes reais de alunos ou de familiares aqui (o repositório é público).
 
 ---
 
+## 2026-12-31 · Codex: reconhecimento direto de voz no Família JK
+
+- Família JK bloqueava por user agent iOS em modo instalado, mesmo se a API
+  de fala estivesse disponível. O botão agora tenta reconhecimento diretamente
+  no toque, sem esperar saudação falada, sem focar teclado automaticamente.
+- Tratamento de permissão negada, ausência de API, resultado final duplicado,
+  timeout, cancelamento e fim da escuta. Resposta por voz continua disponível.
+  Nenhum novo serviço pago ou gravação de áudio; lançamento segue confirmação.
+- Teste `testar-microfone-familia.cjs` com voz/DOM simulados aprovado.
+  O microfone físico no iPhone precisa de validação depois da publicação.
+- Base main `38ddfd5`; ramo `codex/jk-voz-direta-20261231`.
+- Cache proposto: `jk-familia-black-gold-20261231-voz-direta`.
+- Estado: preparado após publicação do relatório; depende de CI.
+
+---
+
 ## 2026-12-31 · Codex: Família JK — exportação por categoria e ano
 
 - Base main `ed71551`; ramo `codex/jk-export-categorias-20261231`.
