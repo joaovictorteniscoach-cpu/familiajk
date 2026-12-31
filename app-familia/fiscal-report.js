@@ -106,14 +106,23 @@ function build(c,opts){
 }
 const summaryHeads=['Período','Entradas família','Saídas família','Saldo família','Fora da soma (bruto)','Entradas empresa','Saídas empresa','Fixas família marcadas pagas','Fixas família em aberto','Fixas empresa marcadas pagas','Fixas empresa em aberto','Recebidos não conciliados (à parte)'];
 const catHeads=['Período','Grupo','Categoria','Entradas (R$)','Saídas (R$)'];
+function overall(r){
+ const t=r.summary.at(-1), from=(i,j)=>Math.round((t[i]+t[j])*100)/100;
+ return [
+  ['Família',t[1],t[2],t[3]],
+  ['Empresa',t[5],t[6],Math.round((t[5]-t[6])*100)/100],
+  ['TOTAL GERAL CLASSIFICADO',from(1,5),from(2,6),Math.round((from(1,5)-from(2,6))*100)/100]
+ ];
+}
 const table=r=>[
+ ['Resumo do período — total geral',['Grupo','Entradas (R$)','Saídas (R$)','Saldo (R$)'],overall(r)],
  ['Totais por categoria',catHeads,r.categoryTotals],
- ...(r.months.length>1?[['Totais por ano',summaryHeads,r.yearRows],['Categorias por ano',catHeads,r.yearCategories]]:[]),
+ ...(r.yearRows.length>1?[['Totais por ano',summaryHeads,r.yearRows],['Categorias por ano',catHeads,r.yearCategories]]:[]),
  ['Resumo mensal',summaryHeads,r.summary],
  ...(r.months.length>1?[['Categorias por mês',catHeads,r.monthCategories]]:[]),
  ['Lançamentos',['Mês','Data','Tipo','Categoria','Descrição','Pessoa','Origem','Valor assinado','Tratamento'],r.rows],
  ['Totais de contas fixas',['Período','Grupo','Conta','Marcada paga (R$)','Em aberto / prevista (R$)'],r.fixedTotals],
- ...(r.months.length>1?[['Contas fixas por ano',['Ano','Grupo','Conta','Marcada paga (R$)','Em aberto / prevista (R$)'],r.fixedYears]]:[]),
+ ...(r.yearRows.length>1?[['Contas fixas por ano',['Ano','Grupo','Conta','Marcada paga (R$)','Em aberto / prevista (R$)'],r.fixedYears]]:[]),
  ['Contas fixas',['Mês','Grupo','Conta','Vencimento (dia)','Valor previsto','Situação'],r.fixed],
  ['Controle anual informado',['Mês','Previsto informado','Pago informado','Recebido informado','Fonte'],r.annual],
  ['Conferência',['Data','Origem','Descrição','Valor','Motivo'],r.review]

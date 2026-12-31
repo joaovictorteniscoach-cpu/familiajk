@@ -10,13 +10,13 @@ const [pdfPreview]=await Promise.all([context.waitForEvent('page'),p.getByRole('
 await p.locator('#jk-export-period').selectOption('year');await p.locator('#jk-export-year').fill('2027');
 assert(await p.locator('#jk-export-year').isVisible());assert(!(await p.locator('#jk-export-start').isVisible()));
 const [yearCsv]=await Promise.all([p.waitForEvent('download'),p.getByRole('button',{name:'CSV',exact:true}).click()]);
-const yearText=fs.readFileSync(await yearCsv.path(),'utf8');assert(yearText.includes('225,50'));assert(yearText.includes('Categorias por ano'));assert(yearText.includes('Categorias por mês'));assert(!yearText.includes('TESTE ANO ANTERIOR'));
+const yearText=fs.readFileSync(await yearCsv.path(),'utf8');assert(yearText.includes('225,50'));assert(yearText.includes('TOTAL GERAL CLASSIFICADO'));assert(yearText.includes('Categorias por mês'));assert(!yearText.includes('TESTE ANO ANTERIOR'));
 const [yearXlsx]=await Promise.all([p.waitForEvent('download'),p.getByRole('button',{name:'Excel (.xlsx)',exact:true}).click()]);
 const XLSX=require('../app-familia/vendor/xlsx.full.min.js'),wb=XLSX.read(fs.readFileSync(await yearXlsx.path()),{type:'buffer'});
 const data=XLSX.utils.sheet_to_json(wb.Sheets['Totais por categoria'],{header:1});
 assert(data.some(row=>row[2]==='Mercado'&&row[4]===225.5));
 const [yearPdf]=await Promise.all([context.waitForEvent('page'),p.getByRole('button',{name:'PDF / imprimir',exact:true}).click()]);
 await yearPdf.getByRole('heading',{name:'Totais por categoria',exact:true}).waitFor();assert((await yearPdf.locator('body').innerText()).includes('225,50'));
-await p.locator('#jk-export-period').selectOption('all');const [allCsv]=await Promise.all([p.waitForEvent('download'),p.getByRole('button',{name:'CSV',exact:true}).click()]);const allText=fs.readFileSync(await allCsv.path(),'utf8');assert(allText.includes('625,50'));assert(allText.includes('TESTE ANO ANTERIOR'));
+await p.locator('#jk-export-period').selectOption('all');const [allCsv]=await Promise.all([p.waitForEvent('download'),p.getByRole('button',{name:'CSV',exact:true}).click()]);const allText=fs.readFileSync(await allCsv.path(),'utf8');assert(allText.includes('625,50'));assert(allText.includes('Categorias por ano'));assert(allText.includes('TESTE ANO ANTERIOR'));
 console.log('Mobile user-entry: monthly, annual and full-history CSV, XLSX and printable PDF preview passed');
 }finally{if(b)await b.close();server.close();}})().catch(e=>{console.error(e);process.exitCode=1;});

@@ -41,6 +41,9 @@ for(const r of [y,m,all]){
  assert.equal(sum('Empresa',3),Math.round(total[5]*100));assert.equal(sum('Empresa',4),Math.round(total[6]*100));
  assert.equal(sum('Fora da soma',3)+sum('Fora da soma',4),Math.round(total[4]*100));
  assert.equal(r.fixedTotals.reduce((n,a)=>n+Math.round(a[3]*100),0),Math.round((total[7]+total[9])*100));
+ const g=R.table(r)[0][2].at(-1);assert.equal(g[0],'TOTAL GERAL CLASSIFICADO');
+ assert.equal(Math.round(g[1]*100),sum('Família',3)+sum('Empresa',3));
+ assert.equal(Math.round(g[2]*100),sum('Família',4)+sum('Empresa',4));
  assert(R.csv(r).includes('Totais por categoria'));assert(R.html(r).includes('Totais por categoria'));
 }
 assert.equal(JSON.stringify(fixture),raw);
