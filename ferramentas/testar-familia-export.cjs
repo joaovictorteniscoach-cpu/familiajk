@@ -16,3 +16,33 @@ assert.equal(R.build(c,{today:'2027-02',mode:'all'}).months[0],'2026-01');
 assert.equal(r.annual.length,1);assert.equal(r.annual[0][3],1000);assert.equal(r.summary[2][1],1000);
 assert.throws(()=>R.build(c,{today:'2027-02',mode:'range',start:'2027-03',end:'2027-01'}));
 console.log('Fiscal report unit: passed');
+// Ano completo, mês e histórico: mesmas fontes, centavos e somas por categoria.
+const fixture={...c,transacoes:[...c.transacoes,
+ {date:'2026-12-31',amount:-21.35,cat:'Mercado'},
+ {date:'2027-02-15',amount:-37.21,cat:'Mercado'},
+ {date:'2027-12-31',amount:-50.01,cat:'Mercado'},
+ {date:'2028-01-01',amount:-800,cat:'Mercado'},
+ {date:'2027-02-12',amount:-30,cat:'Alimentação'},
+ {date:'2027-02-12',amount:-10,cat:'Alimentação',nc:true}
+]};
+const raw=JSON.stringify(fixture);
+const y=R.build(fixture,{today:'2027-02',mode:'year',year:'2027'}),m=R.build(fixture,{today:'2027-02',mode:'month',start:'2027-02'}),all=R.build(fixture,{today:'2027-02',mode:'all'});
+assert.equal(y.months.length,12);assert.equal(y.months[0],'2027-01');assert.equal(y.months.at(-1),'2027-12');
+const category=(report,cat,scope='Família')=>report.categoryTotals.find(a=>a[1]===scope&&a[2]===cat);
+assert.equal(category(y,'Mercado')[4],187.22);assert.equal(category(m,'Mercado')[4],37.21);
+assert.equal(category(y,'Alimentação')[4],30);assert.equal(category(y,'Alimentação','Fora da soma')[4],10);
+assert.equal(category(y,'Empresa','Empresa')[4],80);
+assert.equal(all.yearCategories.find(a=>a[0]==='2026'&&a[2]==='Mercado')[4],21.35);
+assert.equal(all.yearCategories.find(a=>a[0]==='2028'&&a[2]==='Mercado')[4],800);
+for(const r of [y,m,all]){
+ const total=r.summary.at(-1);
+ const sum=(group,col)=>r.categoryTotals.filter(a=>a[1]===group).reduce((n,a)=>n+Math.round(a[col]*100),0);
+ assert.equal(sum('Família',3),Math.round(total[1]*100));assert.equal(sum('Família',4),Math.round(total[2]*100));
+ assert.equal(sum('Empresa',3),Math.round(total[5]*100));assert.equal(sum('Empresa',4),Math.round(total[6]*100));
+ assert.equal(sum('Fora da soma',3)+sum('Fora da soma',4),Math.round(total[4]*100));
+ assert.equal(r.fixedTotals.reduce((n,a)=>n+Math.round(a[3]*100),0),Math.round((total[7]+total[9])*100));
+ assert(R.csv(r).includes('Totais por categoria'));assert(R.html(r).includes('Totais por categoria'));
+}
+assert.equal(JSON.stringify(fixture),raw);
+assert.throws(()=>R.build(c,{today:'2027-02',mode:'year',year:'2027-01'}));
+console.log('Category totals: month, full year, multiyear, company, exclusions and fixed accounts reconciled');

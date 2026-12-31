@@ -14,6 +14,21 @@ Sem nomes reais de alunos ou de familiares aqui (o repositório é público).
 
 ---
 
+## 2026-12-31 · Codex: Família JK — exportação por categoria e ano
+
+- Base main `ed71551`; ramo `codex/jk-export-categorias-20261231`.
+- Modo anual explícito (jan–dez), totais de entradas e saídas por categoria
+  no período, por ano e por mês, com contas fixas consolidadas à parte.
+  PDF, XLSX e CSV usam as mesmas tabelas; empresa e exclusões não entram
+  no total familiar; histórico de controle anual não é somado ao extrato.
+- Nenhuma leitura/gravação de dados reais, sem mudança na sincronização.
+- Testes sintéticos de conciliação em centavos e `checar-tudo.sh` aprovados
+  localmente. Teste da interface em CI antes de publicação.
+- Estado: atualização preparada; publicação depende de validação do PR.
+  Versão do cache proposta: jk-familia-black-gold-20261231-export-categorias.
+
+---
+
 ## 2026-12-22 · Claude: aluno sem acesso ao app — cópia aberta volta a levar todos
 
 O João: um aluno "não está conseguindo mais acessar o aplicativo… fala que ele não tem acesso
