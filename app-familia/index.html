@@ -3552,7 +3552,7 @@ function jkExportReport(format){
     }else if(format==='xlsx'){
       if(!window.XLSX)throw Error('Planilha indisponível; exporte em CSV.');
       const book=XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(book,XLSX.utils.aoa_to_sheet([['Família JK — relatório financeiro'],[JKFiscalReport.info],[r.sourceStatus],['Período',r.months[0],r.months.at(-1)]]),'Leia antes');
+      XLSX.utils.book_append_sheet(book,XLSX.utils.aoa_to_sheet([['Família JK — relatório financeiro'],[JKFiscalReport.info],[r.sourceStatus],['Período',r.months[0],r.months.at(-1)],['Meses sem registros',r.omittedMonths.join(', ')||'Nenhum; veja a cobertura']]),'Leia antes');
       for(const [title,heads,rows] of JKFiscalReport.table(r)){
         const sheet=XLSX.utils.aoa_to_sheet([heads,...rows]);
         sheet['!cols']=heads.map(h=>({wch:Math.max(15,Math.min(42,h.length+3))}));
