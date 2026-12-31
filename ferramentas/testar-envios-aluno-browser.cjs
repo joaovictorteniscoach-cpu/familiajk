@@ -26,6 +26,8 @@ let count=0;async function check(n,fn){await fn();count++;console.log('✅ '+n);
    await p.addStyleTag({content:'#login,#feriado-box,#barra-app,#barra-versao,.va-bt{display:none!important}'});
    const reset=async()=>p.evaluate(()=>{
     esperarAuth=async()=>{};authUid=()=>'u-teste';atualizarGradeReserva=async()=>{};pedirPermissaoNotif=()=>{};
+    // Teste de navegação e envio: sessão fictícia já validada. A revogação e a recusa online são testadas separadamente em testar-recuperacao-uid.cjs.
+    refresh=async()=>true;
     window.__writes=[];window.__reservas=[];window.__toasts=[];window.__whats=0;window.__save=0;
     window.fbDB={ref:cam=>({update:async item=>__reservas.push({cam,item}),push:async item=>__writes.push({cam,item})})};
     filaPush=async(cam,item)=>{__writes.push({cam,item});};
