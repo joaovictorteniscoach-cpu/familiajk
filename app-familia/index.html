@@ -3964,25 +3964,18 @@ function parseLancamentoFalado(txt){
 let fl=null,flRec=null;
 function hojeBR(){const d=new Date();return String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0')+'/'+d.getFullYear();}
 function temVoz(){return typeof window!=='undefined'&&!!(window.SpeechRecognition||window.webkitSpeechRecognition);}
-/* No iPhone a API de voz existe mas não funciona com o app aberto pelo ícone da
-   tela de início — a permissão de microfone não é dada nesse modo. Aí o botão
-   de gravar mentiria; melhor não mostrar e apontar o microfone do teclado. */
-function vozUsavel(){
-  if(!temVoz())return false;
-  const standalone=(window.navigator&&window.navigator.standalone)||
-    (window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches);
-  const iOS=/iPad|iPhone|iPod/.test((navigator&&navigator.userAgent)||'');
-  return !(iOS&&standalone);
-}
+/* Testar a API disponível, sem bloquear por marca/modelo ou modo instalado.
+   O navegador decide a permissão no toque. Se negar, o formulário continua disponível. */
+function vozUsavel(){return temVoz();}
 function openFalar(){
   fl=null;
   const t=document.getElementById('fl-texto');if(t)t.value='';
   const pv=document.getElementById('fl-previa');if(pv)pv.style.display='none';
   const mic=document.getElementById('fl-mic');if(mic)mic.style.display=vozUsavel()?'':'none';
-  set('fl-nota',vozUsavel()?'Nada sai do aparelho: a frase é interpretada aqui mesmo.'
-    :'Neste aparelho o microfone do app não funciona (limitação do iPhone com o app instalado na tela de início). Toque no campo e use o 🎤 do próprio teclado — funciona igual.');
+  set('fl-nota',vozUsavel()?'A interpretação do pedido acontece no app. O reconhecimento de fala usa o serviço do aparelho/navegador.'
+    :'O navegador não oferece reconhecimento direto. Abra o app no Safari ou escreva a frase.');
   document.getElementById('falarModal').classList.add('on');
-  setTimeout(()=>{try{t.focus()}catch(_){}},60);
+  if(!vozUsavel())setTimeout(()=>{try{t.focus()}catch(_){}},60);
 }
 function closeFalar(){
   try{if(flRec)flRec.stop()}catch(_){}
@@ -3999,10 +3992,10 @@ function falarOuvir(){
       const c=document.getElementById('fl-texto');if(c)c.value=txt;
       set('fl-nota','');onFalarTexto(1);
     };
-    flRec.onerror=()=>set('fl-nota','Não consegui ouvir. Toque no campo e use o 🎤 do teclado.');
+    flRec.onerror=e=>set('fl-nota',e&&['not-allowed','service-not-allowed'].includes(e.error)?'Microfone não liberado. Confira a permissão do Safari e tente novamente.':'Não consegui ouvir. Toque no microfone novamente ou escreva.');
     flRec.onend=()=>{flRec=null;};
     flRec.start();
-  }catch(_){set('fl-nota','Não consegui abrir o microfone. Use o 🎤 do teclado.');}
+  }catch(_){set('fl-nota','Não consegui abrir o microfone. Tente novamente no Safari ou escreva.');}
 }
 /* interpreta enquanto digita (sem incomodar) e ao tocar em "entender" */
 function onFalarTexto(forcar){
@@ -7288,7 +7281,7 @@ if('serviceWorker'in navigator){window.addEventListener('load',function(){naviga
   <button id="jk-voz-quem" class="jk-voz-quem" type="button">Quem usa este celular?</button>
   <details class="jk-voz-sobre"><summary>Exemplos e privacidade</summary>
    <p>Lançar: “gastei 80 reais de farmácia”, “recebi 300 da aula”. Perguntar: “quanto falta pagar?”, “o que vence esta semana?”, “quanto gastei com mercado este mês?”, “quanto a Kassiana gastou em setembro?”, “qual o valor da luz?”, “quanto tenho investido?”. Extrato: “importar extrato”.</p>
-   <p>Nada é salvo sem você tocar em “Confirmar e salvar”. A fala usa o reconhecimento do navegador e pode ser processada pelo provedor dele; o app não guarda áudio, texto nem a conversa — tudo some ao fechar. No iPhone com o app na tela de início, use o microfone do teclado.</p>
+   <p>Nada é salvo sem você tocar em “Confirmar e salvar”. A fala usa o reconhecimento do navegador e pode ser processada pelo provedor dele; o app não guarda áudio, texto nem a conversa — tudo some ao fechar. Toque em Falar para usar o microfone diretamente. Se o navegador negar a permissão, abra o mesmo endereço no Safari e tente novamente. Escrever continua opcional.</p>
   </details>
  </section>
 </div>
