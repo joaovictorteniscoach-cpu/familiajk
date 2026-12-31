@@ -2950,7 +2950,7 @@ async function init(){
   const keep=lsGet('jvt-keep')!=='0';
   let local=lsGet(MYKEY);
   if(local){try{MEU=JSON.parse(local);}catch(e){}}
-  if(keep&&MEU.codigo){
+  if(keep&&local&&MEU.codigo){
     document.getElementById('code-in').value=MEU.codigo;
     await carregarMeuNuvem();
     const ok=await refresh(true);
