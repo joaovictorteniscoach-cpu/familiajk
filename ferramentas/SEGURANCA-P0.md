@@ -16,7 +16,9 @@ A grade compartilhada contém apenas ocupado/bloqueio e, quando aplicável, o mo
 
 ## Migração controlada do PR #332
 
-A versão 2026-12-23-2 elimina a leitura do legado no Aluno. Para abrir o painel privado é preciso confirmar o vínculo online. A Gestão publica em uma atualização atômica o resumo, os blocos por aparelho e uma cópia antiga sem cadastros. Se falhar a leitura dos vínculos, permanece a publicação anterior, que pode ainda ser a versão antiga com dados pessoais. Atualizar os arquivos do site sozinho não saneia o banco.
+No cadastro fiscal, a Gestão preserva o perfil privado e cria o cadastro sem autorizar o UID. O aluno recebe o código da academia e solicita um vínculo; a Gestão confirma a identidade por canal externo antes de autorizar.
+
+A versão 2026-12-31-1 elimina a leitura do legado no Aluno. Para abrir o painel privado é preciso confirmar o vínculo online. A Gestão publica em uma atualização atômica o resumo, os blocos por aparelho e uma cópia antiga sem cadastros. Se falhar a leitura dos vínculos, permanece a publicação anterior, que pode ainda ser a versão antiga com dados pessoais. Atualizar os arquivos do site sozinho não saneia o banco.
 
 1. Antes do lançamento, guardar em local privado uma exportação do Realtime Database e das regras em uso. Verificar a restauração em projeto de teste. Não versionar a exportação.
 2. Conferir em Segurança e dados o total de ativos, vínculos, ausentes e pedidos. Confirmar externamente cada aparelho atual. Não inferir uso recente por uma aprovação antiga. Conferir duplicatas, códigos inválidos e inativos. Testar primeiro uma conta de ensaio e uma troca de celular.

@@ -19,7 +19,7 @@ const BOOKKEY='jvtenis-agendamentos';
    É o carimbo da PUBLICAÇÃO, não deste arquivo: os dois apps comparam com o
    mesmo valor na nuvem, então têm de andar iguais mesmo que só um mude.
    Ao publicar, suba os dois — ferramentas/checar-versao.py exige. */
-const VERSAO='2026-12-23-2';
+const VERSAO='2026-12-31-1';
 
 const AVATAR_GESTAO_KEY='jvt-avatar-gestao-v1';
 function carregarAvatarGestao(){
@@ -622,6 +622,83 @@ function marcasDasPartes(no){
   for(const nome of ['movs','presencas','lancamentos'])m.linhas[nome]=Object.assign({},no&&no[nome]||{});
   return m;
 }
+/* Sync em três vias: o carimbo do aparelho não prova que o conteúdo é novo.
+   Guardamos a última base confirmada no IndexedDB (por espaço); a cópia
+   local e a versão do servidor são comparadas com essa base, não entre si.
+   Não somamos saldos nem recriamos movimentos. Alterações incompatíveis
+   continuam protegidas e só são apresentadas quando necessário. */
+async function guardarBaseSincronizacao(no,assinatura,chave=KEY){
+  if(!no||!assinatura)return false;
+  try{await idbSet(chave+'__base-sync',JSON.stringify({no,assinatura}));return true;}catch(e){return false;}
+}
+async function lerBaseSincronizacao(checkpoint,chave=KEY){
+  if(!checkpoint)return null;
+  try{
+    const d=JSON.parse(await idbGet(chave+'__base-sync')||'null');
+    return d?.assinatura===checkpoint&&await assinaturaDados(d.no)===checkpoint?d.no:null;
+  }catch(e){return null;}
+}
+function bancoIntegroSync(b){
+  return !!(b&&Array.isArray(b.alunos)&&b.agenda&&!pareceSemente(b.agenda)&&
+    ['movs','presencas','lancamentos'].every(k=>Array.isArray(b[k])));
+}
+function reconciliarBancoSync(base,local,remoto){
+  if(![base,local,remoto].every(bancoIntegroSync))return null;
+  const igual=(a,b)=>conteudoBancoConferivel(a)===conteudoBancoConferivel(b);
+  if(igual(local,remoto)||igual(base,local))return sumiuPresencaComDebito(local,remoto)?null:remoto;
+  if(igual(base,remoto))return sumiuPresencaComDebito(remoto,local)?null:local;
+  // A unidade indivisível de uma alteração financeira é o cadastro, o
+  // extrato, as presenças e a agenda. Só juntamos alterações independentes.
+  const resto=b=>Object.fromEntries(Object.entries(b).filter(([k])=>k!=='alunos'&&k!=='savedAt'));
+  const r0=resto(base),r1=resto(local),r2=resto(remoto);
+  const m1=canonDados(r0)!==canonDados(r1),m2=canonDados(r0)!==canonDados(r2);
+  if(m1&&m2)return null;
+  const index=b=>{
+    const m=new Map();for(const a of b.alunos){if(!a?.id||m.has(a.id))return null;m.set(a.id,a);}return m;
+  };
+  const b=index(base),l=index(local),r=index(remoto);if(!b||!l||!r)return null;
+  const ids=new Set([...b.keys(),...l.keys(),...r.keys()]),out=[],altL=[],altR=[];
+  for(const id of ids){
+    const antes=b.get(id),a=l.get(id),c=r.get(id);
+    const ml=canonDados(antes)!==canonDados(a),mr=canonDados(antes)!==canonDados(c);
+    if(ml)altL.push(id);if(mr)altR.push(id);
+    if(ml&&mr&&canonDados(a)!==canonDados(c))return null;
+    const linha=ml?a:c;if(linha!==undefined)out.push(linha);
+  }
+  // Se ambos mexeram em alunos, não mesclar operações financeiras em
+  // paralelo: somente cadastro independente (inativação sem outras mudanças).
+  const apenasArquivo=(ids,m)=>ids.every(id=>{
+    const a=b.get(id),c=m.get(id);if(!a||!c)return false;
+    const sem=o=>Object.fromEntries(Object.entries(o).filter(([k])=>k!=='arquivado'));
+    if(canonDados(sem(a))!==canonDados(sem(c)))return false;
+    // Um titular/participante do saldo conjunto exige atomicidade.
+    return ![...b.values(),...l.values(),...r.values()].some(x=>
+      Object.values(x.bancosSaldos||{}).some(gr=>x.id===id||(gr.membros||[]).includes(id)));
+  });
+  if(altL.length&&altR.length&&!apenasArquivo(altL,l)&&!apenasArquivo(altR,r))return null;
+  if((m1&&altR.length&&!apenasArquivo(altR,r))||(m2&&altL.length&&!apenasArquivo(altL,l)))return null;
+  // A inativação independente só pode coexistir com alterações no extrato/
+  // presenças de outro aluno, não com mudança da grade, configuração ou caixa.
+  const semLinhas=o=>Object.fromEntries(Object.entries(o).filter(([k])=>!['movs','presencas'].includes(k)));
+  if(m1&&altR.length&&canonDados(semLinhas(r0))!==canonDados(semLinhas(r1)))return null;
+  if(m2&&altL.length&&canonDados(semLinhas(r0))!==canonDados(semLinhas(r2)))return null;
+  const toca=(ids,antes,depois)=>{
+    const conjunto=new Set(ids);
+    for(const k of ['movs','presencas']){
+      const linhas=new Map((antes[k]||[]).map(x=>[CHAVE_LINHA[k](x),x]));
+      for(const x of depois[k]||[]){
+        const y=linhas.get(CHAVE_LINHA[k](x));linhas.delete(CHAVE_LINHA[k](x));
+        if(canonDados(x)!==canonDados(y)&&(conjunto.has(x.alunoId)||!x.alunoId))return true;
+      }
+      for(const x of linhas.values())if(conjunto.has(x.alunoId)||!x.alunoId)return true;
+    }
+    return false;
+  };
+  if(m1&&toca(altR,r0,r1)||m2&&toca(altL,r0,r2))return null;
+  const novo={...(m1?r1:r2),alunos:out,savedAt:Math.max(Number(local.savedAt)||0,Number(remoto.savedAt)||0)};
+  if(sumiuPresencaComDebito(local,novo)||sumiuPresencaComDebito(remoto,novo))return null;
+  return novo;
+}
 function horaProtecao(ts){
   return ts?new Date(ts).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'Ainda não confirmada';
 }
@@ -745,7 +822,8 @@ function registrarConflitoNuvem(no){
   _conflitoNuvem={no,banco};cloudPending=true;marcarSemNuvem(true);
   guardarVersoes(JSON.stringify(DB));
   setSave('⚠ outra sessão alterou os dados','err');
-  if(!document.hidden)abrirConflitoNuvem();
+  // Uma divergência sem base confiável fica guardada e indicada no selo.
+  // A janela de recuperação só abre se o professor tocar em Conferir diferenças.
 }
 function abrirConflitoNuvem(){
   if(!_conflitoNuvem)return;
@@ -788,6 +866,7 @@ async function carregarNuvemConferida(){
     _basePartes=no;_basePartesLida=true;_basePartesAssinatura=assinatura;
     DB=banco;_enviado=enviado;_removidos={movs:{},presencas:{},lancamentos:{}};
     _conflitoNuvem=null;cloudPending=false;marcarSemNuvem(false);_abriuSemConferir=false;
+    await guardarBaseSincronizacao(no,assinatura);
     guardarMetaProtecao({base:_basePartesAssinatura});
     try{HIST.prev=snapDB();}catch(e){}
     closeModal('ov-conflito-nuvem');setSave('✓ versão conferida da nuvem','ok');renderAll();
@@ -856,6 +935,7 @@ async function enviarAparelhoConferido(){
     cloudPending=!aindaIgual||!salvo;
     marcarSemNuvem(cloudPending);
     _conflitoNuvem=null;_abriuSemConferir=false;_nuvemMuda=false;lastCloudError='';
+    await guardarBaseSincronizacao(oficial,assinatura,chave);
     guardarMetaProtecao({base:assinatura,nuvem:Date.now(),savedAt:dados.savedAt});
     closeModal('ov-conflito-nuvem');
     setSave(cloudPending?'⚠ há alterações por conferir no aparelho':'✓ versão do aparelho salva na nuvem',cloudPending?'err':'ok');
@@ -1676,6 +1756,31 @@ async function load(){
     conflitoAoAbrir=localSemBaseConfirmada||!checkpoint||!_basePartesLida||checkpoint!==_basePartesAssinatura;
     chosen=localRaw;rejeitada=null;travadoAoAbrir=conflitoAoAbrir;
   }
+  // Quando existe uma base verificada, resolva a divergência antes de abrir
+  // qualquer aviso. Sem prova de origem, nunca escolha só pela hora do iPhone.
+  let reconciliadoAoAbrir=false;
+  if(localRaw&&partes&&_basePartes){
+    try{
+      const base=checkpoint===_basePartesAssinatura?_basePartes:await lerBaseSincronizacao(checkpoint);
+      const local=JSON.parse(localRaw),remoto=JSON.parse(partes);
+      const b=base&&bancoDasPartes(base);
+      const novo=conteudoBancoConferivel(local)===conteudoBancoConferivel(remoto)?remoto:
+        b&&(pendenteAoAbrir||conteudoBancoConferivel(local)===conteudoBancoConferivel(b))&&reconciliarBancoSync(b,local,remoto);
+      if(novo&&!sumiuPresencaComDebito(local,novo)&&!sumiuPresencaComDebito(remoto,novo)){
+        const json=JSON.stringify(novo);
+        const diferente=conteudoBancoConferivel(local)!==conteudoBancoConferivel(novo);
+        if(!diferente||await guardarDuasCopiasConferidas(KEY,localRaw,partes)){
+          chosen=json;rejeitada=null;travadoAoAbrir=false;conflitoAoAbrir=false;reconciliadoAoAbrir=true;
+          cloudPending=conteudoBancoConferivel(novo)!==conteudoBancoConferivel(remoto);
+          if(lsSet(KEY,json)){
+            marcarSemNuvem(cloudPending);
+            await guardarBaseSincronizacao(_basePartes,_basePartesAssinatura);
+            guardarMetaProtecao({base:_basePartesAssinatura});
+          }else{chosen=localRaw;travadoAoAbrir=true;conflitoAoAbrir=true;reconciliadoAoAbrir=false;cloudPending=true;}
+        }
+      }
+    }catch(e){}
+  }
   /* A cópia mais recente pode ser a MENOR: foi assim que sumiram lançamentos.
      Quando a escolhida tem menos dado que a descartada, ele decide — e até
      decidir o app NÃO grava nada, porque era o persist() automático logo abaixo
@@ -1699,7 +1804,9 @@ async function load(){
     const motivo=motivoParaPerguntar(a,b,chosen===localRaw,semNuvem)
       ||(sumiuPresencaComDebito(rejeitada,chosen)?'presenca':'');
     const desconfiada=(motivo==='semNuvem');
-    if(motivo){
+    if(motivo&&partes&&_basePartes){
+      chosen=localRaw;rejeitada=null;travado=true;conflitoAoAbrir=true;cloudPending=true;
+    }else if(motivo){
       const qualEscolhida=(chosen===cloudRaw)?'nuvem':'aparelho';
       const qualOutra=(chosen===cloudRaw)?'aparelho':'nuvem';
       /* Qual delas recomendar muda conforme o motivo: no caso 1 a maior é a
@@ -1775,7 +1882,10 @@ async function load(){
   if(checarViradaMes())dirty=true;   // só detecta e avisa — a conversão espera você confirmar
   CARREGADO=true;                           // a partir daqui pode gravar
   if(conflitoAoAbrir)registrarConflitoNuvem(_basePartes);
-  else if(_basePartesLida&&!salvouSemNuvem())guardarMetaProtecao({base:_basePartesAssinatura});
+  else if(_basePartesLida&&!salvouSemNuvem()&&!travado){
+    if(_basePartes&&conteudoBancoConferivel(DB)===conteudoBancoConferivel(bancoDasPartes(_basePartes)))await guardarBaseSincronizacao(_basePartes,_basePartesAssinatura);
+    guardarMetaProtecao({base:_basePartesAssinatura});
+  }
   try{pintarModo();}catch(e){}              // diz de quem é o app que abriu
   if(!ehDono()){buscarNomeProf();conferirAcessoProf();}   // e com que nome — ou se nem devia estar aqui
   checarPortaEntrada();                     // e, se ninguém se identificou, para aqui
@@ -1784,7 +1894,11 @@ async function load(){
   if(_semDados){try{telaSemNuvem();}catch(e){}}   // sem dado e sem nuvem: não abre
   else{try{conferirSemente();}catch(e){}}         // agenda com cara de semente: avisa
   if(travado){setSave(_abriuSemConferir?'⚠ abriu sem falar com a nuvem ⓘ':'⚠ confira os dados antes de salvar','err');}
-  else if(dirty||!chosen||pendenteAoAbrir||(nuvemRespondeu&&!cloudRaw&&localRaw)||(localRaw&&cloudRaw&&tsOf(localRaw)!==tsOf(cloudRaw)))persist();else publish();
+  else if(dirty||!chosen||cloudPending||(!reconciliadoAoAbrir&&pendenteAoAbrir)||(nuvemRespondeu&&!cloudRaw&&localRaw))persist();
+  else{
+    if(chosen&&cloudRaw&&conteudoBancoConferivel(chosen)===conteudoBancoConferivel(cloudRaw))lsSet(KEY,JSON.stringify(DB));
+    publish();
+  }
   renderAll();
   try{HIST.prev=snapDB();}catch(e){}
   syncRequests(true);
@@ -2107,6 +2221,7 @@ async function relerBancoAoRetomar(){
       if(!lsSet(chave,JSON.stringify(novo)))return false;
       DB=novo;_basePartes=no;_basePartesAssinatura=assinatura;_enviado=marcas;
       _abriuSemConferir=false;_nuvemMuda=false;lastCloudError='';
+      await guardarBaseSincronizacao(no,assinatura,chave);
       guardarMetaProtecao({base:assinatura});
       try{HIST.prev=snapDB();}catch(e){}
       esquecerCachePersonal();setSave('✓ versão conferida da nuvem','ok');renderAll();
@@ -2150,14 +2265,39 @@ async function subirPartes(){
       if(atual)bancoDasPartes(atual); // nunca gravar sobre uma leitura incompleta
       if(!_basePartesLida){
         const base=metaProtecao().base||'';
-        if(!base||base!==await assinaturaDados(atual)){registrarConflitoNuvem(atual);return null;}
-        await confirmarBasePartes(atual);
+        if(!base||base!==await assinaturaDados(atual)){
+          const ant=await lerBaseSincronizacao(base);
+          if(!ant){registrarConflitoNuvem(atual);return null;}
+          await confirmarBasePartes(ant);
+        }else await confirmarBasePartes(atual);
       }
-      if(canonDados(atual)!==canonDados(_basePartes)){registrarConflitoNuvem(atual);return null;}
+      if(canonDados(atual)!==canonDados(_basePartes)){
+        const chave=KEY,raiz=RAIZ,base=_basePartes;
+        const remoto=bancoDasPartes(atual),novo=base&&reconciliarBancoSync(bancoDasPartes(base),dados,remoto);
+        if(!novo||sumiuPresencaComDebito(dados,novo)||sumiuPresencaComDebito(remoto,novo)){
+          registrarConflitoNuvem(atual);return null;
+        }
+        const assinatura=await assinaturaDados(atual);
+        if(!await guardarDuasCopiasConferidas(chave,congelado,JSON.stringify(remoto)))throw new Error('não foi possível guardar as duas versões');
+        if(KEY!==chave||RAIZ!==raiz||_basePartes!==base||JSON.stringify(DB)!==congelado||window._espacoTrocou)return null;
+        novo.savedAt=Math.max(Number(novo.savedAt)||0,Number(remoto.savedAt)||0,Date.now())+1;
+        const json=JSON.stringify(novo);
+        if(!lsSet(chave,json))throw new Error('não foi possível guardar o resultado no aparelho');
+        DB=novo;_basePartes=atual;_basePartesLida=true;_basePartesAssinatura=assinatura;_enviado=marcasDasPartes(atual);
+        await guardarBaseSincronizacao(atual,assinatura,chave);
+        if(KEY!==chave||RAIZ!==raiz||window._espacoTrocou)return null;
+        guardarMetaProtecao({base:assinatura});cloudPending=true;marcarSemNuvem(true);
+        try{HIST.prev=snapDB();}catch(e){}
+        if(!document.querySelector('.overlay.on,.modal-overlay.on'))renderAll();
+        // Volta pela fila normal; uma mudança posterior no servidor será
+        // comparada novamente, nunca enviada por cima de uma revisão diferente.
+        return null;
+      }
       const esperado=canonDados(_basePartes),plano=planoDeEnvio(dados);
       const resultado=await transacaoConferida(v2ref(''),esperado,plano.no);
       if(!resultado.committed){
-        registrarConflitoNuvem(resultado.snapshot&&resultado.snapshot.exists()?resultado.snapshot.val():atual);
+        cloudPending=true;marcarSemNuvem(true);
+        clearTimeout(saveTimer);saveTimer=setTimeout(()=>gravarAgora(),1000);
         return null;
       }
       const confirmado=resultado.snapshot.val();
@@ -2168,6 +2308,7 @@ async function subirPartes(){
       }
       lastCloudError='';_abriuSemConferir=false;_nuvemMuda=false;
       cloudPending=JSON.stringify(DB)!==congelado;marcarSemNuvem(cloudPending);
+      await guardarBaseSincronizacao(confirmado,_basePartesAssinatura);
       guardarMetaProtecao({base:_basePartesAssinatura,nuvem:Date.now(),savedAt:dados.savedAt});
       setSave(cloudPending?'⚠ salvo só no aparelho ⓘ':'✓ salvo na nuvem','ok');
       // Só cópias de dados que o servidor confirmou; nunca a edição seguinte.
@@ -6164,6 +6305,9 @@ function openAlunoModal(id){
   const mais=document.getElementById('a-mais');if(mais)mais.open=false;
   ['a-creditos','a-credgrupo','a-repos','a-loccred'].forEach(x=>{const e=document.getElementById(x);if(e&&!e._cad){e._cad=1;e.addEventListener('input',pintarSaldosCad);}});
   pintarFormCad();
+  const fiscalSessao=_cadSessao;document.getElementById('fisc-novo-admin').hidden=true;document.getElementById('a-fiscal-btn').hidden=true;
+  if(fiscalAdmin())fiscalDisponivel().then(ok=>{if(fiscalSessao===_cadSessao){document.getElementById('fisc-novo-admin').hidden=!!id||!ok;document.getElementById('a-fiscal-btn').hidden=!id||!ok;}});
+  ['cpf','endereco','cep','email','nascimento','pagador'].forEach(k=>document.getElementById('fna-'+k).value='');
   m.classList.add('on');
 }
 /* ===== Pacotes personalizados (ex.: Kids, Planilha Personal) ===== */
@@ -6715,7 +6859,16 @@ async function saveAluno(){
   else{
     let c;do{c=genCode();}while(DB.alunos.some(x=>x.codigo===c));
     if(data.responsavelId&&!await copiarAntesDoCadastro(contexto))return false;
-    DB.alunos.push({id:'a'+Date.now(),ativo:true,codigo:c,...data});toast('Aluno cadastrado · código '+c);
+    const novoId='a'+Date.now();
+    const canalFiscal=fiscalAdmin()&&await fiscalDisponivel();
+    if(canalFiscal){
+      const f={nome:data.nome,tel:data.tel,ts:Date.now()};['cpf','endereco','cep','email','nascimento','pagador'].forEach(k=>f[k]=document.getElementById('fna-'+k).value.trim());
+      ['cpf','cep'].forEach(k=>f[k]=f[k].replace(/\D/g,''));
+      if(!fiscalValido(f)){toast('Preencha todos os dados fiscais do novo aluno.');return false;}
+      if(cloudPending||_conflitoNuvem||_abriuSemConferir){toast('Confirme primeiro a sincronização.');return false;}
+      try{await window.fbDB.ref(FISC_ROOT+'/'+novoId).set(f);}catch(e){toast('Canal fiscal protegido indisponível. Cadastro não criado.');return false;}
+    }
+    DB.alunos.push({id:novoId,ativo:true,codigo:c,...data});toast('Aluno cadastrado · código '+c);
   }
   persist();closeModal('ov-aluno');renderAll();return true;
   }catch(e){toast('Não consegui salvar o cadastro. Confira os dados antes de tentar novamente.');return false;}
@@ -14897,14 +15050,36 @@ function renderCadastros(){
   }).join('');
   if(typeof updatePedBadge==='function')updatePedBadge();
 }
+async function uidCadastroLivre(uid){
+  uid=String(uid||'');
+  if(!/^[A-Za-z0-9]{20,128}$/.test(uid))return false;
+  if(typeof UID_DONO!=='undefined'&&uid===UID_DONO)return false;
+  try{await carregarVinculos(true);}catch(e){}
+  if(!VINC_LIDO)return false;                       // sem ler a nuvem, não dá para saber: não liga
+  const v=VINCULOS[uid];
+  return !(v&&v.ativo===true);
+}
 async function aprovarCadastro(key){
-  if(!ehDono())return;
   const c=CADASTROS[key];if(!c)return;
+  if(!fiscalAdmin()){toast('Entre na conta da academia para aprovar o cadastro.');return;}
+  let fiscalNovo=null;
+  if(await fiscalDisponivel()){
+    try{
+      const p=await window.fbDB.ref(FISC_INTAKE+'/'+key).get();
+      if(!fiscalPedidoValido(key,c,p.val())){toast('Cadastro fiscal protegido incompleto. Peça ao aluno os dados antes da aprovação.');return;}
+      fiscalNovo=p.val();
+      if(!await uidCadastroLivre(c.uid)){toast('Este aparelho já tem um vínculo ou não foi possível conferi-lo. Cadastro não criado.');return;}
+    }catch(e){toast('Não foi possível verificar o cadastro fiscal privado.');return;}
+  }
   let cod;do{cod=genCode();}while(DB.alunos.some(x=>x.codigo===cod));
   const id='a'+Date.now();
   const aluno={id:id,nome:String(c.nome||'Novo aluno').slice(0,120),tel:String(c.tel||'').replace(/\D/g,'').slice(0,13),email:String(c.email||'').slice(0,160),tipo:'Particular',plano:0,mensalidade:0,creditos:0,repos:0,locCred:0,status:'pendente',diaVenc:10,codigo:cod,valorAula:160,cardLink:'',mfitLink:''};
+  if(fiscalNovo){
+    try{await window.fbDB.ref('jvtenis').update(fiscalAprovacaoPayload(id,fiscalNovo));}
+    catch(e){toast('Não foi possível registrar o perfil privado. Pedido original preservado.');return;}
+  }
+  // Cadastro e vínculo são etapas distintas: o UID do pedido nunca autoriza acesso automaticamente.
   DB.alunos.push(aluno);
-  // O UID informado no cadastro não comprova posse do aparelho. A autorização é separada.
   if(hasCloud())try{await window.fbDB.ref('jvtenis/fila_cadastros/'+key).remove();}catch(e){}
   delete CADASTROS[key];
   logAct('Cadastro aprovado (app/site): '+aluno.nome);
@@ -15045,3 +15220,124 @@ function renderAll(){
   if(window.fbDB||t>=40){load();return;}
   setTimeout(()=>esperarESubir(t+1),150);
 })(0);
+
+
+// Dados fiscais ficam exclusivamente em nós RTDB separados protegidos pelo UID do dono.
+// Não entram em DB, publicação legada, JSON de backup, logs ou voz.
+const FISC_KEYS=['nome','cpf','endereco','cep','tel','email','nascimento','pagador'];
+const FISC_ROOT='jvtenis/fiscal_v1';
+const FISC_INTAKE='jvtenis/fiscal_pedidos_v1';
+function fiscalCpf(c){c=String(c||'').replace(/\D/g,'');if(c.length!==11||/^(\d)\1{10}$/.test(c))return false;
+  for(let n=9;n<=10;n++){let t=0;for(let i=0;i<n;i++)t+=Number(c[i])*(n+1-i);if((t*10%11)%10!==Number(c[n]))return false;}return true;}
+function fiscalValido(x){
+  return x&&FISC_KEYS.every(k=>typeof x[k]==='string')&&x.nome.length<=120&&x.nome.trim().split(/\s+/).length>=2&&x.pagador.length<=120&&x.pagador.trim().split(/\s+/).length>=2&&fiscalCpf(x.cpf)
+    && x.endereco.length>=5&&x.endereco.length<=240&&/^\d{8}$/.test(x.cep)&&/^\d{10,13}$/.test(x.tel)
+    &&x.email.length<=160&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x.email)&&/^\d{4}-\d{2}-\d{2}$/.test(x.nascimento)
+    &&!isNaN(Date.parse(x.nascimento))&&new Date(x.nascimento+'T12:00:00').toISOString().slice(0,10)===x.nascimento&&x.nascimento<=dKey(new Date());
+}
+function fiscalAprovacaoPayload(id,perfil){return {['fiscal_v1/'+id]:perfil};}
+function fiscalPedidoValido(key,c,pedido){return !!(c&&typeof key==='string'&&key===c.uid&&fiscalValido(pedido));}
+function fiscalAdmin(){try{const f=window.firebase;if(!ehDono()||!hasCloud()||!f||typeof f.auth!=='function')return false;const u=f.auth().currentUser;return !!(u&&u.uid===UID_DONO);}catch(e){return false;}}
+async function fiscalDisponivel(){try{return fiscalAdmin()&&(await window.fbDB.ref('jvtenis/fiscal_capacidade_v1').get()).val()===true;}catch(e){return false;}}
+function fiscalCampos(prefix){const v={};FISC_KEYS.forEach(k=>v[k]=String(document.getElementById(prefix+k).value||'').trim());['cep','cpf','tel'].forEach(k=>v[k]=v[k].replace(/\D/g,''));v.ts=Date.now();return v;}
+function fiscalPreencher(x){FISC_KEYS.forEach(k=>document.getElementById('fisc-'+k).value=(x&&x[k])||'');}
+let FISC_ORIG=null,FISC_ED_ID=null,FISC_PED_UID=null,FISC_SEQ=0;
+async function abrirFiscalFicha(){
+ if(!fiscalAdmin()||!await fiscalDisponivel()){toast('Faça login na conta da academia para acessar dados privados.');return;}
+ const sel=document.getElementById('fisc-id'),id=document.getElementById('a-id').value;
+ sel.innerHTML='<option value="">Escolha o aluno</option>'+DB.alunos.map(a=>'<option value="'+esc(a.id)+'">'+esc(a.nome)+'</option>').join('');
+ sel.value=id||'';document.getElementById('ov-fiscal').classList.add('on');carregarFiscalFicha();
+}
+async function carregarFiscalFicha(){
+ const seq=++FISC_SEQ,id=document.getElementById('fisc-id').value; FISC_ORIG=null;FISC_ED_ID=null;FISC_PED_UID=null;fiscalPreencher({});
+ const a=DB.alunos.find(x=>x.id===id),msg=document.getElementById('fisc-nota');if(!fiscalAdmin()||!a){msg.textContent='Selecione um aluno.';return;}
+ if(!await fiscalDisponivel()){msg.textContent='O canal fiscal ainda não está habilitado. Não preencha documentos até a liberação.';return;}
+ try{const snap=await window.fbDB.ref(FISC_ROOT+'/'+id).get();if(seq!==FISC_SEQ||!fiscalAdmin())return;
+ FISC_ORIG=snap.val();FISC_ED_ID=id;fiscalPreencher(FISC_ORIG||{nome:a.nome,tel:a.tel,email:a.email,pagador:(pagadorFamilia(a)||a).nome});msg.textContent=FISC_ORIG?'Dados cadastrados.':'Cadastro incompleto — preencha sem inventar informações.';
+ }catch(e){msg.textContent='Proteção fiscal ainda não habilitada na nuvem. Nenhum dado foi carregado.';}
+}
+async function carregarFiscalPedido(){
+ if(!fiscalAdmin()||!await fiscalDisponivel()||!FISC_ED_ID)return;
+ const id=FISC_ED_ID,seq=FISC_SEQ,msg=document.getElementById('fisc-nota');
+ try{const [v,p]=await Promise.all([window.fbDB.ref('jvtenis/'+VINC_KEY).get(),window.fbDB.ref(FISC_INTAKE).get()]);
+ if(seq!==FISC_SEQ||!fiscalAdmin())return;
+ const links=v.val()||{},ped=p.val()||{};const encontrados=Object.keys(ped).filter(uid=>links[uid]&&links[uid].ativo===true&&links[uid].alunoId===id);
+ if(encontrados.length!==1){msg.textContent=encontrados.length?'Mais de um aparelho enviou dados; revise presencialmente.':'Nenhuma atualização vinculada ao cadastro.';return;}
+ FISC_PED_UID=encontrados[0];fiscalPreencher(ped[FISC_PED_UID]);msg.textContent='Dados enviados pelo aluno; confira antes de salvar.';
+ }catch(e){msg.textContent='Não consegui ler os pedidos privados.';}
+}
+async function salvarFiscalFicha(){
+ if(!fiscalAdmin()||!await fiscalDisponivel()||!FISC_ED_ID||FISC_ED_ID!==document.getElementById('fisc-id').value)return;
+ const id=FISC_ED_ID,orig=FISC_ORIG,ped=FISC_PED_UID,v=fiscalCampos('fisc-'),msg=document.getElementById('fisc-nota');if(!fiscalValido(v)){msg.textContent='Confira nome, CPF válido, endereço, CEP, telefone, e-mail e nascimento.';return;}
+ try{const res=await window.fbDB.ref(FISC_ROOT+'/'+id).transaction(atual=>JSON.stringify(atual||null)===JSON.stringify(orig||null)?v:undefined);
+ if(!res.committed){msg.textContent='Dados alterados em outro dispositivo. Reabra para conferir.';return;}
+ FISC_ORIG=v;if(ped){/* mantém envio se mudou durante revisão */await window.fbDB.ref(FISC_INTAKE+'/'+ped).transaction(atual=>atual&&FISC_KEYS.every(k=>atual[k]===v[k])?null:undefined);}
+ msg.textContent='Dados privados salvos.';FISC_PED_UID=null;
+ }catch(e){msg.textContent='Não foi possível salvar. Nenhum dado deve ser enviado por outro canal.';}
+}
+function abrirContabil(){
+ if(!fiscalAdmin()||cloudPending||_conflitoNuvem||_abriuSemConferir){toast('Confirme a nuvem e a conta da academia antes de exportar.');return;}
+ const mes=monthKey()<'2027-01'?'2027-01':monthKey();document.getElementById('ct-de').value=mes;document.getElementById('ct-ate').value=mes;document.getElementById('ct-tipo').value='entradas';document.getElementById('ct-nota').textContent='';document.getElementById('ov-contabil').classList.add('on');
+}
+function periodoContabilTodos(){document.getElementById('ct-de').value='';document.getElementById('ct-ate').value='';document.getElementById('ct-nota').textContent='Todos os períodos, inclusive arquivos disponíveis na nuvem.';}
+function linhaCsvFiscal(arr){return arr.map(v=>{let s=String(v??'');if(/^[\s\uFEFF]*[=+@-]/.test(s)&&!/^[-+]?\d+(,\d{2})?$/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"';}).join(';');}
+function cpfContabil(s){return /^\d{11}$/.test(s||'')?s.slice(0,3)+'.'+s.slice(3,6)+'.'+s.slice(6,9)+'-'+s.slice(9):'';}
+function cepContabil(s){return /^\d{8}$/.test(s||'')?s.slice(0,5)+'-'+s.slice(5):'';}
+function relatorioContabil(lanc,alunos,fisc,de,ate,comoLinhas,somenteEntradas=true,historico={}){
+ const mapa=new Map(alunos.map(a=>[a.id,a])),vis=new Map(),rows=[],tot=new Map(),mesesCaixa=new Set();
+ const money=c=>(c/100).toFixed(2).replace('.',',');
+ for(const l of lanc){if(!l||!l.id)throw Error('Lançamento sem identificador; confira a base.');if(vis.has(l.id)){if(JSON.stringify(vis.get(l.id))!==JSON.stringify(l))throw Error('Versões diferentes do mesmo lançamento; confira a base.');continue;}vis.set(l.id,l);
+  const dat=/^\d{4}-\d{2}-\d{2}$/.test(l.data||'')?l.data:'',mes=dat?dat.slice(0,7):l.mes||'';if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(mes))throw Error('Há lançamento sem mês.');if(de&&mes<de||ate&&mes>ate)continue;mesesCaixa.add(mes);
+  const c=Math.round(Number(l.valor)*100);if(!Number.isFinite(c)||c===0||somenteEntradas&&c<0)continue;
+  const a=mapa.get(l.alunoId),f=fisc[l.alunoId]||{},tipo=c<0?'SAÍDA':'ENTRADA',status=!dat?'SEM DATA EXATA':(!a&&c>0?'SEM VÍNCULO':a&&!fiscalValido(f)?'CADASTRO INCOMPLETO':a&&c>0?'DADOS CADASTRAIS ATUAIS':'');
+  rows.push([mes,dat,l.competenciaMensalidade||'',tipo,l.cat||'',l.desc||'',f.nome||(a&&a.nome)||'',f.pagador||'',cpfContabil(f.cpf),f.endereco||'',cepContabil(f.cep),money(c),l.formaPagamento||'',status]);
+  const t=tot.get(mes)||[0,0];t[c<0?1:0]+=Math.abs(c);tot.set(mes,t);
+ }
+ rows.sort((a,b)=>(a[0]+a[1]).localeCompare(b[0]+b[1]));
+ const out=[['Mês Caixa','Data pagamento','Competência','Tipo','Categoria','Descrição','Aluno','Pagador cadastrado (não comprovado)','CPF cadastrado do pagador','Endereço','CEP','Valor R$','Forma','Observação']];
+ let sum=[0,0];for(const [m,t] of [...tot].sort()){out.push(...rows.filter(r=>r[0]===m));out.push([m,'','','TOTAL MENSAL','','Entradas', '', '', '', '', '',money(t[0]),'','']);if(!somenteEntradas)out.push([m,'','','TOTAL MENSAL','','Saídas','','','','','',money(-t[1]),'','']);sum[0]+=t[0];sum[1]+=t[1];}
+ out.push(['','','','TOTAL PERÍODO','','Entradas','','','','','',money(sum[0]),'','']);if(!somenteEntradas)out.push(['','','','TOTAL PERÍODO','','Saídas','','','','','',money(-sum[1]),'',''],['','','','TOTAL PERÍODO','','Saldo','','','','','',money(sum[0]-sum[1]),'','']);
+ // O histórico anterior ao app contém apenas totais mensais. Não é comprovante
+ // individual, nem entra no total detalhado. Caixa prevalece em caso de sobreposição.
+ let histBruto=0,histDesp=0,temHist=false;
+ for(const [mes,h] of Object.entries(historico||{}).sort()){
+  if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(mes)||mesesCaixa.has(mes)||de&&mes<de||ate&&mes>ate)continue;
+  const b=Math.round(Number(h&&h.bruto)*100),d=Math.round(Number(h&&h.desp)*100);if(!Number.isFinite(b)||b<0)continue;
+  const obs='Resumo mensal anterior ao app; sem data, pagador ou comprovantes individuais. Não somado ao Caixa.';
+  temHist=true;histBruto+=b;out.push([mes,'','','RESUMO HISTÓRICO','','Entradas informadas','','','','','',money(b),'',obs]);
+  if(!somenteEntradas&&Number.isFinite(d)&&d>=0){histDesp+=d;out.push([mes,'','','RESUMO HISTÓRICO','','Saídas informadas','','','','','',money(-d),'',obs]);}
+ }
+ if(temHist){out.push(['','','','TOTAL HISTÓRICO','','Entradas informadas','','','','','',money(histBruto),'','Separado do Caixa detalhado']);if(!somenteEntradas)out.push(['','','','TOTAL HISTÓRICO','','Saídas informadas','','','','','',money(-histDesp),'','Separado do Caixa detalhado']);
+ const nota='Caixa detalhado + resumo histórico não sobreposto. Há lacunas de comprovantes.';
+ out.push(['','','','TOTAL REGISTRADO','','Entradas','','','','','',money(sum[0]+histBruto),'',nota]);
+ if(!somenteEntradas)out.push(['','','','TOTAL REGISTRADO','','Saídas','','','','','',money(-sum[1]-histDesp),'',nota]);
+ }
+ return comoLinhas?out:'\uFEFF'+out.map(linhaCsvFiscal).join('\r\n');
+}
+function gerarPdfContabil(rows,de,ate,somenteEntradas=true){
+ const {jsPDF}=window.jspdf,pdf=new jsPDF('p','mm','a4'),W=210,H=297,M=12;let y=0;
+ const pagina=()=>{pdf.setFillColor(21,48,36);pdf.rect(0,0,W,23,'F');pdf.setTextColor(255,255,255);pdf.setFont('helvetica','bold');pdf.setFontSize(13);pdf.text(somenteEntradas?'JV Tênis | Entradas recebidas':'JV Tênis | Extrato contábil privado',M,10);pdf.setFont('helvetica','normal');pdf.setFontSize(9);pdf.text('Período: '+(de||'início dos registros')+' a '+(ate||'último registro'),M,17);pdf.setTextColor(30,30,30);y=30;};
+ pagina();
+ rows.slice(1).forEach(r=>{
+  const total=r[3].startsWith('TOTAL')||r[3]==='RESUMO HISTÓRICO',linhas=total?[r[0]+' '+r[3]+' - '+r[5]+': R$ '+r[11],r[13]].filter(Boolean):[
+  r[0]+' | '+(r[1]||'Data não informada')+' | '+r[3]+' | R$ '+r[11]+' | '+r[4]+' | Competência '+(r[2]||'—'),
+  r[5],r[6]?'Aluno: '+r[6]+' | Pagador: '+(r[7]||'não informado')+' | CPF: '+(r[8]||'não informado'):'',
+  r[9]?'Endereço: '+r[9]+' | CEP: '+r[10]:'',r[12]||r[13]?'Forma: '+(r[12]||'—')+' | '+r[13]:''].filter(Boolean);
+  pdf.setFontSize(total?11:9);pdf.setFont('helvetica',total?'bold':'normal');
+  const wrapped=linhas.flatMap(l=>pdf.splitTextToSize(pdfTxt(l),W-2*M));const altura=wrapped.length*4.3+3;
+  if(y+altura>H-16){pdf.addPage();pagina();pdf.setFontSize(total?11:9);pdf.setFont('helvetica',total?'bold':'normal');}
+  if(total){pdf.setFillColor(235,238,226);pdf.rect(M-1,y-3,W-2*M+2,altura,'F');}pdf.text(wrapped,M,y,{lineHeightFactor:1.22});y+=altura;pdf.setDrawColor(220);pdf.line(M,y-2,W-M,y-2);
+ });
+ for(let n=1;n<=pdf.getNumberOfPages();n++){pdf.setPage(n);pdf.setFont('helvetica','normal');pdf.setFontSize(7);pdf.setTextColor(90);pdf.text('Dados privados. Caixa registrado; dados cadastrais atuais devem ser conferidos.',M,H-8);pdf.text(String(n)+'/'+pdf.getNumberOfPages(),W-M,H-8,{align:'right'});}
+ return pdf;
+}
+async function exportarContabil(formato){
+ if(!fiscalAdmin()||cloudPending||_conflitoNuvem||_abriuSemConferir)return;
+ const de=document.getElementById('ct-de').value,ate=document.getElementById('ct-ate').value,msg=document.getElementById('ct-nota'),somenteEntradas=document.getElementById('ct-tipo').value!=='completo',nomeArquivo='JV-contabilidade-'+(somenteEntradas?'entradas-':'extrato-')+(de||'todos')+'-'+(ate||'todos');if(de&&ate&&de>ate){msg.textContent='Período inválido.';return;}
+ try{msg.textContent='Conferindo lançamentos e arquivos…';let fiscal={};let fiscalIndisponivel=false;try{fiscal=(await window.fbDB.ref(FISC_ROOT).get()).val()||{};}catch(e){if(!/permission|denied|permiss/i.test(String(e&&e.message||e)))throw e;fiscalIndisponivel=true;}const lanc=[...(DB.lancamentos||[])];
+ for(const ano of DB.anosArquivados||[]){if(de&&ano<de.slice(0,4)||ate&&ano>ate.slice(0,4))continue;const s=await window.fbDB.ref(RAIZ+'/arquivo/'+ano+'/lancamentos').get();for(const x of Object.values(s.val()||{}))lanc.push(JSON.parse(x));}
+ if(!fiscalAdmin()||cloudPending||_conflitoNuvem||_abriuSemConferir)throw Error('A sessão mudou.');
+ if(formato==='pdf'){if(!window.jspdf)await libLocalOuCdn('lib/jspdf.umd.min.js','lib/jspdf.umd.min.js');if(!fiscalAdmin())throw Error('A sessão mudou.');const rows=relatorioContabil(lanc,DB.alunos,fiscal,de,ate,true,somenteEntradas,DB.histMes);gerarPdfContabil(rows,de,ate,somenteEntradas).save(nomeArquivo+'.pdf');msg.textContent=fiscalIndisponivel?'PDF baixado sem dados fiscais; proteção ainda indisponível.':'PDF baixado. Guarde e compartilhe de forma privada.';return;}
+ const csv=relatorioContabil(lanc,DB.alunos,fiscal,de,ate,false,somenteEntradas,DB.histMes);const a=document.createElement('a'),url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.href=url;a.download=nomeArquivo+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);msg.textContent=fiscalIndisponivel?'CSV baixado sem dados fiscais; proteção ainda indisponível.':'CSV baixado. Confira pendências cadastrais e envie somente à contabilidade autorizada.';
+ }catch(e){msg.textContent='Não foi possível gerar exportação completa e segura. '+(e.message&&/Lançamento|Versões|mês|sessão/.test(e.message)?e.message:'Confira a conexão e as regras fiscais.');}
+}

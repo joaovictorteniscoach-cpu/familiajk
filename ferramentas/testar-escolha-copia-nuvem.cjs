@@ -16,7 +16,7 @@ function preparar({cloud=db(2),backup=true,confirmar=true,mudarLocal=false}={}){
     KEY:'fake-key',PRAZO_NUVEM:20,confirm:()=>confirmar,HIST:{},snapDB:()=>({}),fmt:()=>'R$ ••••',esc:String,
     bancoDasPartes:r=>r?.banco,comPrazo:p=>p,v2ref:()=>({get:async()=>({exists:()=>!!cloud,val:()=>({banco:cloud})})}),
     assinaturaDados:async()=> 'fake-20',marcasDasPartes:()=>({}),guardarVersoes:async json=>{snapshots.push(json);if(mudarLocal)local.alunos[0].creditos=96;return backup;},
-    toast:x=>avisos.push(x),lsSet:(k,v)=>{gravadas.push([k,v]);return true;},marcarSemNuvem:()=>{},guardarMetaProtecao:()=>{},
+    toast:x=>avisos.push(x),lsSet:(k,v)=>{gravadas.push([k,v]);return true;},marcarSemNuvem:()=>{},guardarBaseSincronizacao:async()=>true,guardarMetaProtecao:()=>{},
     closeModal:()=>{},setSave:()=>{},renderAll:()=>{}
   });
   vm.runInContext(code,c);

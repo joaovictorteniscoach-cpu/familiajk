@@ -1,7 +1,7 @@
 /* Família JK — assets locais, rede primeiro e reserva offline.
    APIs e bibliotecas de OCR seguem diretamente para a rede. */
-const CACHE = 'jk-familia-black-gold-20261219-por-pessoa';
-const SHELL = ['./', './index.html', './layout.css', './assistente-voz.css', './assistente-voz.js', './sync-merge.js', './vendor/chart.umd.min.js',
+const CACHE = 'jk-familia-black-gold-20261231-voz-direta';
+const SHELL = ['./', './index.html', './layout.css', './assistente-voz.css', './assistente-voz.js', './sync-merge.js', './fiscal-report.js', './vendor/chart.umd.min.js',
   './vendor/xlsx.full.min.js', './manifest-familia.webmanifest',
   './icone-jk-gestao-180.png', './icone-jk-gestao-192.png',
   './icone-jk-gestao-512.png', './icone-jk-gestao-mask.png'];

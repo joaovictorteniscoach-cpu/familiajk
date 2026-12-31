@@ -364,7 +364,7 @@ table.tbl.livre td:last-child{width:42%}
     <div>
       <div class="card due-card" id="due-card"><div class="section-heading"><h2>Próximos pagamentos</h2></div><p class="sub">Casa, pessoais e empresas · em ordem de vencimento</p><div id="dueList"></div><button type="button" class="text-button" onclick="baixarAgendaVenc()">📅 Lembrar na agenda do celular</button><p class="note" id="agenda-nota">Cria um arquivo de agenda com o dia de cada conta: o celular avisa na véspera e no dia, mesmo com o app fechado. Vai só o nome e o dia — nenhum valor.</p></div>
 
-      <details class="import-panel" id="import-panel"><summary>Importar extrato</summary><div class="import-options"><button class="iconbtn" onclick="pickExtrato()">Arquivo OFX / CSV</button><button class="iconbtn" onclick="openPasteExtrato()">Colar texto</button><button class="iconbtn" onclick="pickFotoExtrato()">Foto do extrato</button></div><p class="note">Confira os lançamentos antes de salvar.</p></details>
+      <details class="import-panel" id="jk-export-panel" ontoggle="if(this.open)jkExportPeriod()"><summary>Exportar relatório financeiro</summary><div class="field"><label for="jk-export-period">Período</label><select class="cell txt" id="jk-export-period" onchange="jkExportPeriod()"><option value="month">Um mês</option><option value="year">Um ano (janeiro a dezembro)</option><option value="range">Período personalizado</option><option value="all">Todo o histórico</option></select></div><div class="field" id="jk-export-start-box"><label for="jk-export-start">Mês inicial / mês escolhido</label><input class="cell txt" id="jk-export-start" type="month"></div><div class="field" id="jk-export-year-box" hidden><label for="jk-export-year">Ano</label><input class="cell txt" id="jk-export-year" type="number" min="1900" max="9999" step="1" inputmode="numeric"></div><div class="field" id="jk-export-end-box" hidden><label for="jk-export-end">Mês final</label><input class="cell txt" id="jk-export-end" type="month"></div><p class="note">Total de entradas e gastos por categoria no período escolhido; no anual, resumo do ano e detalhamento mês a mês. Contas fixas ficam à parte para não duplicar gastos. A exportação usa a cópia deste aparelho; confira a sincronização antes de enviar à contabilidade. Nenhum envio automático.</p><div class="import-options"><button class="iconbtn" onclick="jkExportReport('pdf')">PDF / imprimir</button><button class="iconbtn" onclick="jkExportReport('xlsx')">Excel (.xlsx)</button><button class="iconbtn" onclick="jkExportReport('csv')">CSV</button></div></details><details class="import-panel" id="import-panel"><summary>Importar extrato</summary><div class="import-options"><button class="iconbtn" onclick="pickExtrato()">Arquivo OFX / CSV</button><button class="iconbtn" onclick="openPasteExtrato()">Colar texto</button><button class="iconbtn" onclick="pickFotoExtrato()">Foto do extrato</button></div><p class="note">Confira os lançamentos antes de salvar.</p></details>
     </div>
     <div>
       <details class="house-split" id="month-breakdown"><summary>Composição das contas do mês</summary><div id="month-breakdown-list"></div></details>
@@ -1108,6 +1108,7 @@ table.tbl.livre td:last-child{width:42%}
 <div class="foot">Família JK · contas da casa + investimentos · dados guardados no seu dispositivo</div>
 
 <script src="./sync-merge.js"></script>
+<script src="./fiscal-report.js"></script>
 <script>
 const KEY="familiajk_v1";
 const TABS_CONTAS=[["c-painel","Painel"],["c-casa","Casa"],["c-joao","João"],["c-esposa","Kassiana"],["c-empresa","Empresas"],["c-cartao","Cartões"],["c-recebidos","Recebidos"],["c-patrimonio","Patrimônio"],["c-protecao","Proteção"],["c-resumo","Resumo"],["c-anual","Anual"],["c-categorias","Categorias"],["c-conselhos","Conselhos"]];
@@ -3530,6 +3531,39 @@ function carimbar(o){
   c._app=APP_ID;c._quando=Date.now();
   return c;
 }
+function jkExportPeriod(){
+  const m=document.getElementById('jk-export-period').value;
+  document.getElementById('jk-export-start-box').hidden=m==='all'||m==='year';document.getElementById('jk-export-year-box').hidden=m!=='year';document.getElementById('jk-export-end-box').hidden=m!=='range';
+  const start=document.getElementById('jk-export-start'),end=document.getElementById('jk-export-end');
+  if(!start.value)start.value=selMonthKey();if(!end.value)end.value=start.value;const y=document.getElementById('jk-export-year');if(!y.value)y.value=start.value.slice(0,4);
+}
+function jkExportReport(format){
+  try{
+    if(!window.JKFiscalReport||!D?.contas)throw Error('Relatório indisponível; recarregue o aplicativo.');
+    jkExportPeriod();
+    const mode=document.getElementById('jk-export-period').value,start=document.getElementById('jk-export-start').value,end=document.getElementById('jk-export-end').value;
+    const year=document.getElementById('jk-export-year').value;
+    const r=JKFiscalReport.build(D.contas,{today:curMonthKey(),mode,start,end,year});
+    r.sourceStatus=(typeof cloudConflict!=='undefined'&&cloudConflict?'ATENÇÃO: há conflito de versões. ':typeof nuvemOcupada==='function'&&nuvemOcupada()?'ATENÇÃO: sincronização em andamento. ':'')+'Cópia deste aparelho em '+new Date().toLocaleString('pt-BR')+'. Confira a sincronização antes de enviar.';
+    const filename='Familia_JK_'+r.months[0]+'_'+r.months.at(-1);
+    if(format==='pdf'){
+      const w=window.open('','_blank');if(!w)throw Error('Permita abrir a visualização do relatório.');
+      w.opener=null;w.document.open();w.document.write(JKFiscalReport.html(r));w.document.close();
+    }else if(format==='xlsx'){
+      if(!window.XLSX)throw Error('Planilha indisponível; exporte em CSV.');
+      const book=XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(book,XLSX.utils.aoa_to_sheet([['Família JK — relatório financeiro'],[JKFiscalReport.info],[r.sourceStatus],['Período',r.months[0],r.months.at(-1)],['Meses sem registros',r.omittedMonths.join(', ')||'Nenhum; veja a cobertura']]),'Leia antes');
+      for(const [title,heads,rows] of JKFiscalReport.table(r)){
+        const sheet=XLSX.utils.aoa_to_sheet([heads,...rows]);
+        sheet['!cols']=heads.map(h=>({wch:Math.max(15,Math.min(42,h.length+3))}));
+        XLSX.utils.book_append_sheet(book,sheet,title);
+      }
+      XLSX.writeFile(book,filename+'.xlsx');
+    }else{
+      const blob=new Blob([JKFiscalReport.csv(r)],{type:'text/csv;charset=utf-8;'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=filename+'.csv';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+    }
+  }catch(e){alert('Não foi possível exportar: '+(e.message||e));}
+}
 function exportJSON(){
   D.lastBackup=Date.now();save();
   const b=new Blob([JSON.stringify(carimbar(D),null,2)],{type:'application/json'});
@@ -3930,25 +3964,18 @@ function parseLancamentoFalado(txt){
 let fl=null,flRec=null;
 function hojeBR(){const d=new Date();return String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0')+'/'+d.getFullYear();}
 function temVoz(){return typeof window!=='undefined'&&!!(window.SpeechRecognition||window.webkitSpeechRecognition);}
-/* No iPhone a API de voz existe mas não funciona com o app aberto pelo ícone da
-   tela de início — a permissão de microfone não é dada nesse modo. Aí o botão
-   de gravar mentiria; melhor não mostrar e apontar o microfone do teclado. */
-function vozUsavel(){
-  if(!temVoz())return false;
-  const standalone=(window.navigator&&window.navigator.standalone)||
-    (window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches);
-  const iOS=/iPad|iPhone|iPod/.test((navigator&&navigator.userAgent)||'');
-  return !(iOS&&standalone);
-}
+/* Testar a API disponível, sem bloquear por marca/modelo ou modo instalado.
+   O navegador decide a permissão no toque. Se negar, o formulário continua disponível. */
+function vozUsavel(){return temVoz();}
 function openFalar(){
   fl=null;
   const t=document.getElementById('fl-texto');if(t)t.value='';
   const pv=document.getElementById('fl-previa');if(pv)pv.style.display='none';
   const mic=document.getElementById('fl-mic');if(mic)mic.style.display=vozUsavel()?'':'none';
-  set('fl-nota',vozUsavel()?'Nada sai do aparelho: a frase é interpretada aqui mesmo.'
-    :'Neste aparelho o microfone do app não funciona (limitação do iPhone com o app instalado na tela de início). Toque no campo e use o 🎤 do próprio teclado — funciona igual.');
+  set('fl-nota',vozUsavel()?'A interpretação do pedido acontece no app. O reconhecimento de fala usa o serviço do aparelho/navegador.'
+    :'O navegador não oferece reconhecimento direto. Abra o app no Safari ou escreva a frase.');
   document.getElementById('falarModal').classList.add('on');
-  setTimeout(()=>{try{t.focus()}catch(_){}},60);
+  if(!vozUsavel())setTimeout(()=>{try{t.focus()}catch(_){}},60);
 }
 function closeFalar(){
   try{if(flRec)flRec.stop()}catch(_){}
@@ -3965,10 +3992,10 @@ function falarOuvir(){
       const c=document.getElementById('fl-texto');if(c)c.value=txt;
       set('fl-nota','');onFalarTexto(1);
     };
-    flRec.onerror=()=>set('fl-nota','Não consegui ouvir. Toque no campo e use o 🎤 do teclado.');
+    flRec.onerror=e=>set('fl-nota',e&&['not-allowed','service-not-allowed'].includes(e.error)?'Microfone não liberado. Confira a permissão do Safari e tente novamente.':'Não consegui ouvir. Toque no microfone novamente ou escreva.');
     flRec.onend=()=>{flRec=null;};
     flRec.start();
-  }catch(_){set('fl-nota','Não consegui abrir o microfone. Use o 🎤 do teclado.');}
+  }catch(_){set('fl-nota','Não consegui abrir o microfone. Tente novamente no Safari ou escreva.');}
 }
 /* interpreta enquanto digita (sem incomodar) e ao tocar em "entender" */
 function onFalarTexto(forcar){
@@ -7254,7 +7281,7 @@ if('serviceWorker'in navigator){window.addEventListener('load',function(){naviga
   <button id="jk-voz-quem" class="jk-voz-quem" type="button">Quem usa este celular?</button>
   <details class="jk-voz-sobre"><summary>Exemplos e privacidade</summary>
    <p>Lançar: “gastei 80 reais de farmácia”, “recebi 300 da aula”. Perguntar: “quanto falta pagar?”, “o que vence esta semana?”, “quanto gastei com mercado este mês?”, “quanto a Kassiana gastou em setembro?”, “qual o valor da luz?”, “quanto tenho investido?”. Extrato: “importar extrato”.</p>
-   <p>Nada é salvo sem você tocar em “Confirmar e salvar”. A fala usa o reconhecimento do navegador e pode ser processada pelo provedor dele; o app não guarda áudio, texto nem a conversa — tudo some ao fechar. No iPhone com o app na tela de início, use o microfone do teclado.</p>
+   <p>Nada é salvo sem você tocar em “Confirmar e salvar”. A fala usa o reconhecimento do navegador e pode ser processada pelo provedor dele; o app não guarda áudio, texto nem a conversa — tudo some ao fechar. Toque em Falar para usar o microfone diretamente. Se o navegador negar a permissão, abra o mesmo endereço no Safari e tente novamente. Escrever continua opcional.</p>
   </details>
  </section>
 </div>

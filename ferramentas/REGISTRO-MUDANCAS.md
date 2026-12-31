@@ -14,6 +14,37 @@ Sem nomes reais de alunos ou de familiares aqui (o repositório é público).
 
 ---
 
+## 2026-12-31 · Codex: reconhecimento direto de voz no Família JK
+
+- Família JK bloqueava por user agent iOS em modo instalado, mesmo se a API
+  de fala estivesse disponível. O botão agora tenta reconhecimento diretamente
+  no toque, sem esperar saudação falada, sem focar teclado automaticamente.
+- Tratamento de permissão negada, ausência de API, resultado final duplicado,
+  timeout, cancelamento e fim da escuta. Resposta por voz continua disponível.
+  Nenhum novo serviço pago ou gravação de áudio; lançamento segue confirmação.
+- Teste `testar-microfone-familia.cjs` com voz/DOM simulados aprovado.
+  O microfone físico no iPhone precisa de validação depois da publicação.
+- Base main `38ddfd5`; ramo `codex/jk-voz-direta-20261231`.
+- Cache proposto: `jk-familia-black-gold-20261231-voz-direta`.
+- Estado: preparado após publicação do relatório; depende de CI.
+
+---
+
+## 2026-12-31 · Codex: Família JK — exportação por categoria e ano
+
+- Base main `ed71551`; ramo `codex/jk-export-categorias-20261231`.
+- Modo anual explícito (jan–dez), total geral, gastos pessoais por titular, compartilhados/casa e empresa, e totais de entradas e saídas por categoria
+  no período, por ano e por mês, com contas fixas consolidadas à parte.
+  Lançamentos vêm antes dos resumos de categorias, com moradia detalhada e duplicatas por ID excluídas; coincidências sem vínculo e pagamentos sem cadastro ficam sinalizados. Faturas de cartões ficam à parte, nunca somadas novamente aos extratos. PDF, XLSX e CSV usam as mesmas tabelas; empresa e exclusões não entram
+  no total familiar; histórico de controle anual não é somado ao extrato.
+- Nenhuma leitura/gravação de dados reais, sem mudança na sincronização.
+- Testes sintéticos de conciliação em centavos e `checar-tudo.sh` aprovados
+  localmente. Teste da interface em CI antes de publicação.
+- Estado: atualização preparada; publicação depende de validação do PR.
+  Versão do cache proposta: jk-familia-black-gold-20261231-export-categorias.
+
+---
+
 ## 2026-12-22 · Claude: aluno sem acesso ao app — cópia aberta volta a levar todos
 
 O João: um aluno "não está conseguindo mais acessar o aplicativo… fala que ele não tem acesso
@@ -3748,3 +3779,39 @@ e masculina para mim".
 - Testes (vozes fictícias de Windows, iPhone, Android, sem português e sem voz;
   trocar quem usa): 19 casos; saudação, assistente, nuvem, contas ligadas,
   aparelho novo, sincronização do CI; base da família idêntica à anterior.
+
+---
+
+## 2026-12-28 · Snoop: sincronização automática da Gestão (candidato à publicação)
+
+Base main f48225a; branch snoop/sincronizacao-automatica-20261228.
+A última base confirmada passa a ficar guardada no próprio aparelho. Ao reconectar,
+o app compara alterações com essa base, guarda ambas as versões e conserva as
+alterações independentes (por exemplo, inativação e presença de outro aluno).
+Carimbo sozinho não substitui conteúdo. Operações financeiras/agenda concorrentes
+ou dados sem origem segura ficam protegidos; aviso no selo, sem janela repetitiva.
+Não altera saldos por cálculo nem regras Firebase. Recuperação explícita continua
+disponível. Testes sintéticos específicos e CI obrigatório antes de publicar.
+Versão publicada: pendente de validação e integração.
+
+## 2026-12-29 · Snoop: cadastro fiscal protegido e exportação contábil (proposta)
+Base main 9013c769; branch snoop/financeiro-fiscal-20261229. Cadastro e
+atualização do app aluno com CPF do pagador (responsável no caso de menor),
+CEP, endereço e nascimento, telefone, nome completo e e-mail. O pedido
+fiscal é privado e o professor revisa na Gestão. O relatório por mês ou
+todos os períodos inclui lançamentos efetivos do Caixa, datas/competências
+em colunas separadas, entradas/saídas, totais e lacunas cadastrais. A
+ficha fiscal atual não prova o dado histórico; conferir antes de enviar.
+Cadastro fiscal não é publicado, nem gravado em DB, backup, voz ou cache.
+Regras candidatas em firebase-regras-fiscal-proposta.json. **Implantar
+somente em ordem: verificar regra corrente e backups, instalar regras
+privadas após autorização, comprovar negativas anônimo/aluno A/B e positivas
+admin, publicar app, testar aparelho real.** Falha de regra interrompe
+gravação sem fallback; alunos legados continuam usando app. Sem envio externo.
+Testes sintéticos e emulador local passaram; revisão do navegador e CI
+pendentes. Nenhum dado real, regra em produção ou deploy alterado.
+Ativação por fiscal_capacidade_v1 (booleano administrativo, padrão ausente/falso):
+campos privados ficam ocultos; nem aluno autenticado nem administrador gravam
+fiscal enquanto falso. Habilitar somente depois de verificação das regras
+efetivas. Exportação contábil funciona sem o canal (lacunas sinalizadas).
+OFX não é oferecido: Caixa não comprova extrato bancário.
