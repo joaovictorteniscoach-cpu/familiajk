@@ -129,7 +129,7 @@ async function fit(p,width){
    assert.equal(child.status,'pago');assert.equal(child.ultimoPago,root.ultimoPago);assert.equal(child.diaVenc,15);assert.equal(child.creditos,1.5);
    assert.equal(root.familia.dependentes.length,2);
    const leg=await p.evaluate(pub=>publicacaoLegadaEnxuta({alunos:pub,historico:{}}),published);
-   assert.deepEqual(leg.alunos.find(a=>a.codigo==='9902').familia,{papel:'dependente'});
+   assert.deepEqual(leg.alunos,[]);assert.doesNotMatch(JSON.stringify(leg),/9902|familia|responsavelNome/);
   });
   await check('fechamento familiar reúne aulas e exibe saldos por pessoa',async()=>{
    await p.evaluate(()=>{

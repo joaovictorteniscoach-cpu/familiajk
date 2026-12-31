@@ -28,7 +28,7 @@ const ctx=vm.createContext({window:{},KEY_DONO:'ficticio',lsGet:()=>null,DB:{alu
   perfilDe:()=> 'aluno',reposVencidas:()=>0,ehAtivoAluno:a=>!a.arquivado&&(a.plano>0||a.mensalidade>0),
   mover:(a,k,n)=>{a[k]=(Number(a[k])||0)+n;},purgarReposVencidas:()=>{},juntarGrupo:()=>{},
   fcAulasDoMes:(a)=>[{alunoId:a.id,custo:1}],fcFaltasDoMes:()=>1,fcAvisadosDoMes:()=>0});
-const names=['grupoSaldo','bancoSaldo','titularSaldo','saldo','saldoProprio','titularesUnicos','centavosPagamento','dataPagamentoValida','pagamentosMensalidade','valorCombinadoEm','atualizarValorCombinadoAtual','recebimentosSemData','valorMensalidadeEm','situacaoMensalidade','saldoMensalidade','atualizarSituacaoExata','registrarPagamento','prepararPagamentoMes','resumoPagamentoExato','salvarPagamentoExato','dependentesFamilia','responsavelFamilia','ehDependenteFamilia','temFamilia','pagadorFamilia','statusFinanceiro','dadosFamiliaAluno','validarFamiliaAluno','valorDoMes','valorAulaDe','mensalidadesDoMes','cobrancaDoMes','marcarPago','alunoPublicado','publicacaoLegadaEnxuta','movsDe','mesDoTs','renovacoesDoMes','ajusteManualRenovacao','rmLinha','rmAplicarUm','fmcChave','fmcAnotacoes','fcValorCadastrado','fcFinanceiro','aulaJaAconteceu','fcHorarioEncerrado','fcDados','ehDoFechamento','situacaoPag','difSilenciada','limparDifNaRenovacao'];
+const names=['grupoSaldo','bancoSaldo','titularSaldo','saldo','saldoProprio','titularesUnicos','centavosPagamento','dataPagamentoValida','pagamentosMensalidade','valorCombinadoEm','atualizarValorCombinadoAtual','recebimentosSemData','valorMensalidadeEm','situacaoMensalidade','saldoMensalidade','atualizarSituacaoExata','registrarPagamento','prepararPagamentoMes','resumoPagamentoExato','salvarPagamentoExato','dependentesFamilia','responsavelFamilia','ehDependenteFamilia','temFamilia','pagadorFamilia','statusFinanceiro','dadosFamiliaAluno','validarFamiliaAluno','valorDoMes','valorAulaDe','mensalidadesDoMes','cobrancaDoMes','marcarPago','alunoPublicado','duracaoPublicada','gradePublicaSegura','publicacaoLegadaEnxuta','movsDe','mesDoTs','renovacoesDoMes','ajusteManualRenovacao','rmLinha','rmAplicarUm','fmcChave','fmcAnotacoes','fcValorCadastrado','fcFinanceiro','aulaJaAconteceu','fcHorarioEncerrado','fcDados','ehDoFechamento','situacaoPag','difSilenciada','limparDifNaRenovacao'];
 vm.runInContext(names.map(n=>fn(gest,n)).join('\n'),ctx);
 check('uma mensalidade por família e cobranças individuais preservadas',()=>{
  assert.equal(ctx.valorDoMes(payer),1200);assert.equal(ctx.valorDoMes(child),0);assert.equal(ctx.valorDoMes(spouse),0);assert.equal(ctx.valorDoMes(single),640);
@@ -61,8 +61,8 @@ check('publicação mantém aulas próprias e herda pagamento e vencimento do pa
 });
 check('cópia legada não revela nomes dos familiares nem vínculo de parentesco',()=>{
  const pub={alunos:[ctx.alunoPublicado(child),ctx.alunoPublicado(payer)],historico:{dummy:[1]}};
- const leg=ctx.publicacaoLegadaEnxuta(pub);assert.equal(leg.alunos[0].familia.papel,'dependente');assert.equal(Object.keys(leg.alunos[0].familia).length,1);
- assert.equal(leg.alunos[0].mensalidade,null);assert.equal(Object.keys(leg.historico).length,0);
+ const leg=ctx.publicacaoLegadaEnxuta(pub);assert.equal(leg.alunos.length,0);
+ assert.doesNotMatch(JSON.stringify(leg),/9901|9902|Responsável de Teste|Filho de Teste|familia|mensalidade/);assert.equal(Object.keys(leg.historico).length,0);
  assert.equal(pub.alunos[0].familia.responsavelNome,payer.nome);
 });
 check('renovação pela agenda mantém valor familiar e não reabre pagamento já quitado',()=>{

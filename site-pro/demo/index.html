@@ -30,11 +30,11 @@
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,400&family=DM+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" id="css-tema" href="lib/estilo.css?v=2026-12-29-1">
+<link rel="stylesheet" id="css-tema" href="lib/estilo.css?v=2026-12-31-1">
 <!-- Tema de cores: Saibro é o padrão desde 2026-10; "Verde clássico" fica a um
      toque em Segurança e dados. Troca o arquivo antes da primeira pintura. -->
 <script>try{if(localStorage.getItem('jv-tema')!=='classico'){var _ct=document.getElementById('css-tema');_ct.href=_ct.getAttribute('href').replace('estilo.css','estilo-saibro.css');document.documentElement.classList.add('tema-saibro');}}catch(e){}</script>
-<link rel="stylesheet" href="lib/acoes-voz.css?v=2026-12-29-1">
+<link rel="stylesheet" href="lib/acoes-voz.css?v=2026-12-31-1">
 <!-- ================= DEMO ISOLADA ================= -->
 <script>
 /* Espelho comercial do Gestão atual.
@@ -1116,7 +1116,7 @@ function esperarAuth(){return Promise.resolve();}
   <button id="nav-fin" onclick="irFinanceiro(this)"><span class="ico" data-ic="navcash"></span>Financeiro</button>
   <button id="nav-mais" onclick="abrirMais()"><span class="ico" data-ic="navmore"></span>Mais</button>
 </nav>
-<script src="lib/icones.js?v=2026-12-29-1"></script>
+<script src="lib/icones.js?v=2026-12-31-1"></script>
 
 <div class="overlay" id="ov-contabil"><div class="modal"><h3>Exportação contábil</h3><p class="hint">Dados privados: valores efetivamente lançados no Caixa. Não inclui mensalidades a receber. Competência e data de pagamento são separadas. Meses antigos sem lançamentos individuais aparecem apenas como resumo histórico separado do Caixa. CPF e endereço do cadastro atual não comprovam o pagador histórico. Se o canal fiscal não estiver disponível, o arquivo sairá somente com os lançamentos e lacunas sinalizadas.</p><div class="field"><label>De (mês, inclusive)</label><input id="ct-de" type="month"></div><div class="field"><label>Até (mês, inclusive)</label><input id="ct-ate" type="month"></div><div class="field"><label for="ct-tipo">Tipo de relatório</label><select id="ct-tipo"><option value="entradas" selected>Somente entradas recebidas</option><option value="completo">Entradas e saídas (extrato completo)</option></select></div><button class="btn btn-ghost" onclick="periodoContabilTodos()">Todos os meses registrados</button><div id="ct-nota" class="hint"></div><button class="btn btn-clay" onclick="exportarContabil()">Baixar CSV privado</button><button class="btn btn-ghost" onclick="exportarContabil('pdf')">Baixar PDF privado</button><button class="btn btn-ghost" onclick="closeModal('ov-contabil')">Fechar</button></div></div>
 <div class="overlay" id="ov-fiscal" style="z-index:9999"><div class="modal"><h3>Cadastro fiscal privado</h3><p class="hint">Uso cadastral e contábil. Para menores/dependentes, informe CPF e nome do responsável. Os dados não são publicados no app dos alunos.</p><div class="field"><label>Aluno</label><select id="fisc-id" onchange="carregarFiscalFicha()"></select></div><div class="field"><label for="fisc-nome">Nome completo</label><input id="fisc-nome" type="text" maxlength="240" autocomplete="off"></div><div class="field"><label for="fisc-cpf">CPF do responsável pelo pagamento</label><input id="fisc-cpf" type="text" maxlength="240" autocomplete="off"></div><div class="field"><label for="fisc-endereco">Endereço completo (com número e complemento)</label><input id="fisc-endereco" type="text" maxlength="240" autocomplete="off"></div><div class="field"><label for="fisc-cep">CEP</label><input id="fisc-cep" type="text" maxlength="240" autocomplete="off"></div><div class="field"><label for="fisc-tel">Telefone com DDD</label><input id="fisc-tel" type="tel" maxlength="240" autocomplete="off"></div><div class="field"><label for="fisc-email">E-mail</label><input id="fisc-email" type="email" maxlength="240" autocomplete="off"></div><div class="field"><label for="fisc-nascimento">Data de nascimento do aluno</label><input id="fisc-nascimento" type="date" maxlength="240" autocomplete="off"></div><div class="field"><label>Nome de quem paga (responsável)</label><input id="fisc-pagador" maxlength="120"></div><p class="hint" id="fisc-nota"></p><button class="btn btn-clay" onclick="salvarFiscalFicha()">Salvar dados privados</button><button class="btn btn-ghost" onclick="carregarFiscalPedido()">Conferir atualização enviada pelo aluno</button><button class="btn btn-ghost" onclick="closeModal('ov-fiscal')">Fechar</button></div></div>
@@ -1778,8 +1778,8 @@ function esperarAuth(){return Promise.resolve();}
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="app-demo.js?v=2026-12-29-1"></script>
-<script src="lib/acoes-voz.js?v=2026-12-29-1"></script>
+<script src="app-demo.js?v=2026-12-31-1"></script>
+<script src="lib/acoes-voz.js?v=2026-12-31-1"></script>
 <script>
 /* Rede de seguranca do par tela+codigo.
 
@@ -1794,7 +1794,7 @@ function esperarAuth(){return Promise.resolve();}
    torto, o app busca o par certo uma vez e, se insistir, DIZ o que houve em
    vez de deixar voce tocando em botao que nao responde. */
 (function(){
-  var ESPERADA='2026-12-29-1';
+  var ESPERADA='2026-12-31-1';
   function tela(motivo){
     var d=document.createElement('div');
     d.style.cssText='position:fixed;inset:0;z-index:99999;background:#1A2E14;color:#FAF7F2;'

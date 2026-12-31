@@ -175,7 +175,7 @@ async function shot(p,theme,key,locator){
     await p.evaluate(()=>{fecharFicha();go('fech',document.createElement('button'));document.getElementById('fc-aluno').value='solo';renderFechamento();});
     assert.match(await p.locator('#fech-export').textContent(),/Mensalidade/);
     assert.match(await p.locator('#fech-export').textContent(),/800/);
-    assert.equal(await p.evaluate(()=>publicacaoLegadaEnxuta({alunos:[alunoPublicado(DB.alunos[0])]}).alunos[0].pagamentoMensal),null);
+    assert.deepEqual(await p.evaluate(()=>publicacaoLegadaEnxuta({alunos:[alunoPublicado(DB.alunos[0])]}).alunos),[]);
     await p.evaluate(()=>go('dash',document.createElement('button')));
    });
    await check(theme+': família cobra só o responsável e preserva reposições individuais',async()=>{
