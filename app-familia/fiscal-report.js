@@ -22,7 +22,7 @@ function knownMonths(c,today){
   let months=new Set([today]);for(const a of annualRows(c))months.add(a[0]);
   for(const t of [...(c.transacoes||[]),...(c.recebidos||[])]){const d=dateOf(t.date||t.data);if(d)months.add(d.slice(0,7));}
   for(const k of Object.keys(c.pagos||{}))if(monthOk(k))months.add(k);
-  for(const k of ['casa','joao','esposa','empresa','empresaKS'])for(const b of c[k]||[]){if(monthOk(b._inicio))months.add(b._inicio);for(const key of Object.keys(b._mudancas||{}))if(monthOk(key))months.add(key);}
+  for(const k of ['casa','joao','esposa','empresa','empresaKS','cartoes'])for(const b of c[k]||[]){if(monthOk(b._inicio))months.add(b._inicio);for(const key of Object.keys(b._mudancas||{}))if(monthOk(key))months.add(key);}
   return [...months].sort();
 }
 // Recurso visual do relatório: não modifica a categoria gravada no cadastro.
@@ -45,7 +45,7 @@ function build(c,opts){
  const year=str(opts.year||(start||today).slice(0,4));
  if(mode==='year'&&!/^\d{4}$/.test(year))throw Error('Informe um ano válido.');
  const months=mode==='all'?monthSpan(known[0],known.at(-1)):mode==='year'?monthSpan(year+'-01',year+'-12'):monthSpan(start,mode==='month'?start:end), sel=new Set(months);
- const rows=[],fixed=[],review=[],seen=new Map(),signatures=new Set(),byMonth=new Map(months.map(m=>[m,{in:0,out:0,businessIn:0,businessOut:0,excluded:0,paid:0,planned:0,companyPaid:0,companyPlanned:0,manualReceipts:0}]));
+ const rows=[],fixed=[],cards=[],review=[],seen=new Map(),signatures=new Set(),byMonth=new Map(months.map(m=>[m,{in:0,out:0,businessIn:0,businessOut:0,excluded:0,paid:0,planned:0,companyPaid:0,companyPlanned:0,manualReceipts:0}]));
  const cats=new Map();
  // Só valores efetivamente classificados no extrato, mantendo categorias de empresa e exclusões separadas.
  const categoryTotals=new Map(),yearCategories=new Map(),monthCategories=new Map(),responsibilityTotals=new Map(),responsibilityYears=new Map(),responsibilityMonths=new Map();
@@ -96,7 +96,10 @@ function build(c,opts){
   review.push([d||'Sem data válida','Recebidos',str(t.desc),n===null?'Valor inválido':n/100,'Entrada registrada em Recebidos, conferir com extrato; não somada aos lançamentos']);
  }
  function billAt(b,m){if(b._inicio&&m<b._inicio)return null;const out={...b};for(const k of Object.keys(b._mudancas||{}).filter(k=>monthOk(k)&&k<=m).sort())Object.assign(out,b._mudancas[k]);return out.excluido?null:out;}
+ const knownIds=new Set(['casa','joao','esposa','empresa','empresaKS','cartoes'].flatMap(k=>(c[k]||[]).map(b=>str(b.id)).filter(Boolean)));
  for(const m of months){const mon=byMonth.get(m), paidMap=c.pagos?.[m]||{},fixedSeen=new Set(),houseIds=new Set((c.casa||[]).filter(b=>billAt(b,m)).map(b=>b.id));
+  const orphan=Object.keys(paidMap).filter(id=>paidMap[id]&&!knownIds.has(id)).length;
+  if(orphan)review.push([m,'Contas fixas/cartões',orphan+' marcação(ões) paga(s) sem cadastro atual','','Valor histórico não localizado; conferir backup antes de considerar o total completo']);
   for(const [k,label,business] of [['casa','Casa',false],['joao','João',false],['esposa','Kassiana',false],['empresa','Empresa JV',true],['empresaKS','Studio Kassiana',true]]){
    for(const base of c[k]||[]){const b=billAt(base,m);if(!b||((k==='joao'||k==='esposa')&&b.casaId&&houseIds.has(b.casaId)))continue;
     // Legacy without explicit start cannot be dated retroactively. Paid or explicit monthly changes are evidence.
@@ -106,17 +109,26 @@ function build(c,opts){
     fixed.push([m,label,str(b.nome),str(b.venc),n/100,paid?'Marcada paga (sem data de pagamento)':'Prevista / em aberto']);
    }
   }
+  const cardSeen=new Set();
+  for(const base of c.cartoes||[]){
+    const b=billAt(base,m);if(!b)continue;
+    if(!monthOk(base._inicio)&&m!==today&&!paidMap[b.id]&&!Object.keys(base._mudancas||{}).some(key=>monthOk(key)&&key<=m))continue;
+    const n=cents(b.valor);if(n===null||n<0){review.push([m,'Cartões',str(b.nome),'Valor inválido','Não somado']);continue;}
+    if(b.id&&cardSeen.has(b.id)){review.push([m,'Cartões',str(b.nome),n/100,'Identificador repetido; não somado']);continue;}if(b.id)cardSeen.add(b.id);
+    cards.push([m,'Cartão (fatura total)',str(b.nome),str(b.melhorDia),n/100,paidMap[b.id]?'Marcada paga (sem data de pagamento)':'Prevista / em aberto']);
+  }
  }
  const summary=months.map(m=>{const a=byMonth.get(m);return [m,a.in/100,a.out/100,(a.in-a.out)/100,a.excluded/100,a.businessIn/100,a.businessOut/100,a.paid/100,a.planned/100,a.companyPaid/100,a.companyPlanned/100,a.manualReceipts/100];});
  const total=summary.reduce((a,row)=>a.map((v,i)=>i===0?v:Math.round((v+row[i])*100)/100),['TOTAL DO PERÍODO',...Array(11).fill(0)]);summary.push(total);
  const annual=annualRows(c).filter(a=>sel.has(a[0]));
  // Contas fixas são outra fonte: agrupe, mas não some novamente ao extrato.
- const fixedTotals=new Map(),fixedYears=new Map();
+ const fixedTotals=new Map(),fixedYears=new Map(),cardTotals=new Map(),cardYears=new Map();
  function sumFixed(map,period,row){
   const key=JSON.stringify([period,row[1],row[2]]),g=map.get(key)||[period,row[1],row[2],0,0];
   g[row[5].startsWith('Marcada paga')?3:4]+=Math.round(row[4]*100);map.set(key,g);
  }
  for(const row of fixed){sumFixed(fixedTotals,'TOTAL DO PERÍODO',row);sumFixed(fixedYears,row[0].slice(0,4),row);}
+ for(const row of cards){sumFixed(cardTotals,'TOTAL DO PERÍODO',row);sumFixed(cardYears,row[0].slice(0,4),row);}
  const fixRows=map=>[...map.values()].sort((a,b)=>a[0].localeCompare(b[0])||a[1].localeCompare(b[1],'pt-BR')||a[2].localeCompare(b[2],'pt-BR')).map(a=>[a[0],a[1],a[2],a[3]/100,a[4]/100]);
  const yearSummary=new Map();
  for(const row of summary.slice(0,-1)){
@@ -127,7 +139,7 @@ function build(c,opts){
  const yearRows=[...yearSummary.values()].map(row=>[row[0],...row.slice(1).map(n=>n/100)]);
  const groupOrder=['Família','Casa / compartilhados','Pessoal — João','Pessoal — Kassiana','Sem titular identificado','Empresa','Fora da soma'];
  const catRows=map=>[...map.values()].sort((a,b)=>a[0].localeCompare(b[0])||(groupOrder.indexOf(a[1])-groupOrder.indexOf(b[1]))||b[4]-a[4]||a[2].localeCompare(b[2],'pt-BR')).map(a=>[a[0],a[1],a[2],a[3]/100,a[4]/100]);
- return {months,mode,summary,yearRows,categoryTotals:catRows(categoryTotals),yearCategories:catRows(yearCategories),monthCategories:catRows(monthCategories),fixedTotals:fixRows(fixedTotals),fixedYears:fixRows(fixedYears),responsibilityTotals:catRows(responsibilityTotals),responsibilityYears:catRows(responsibilityYears),responsibilityMonths:catRows(responsibilityMonths),annual,rows:rows.sort((a,b)=>a[1].localeCompare(b[1])),fixed,review,categories:[...cats.values()].sort((a,b)=>a[0].localeCompare(b[0])||a[1].localeCompare(b[1])).map(a=>[a[0],a[1],a[2]/100,a[3]/100])};
+ return {months,mode,summary,yearRows,categoryTotals:catRows(categoryTotals),yearCategories:catRows(yearCategories),monthCategories:catRows(monthCategories),fixedTotals:fixRows(fixedTotals),fixedYears:fixRows(fixedYears),cardTotals:fixRows(cardTotals),cardYears:fixRows(cardYears),cards,responsibilityTotals:catRows(responsibilityTotals),responsibilityYears:catRows(responsibilityYears),responsibilityMonths:catRows(responsibilityMonths),annual,rows:rows.sort((a,b)=>a[1].localeCompare(b[1])),fixed,review,categories:[...cats.values()].sort((a,b)=>a[0].localeCompare(b[0])||a[1].localeCompare(b[1])).map(a=>[a[0],a[1],a[2]/100,a[3]/100])};
 }
 const summaryHeads=['Período','Entradas família','Saídas família','Saldo família','Fora da soma (bruto)','Entradas empresa','Saídas empresa','Fixas família marcadas pagas','Fixas família em aberto','Fixas empresa marcadas pagas','Fixas empresa em aberto','Recebidos não conciliados (à parte)'];
 const catHeads=['Período','Grupo','Categoria','Entradas (R$)','Saídas (R$)'];
@@ -150,6 +162,7 @@ const table=r=>[
  ['Resumo mensal',summaryHeads,r.summary],
  ['Lançamentos',['Mês','Data','Tipo','Categoria original','Descrição','Pessoa','Origem','Valor assinado','Tratamento','Categoria no relatório'],r.rows],
  ['Contas fixas',['Mês','Grupo','Conta','Vencimento (dia)','Valor previsto','Situação'],r.fixed],
+ ['Faturas de cartão (à parte)',['Mês','Grupo','Cartão','Melhor dia','Valor informado','Situação'],r.cards],
  ['Controle anual informado',['Mês','Previsto informado','Pago informado','Recebido informado','Fonte'],r.annual],
  ['Conferência de duplicidades e dados',['Data','Origem','Descrição','Valor','Motivo'],r.review],
  ['Totais por categoria',catHeads,r.categoryTotals],
@@ -157,9 +170,11 @@ const table=r=>[
  ...(r.yearRows.length>1?[['Categorias por ano',catHeads,r.yearCategories],['Responsabilidade por ano',catHeads,r.responsibilityYears]]:[]),
  ...(r.months.length>1?[['Categorias por mês',catHeads,r.monthCategories],['Responsabilidade por mês',catHeads,r.responsibilityMonths]]:[]),
  ['Totais de contas fixas',['Período','Grupo','Conta','Marcada paga (R$)','Em aberto / prevista (R$)'],r.fixedTotals],
- ...(r.yearRows.length>1?[['Contas fixas por ano',['Ano','Grupo','Conta','Marcada paga (R$)','Em aberto / prevista (R$)'],r.fixedYears]]:[])
+ ...(r.yearRows.length>1?[['Contas fixas por ano',['Ano','Grupo','Conta','Marcada paga (R$)','Em aberto / prevista (R$)'],r.fixedYears]]:[]),
+ ['Totais de faturas (à parte)',['Período','Grupo','Cartão','Marcada paga (R$)','Em aberto / prevista (R$)'],r.cardTotals],
+ ...(r.yearRows.length>1?[['Totais de faturas por ano',['Ano','Grupo','Cartão','Marcada paga (R$)','Em aberto / prevista (R$)'],r.cardYears]]:[])
 ];
-const info='Relatório dos dados registrados neste aparelho; não é extrato bancário oficial nem comprovação fiscal. Os totais por categoria, ano e mês vêm dos lançamentos classificados; Empresa e Fora da soma são separados. Casa / compartilhados corresponde aos lançamentos atribuídos a ambos no app (não apenas moradia); pessoais são os atribuídos a cada pessoa. Empresa segue a categoria registrada, e itens sem titular ficam identificados. Moradia é detalhada por descrição reconhecível (aluguel, água, luz etc.), sem alterar os registros; o restante fica em não detalhado. Identificadores repetidos não são somados novamente; coincidências sem prova de duplicidade são mantidas e sinalizadas para conferência. As categorias ausentes não têm lançamentos no período; meses sem registros não comprovam ausência de gastos. Contas fixas e Recebidos ficam em quadros independentes, não somados aos extratos; pagamentos marcados não comprovam data. Controle anual contém totais informados/importados à parte, inclusive eventual faturamento JV; não somados aos lançamentos. Confira a finalidade pessoal/empresarial e os itens pendentes com a contabilidade.';
+const info='Relatório dos dados registrados neste aparelho; não é extrato bancário oficial nem comprovação fiscal. Os totais por categoria, ano e mês vêm dos lançamentos classificados; Empresa e Fora da soma são separados. Casa / compartilhados corresponde aos lançamentos atribuídos a ambos no app (não apenas moradia); pessoais são os atribuídos a cada pessoa. Empresa segue a categoria registrada, e itens sem titular ficam identificados. Moradia é detalhada por descrição reconhecível (aluguel, água, luz etc.), sem alterar os registros; o restante fica em não detalhado. Identificadores repetidos não são somados novamente; coincidências sem prova de duplicidade são mantidas e sinalizadas para conferência. As categorias ausentes não têm lançamentos no período; meses sem registros não comprovam ausência de gastos. Contas fixas, faturas de cartão e Recebidos ficam em quadros independentes, não somados aos extratos; pagamentos marcados não comprovam data. Controle anual contém totais informados/importados à parte, inclusive eventual faturamento JV; não somados aos lançamentos. Confira a finalidade pessoal/empresarial e os itens pendentes com a contabilidade.';
 function csvCell(v){if(typeof v==='number')return v.toFixed(2).replace('.',',');let s=str(v);if(/^[\s\uFEFF]*[=+\-@]/.test(s)||/^[\t\n\r]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"';}
 function csv(r){return '\uFEFF'+[[info],[r.sourceStatus||'Cópia local — confira atualização.'],...table(r).flatMap(([title,h,rows])=>[[title],h,...rows,[]])].map(row=>row.map(csvCell).join(';')).join('\r\n');}
 function html(r){const esc=s=>str(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));const val=v=>typeof v==='number'?v.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}):str(v);return '<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Família JK — Relatório financeiro</title><style>@page{size:A4 landscape;margin:12mm}body{font:12px system-ui;color:#17242b;margin:2rem}h1{font-size:22px}h2{margin-top:24px;font-size:16px}p{max-width:100ch}table{width:100%;border-collapse:collapse;margin:8px 0;overflow-wrap:anywhere}th,td{border:1px solid #ddd;padding:5px;text-align:left}th{background:#e0ebe5;color:#19382b}tbody tr:nth-child(even){background:#f7f8f7}h2{border-bottom:2px solid #ac8e49;padding-bottom:5px}thead{display:table-header-group}tr{break-inside:avoid}button{padding:12px;font:inherit}@media print{button{display:none}body{margin:0}h2{break-after:avoid}table{font-size:10px}}</style><button onclick="print()">Imprimir / salvar PDF</button><h1>Família JK — Relatório financeiro</h1><p>Período: '+esc(r.months[0])+' a '+esc(r.months.at(-1))+'</p><p>'+esc(info)+'</p><p>'+esc(r.sourceStatus||'Cópia local — confira atualização.')+'</p>'+table(r).map(([title,h,rows])=>'<h2>'+esc(title)+'</h2><table><thead><tr>'+h.map(v=>'<th>'+esc(v)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(v=>'<td>'+esc(val(v))+'</td>').join('')+'</tr>').join('')+'</tbody></table>').join('')+'</html>';}
